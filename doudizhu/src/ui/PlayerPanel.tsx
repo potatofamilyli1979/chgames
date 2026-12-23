@@ -1,0 +1,82 @@
+import { CardBack } from "./CardView";
+
+interface PlayerPanelProps {
+  name: string;
+  side: "left" | "right";
+  role: "landlord" | "farmer" | null;
+  cardCount: number;
+  isCurrent: boolean;
+  bidding: boolean;
+  bid: number | null;
+  passed: boolean;
+  phase: "bidding" | "playing" | "finished";
+}
+
+function bidText(bid: number | null, bidding: boolean, isCurrent: boolean): string {
+  if (!bidding) return "";
+  if (bid !== null) return bid === 0 ? "不叫" : `叫 ${bid} 分`;
+  return isCurrent ? "叫分中…" : "等待叫分";
+}
+
+export function PlayerPanel({
+  name,
+  side,
+  role,
+  cardCount,
+  isCurrent,
+  bidding,
+  bid,
+  passed,
+  phase,
+}: PlayerPanelProps) {
+  const backs = Math.min(cardCount, 3);
+  const text = bidText(bid, bidding, isCurrent);
+
+  return (
+    <section
+      className={[
+        "opponent",
+        `opponent--${side}`,
+        isCurrent ? "is-current" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      aria-label={`${name}，${cardCount} 张手牌`}
+    >
+      <div className="opponent-head">
+        <span className="avatar" aria-hidden="true">
+          {name.slice(0, 1)}
+        </span>
+        <span className="opponent-name">{name}</span>
+        {role && (
+          <span className={`role-tag role-tag--${role}`}>
+            {role === "landlord" ? "地主" : "农民"}
+          </span>
+        )}
+        {isCurrent && <span className="turn-dot" aria-hidden="true" />}
+      </div>
+
+      <div className="opponent-cards">
+        <div className="card-back-stack">
+          {Array.from({ length: backs }, (_, index) => (
+            <CardBack key={index} size="xs" />
+          ))}
+          {cardCount === 0 && <span className="empty-hand">出完了</span>}
+        </div>
+        <span className="count-badge">{cardCount} 张</span>
+      </div>
+
+      <div className="opponent-status">
+        {phase === "finished" ? null : bidding ? (
+          <span className={`bid-status ${text === "不叫" ? "is-pass" : ""}`}>{text}</span>
+        ) : passed ? (
+          <span className="pass-badge">不出</span>
+        ) : isCurrent ? (
+          <span className="thinking">思考中…</span>
+        ) : (
+          <span className="idle">&nbsp;</span>
+        )}
+      </div>
+    </section>
+  );
+}

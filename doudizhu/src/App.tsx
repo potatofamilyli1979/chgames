@@ -1,0 +1,431 @@
+import { useEffect, useMemo, useState } from "react";
+import { BOT_NAMES, chooseBotAction } from "./bot/bot";
+import {
+  type Action,
+  type BidScore,
+  type GameState,
+  applyAction,
+  createGame,
+  getObservation,
+} from "./core/engine";
+import { type PlayOption, generatePlays } from "./core/generate";
+import { beats, isBombLike, parsePattern, patternLabel } from "./core/pattern";
+import { CardBack, PlayingCard } from "./ui/CardView";
+import { PlayerPanel } from "./ui/PlayerPanel";
+import { ResultOverlay } from "./ui/ResultOverlay";
+import "./styles.css";
+
+const HUMAN = 0;
+const BOT_DELAY_MS = 780;
+const PLAYER_NAMES: readonly string[] = ["你", BOT_NAMES[1] ?? "小明", BOT_NAMES[2] ?? "小红"];
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function roleFor(game: GameState, player: number): "landlord" | "farmer" | null {
+  if (game.landlord === null) return null;
+  return game.landlord === player ? "landlord" : "farmer";
+}
+
+/** 当前这一轮里已经表示「不出」的玩家，用来在头像旁显示提示。 */
+function passedPlayersFor(game: GameState): Set<number> {
+  const passed = new Set<number>();
+  if (!game.lastPlay) return passed;
+  let lastPlayIndex = -1;
+  for (let index = game.history.length - 1; index >= 0; index--) {
+    if (game.history[index]!.kind === "play") {
+      lastPlayIndex = index;
+      break;
+    }
+  }
+  for (let index = lastPlayIndex + 1; index < game.history.length; index++) {
+    const entry = game.history[index]!;
+    if (entry.kind === "pass") passed.add(entry.player);
+  }
+  return passed;
+}
+
+/** 提示顺序：先普通牌型再炸弹，先大牌型再小牌型。 */
+function compareHints(a: PlayOption, b: PlayOption): number {
+  const aBomb = isBombLike(a.pattern) ? 1 : 0;
+  const bBomb = isBombLike(b.pattern) ? 1 : 0;
+  if (aBomb !== bBomb) return aBomb - bBomb;
+  if (a.cards.length !== b.cards.length) return b.cards.length - a.cards.length;
+  return a.pattern.mainRank - b.pattern.mainRank;
+}
+
+export default function App() {
+  const [game, setGame] = useState<GameState>(() => createGame());
+  const [selected, setSelected] = useState<number[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [hintCursor, setHintCursor] = useState(0);
+
+  const humanTurn = game.phase !== "finished" && game.currentPlayer === HUMAN;
+  const canSelect = humanTurn && game.phase === "playing";
+  const turnKey = `${game.seed}:${game.redeals}:${game.phase}:${game.currentPlayer}:${game.history.length}`;
+  const isBotTurn = game.phase !== "finished" && game.currentPlayer !== HUMAN;
+
+  // 每次轮次、阶段或牌局变化时清空选择与错误提示
+  useEffect(() => {
+    setSelected([]);
+    setError(null);
+    setHintCursor(0);
+  }, [turnKey]);
+
+  // 机器人自动行动；它们只能拿到自己的 PlayerView
+  useEffect(() => {
+    if (!isBotTurn) return;
+    const timer = window.setTimeout(() => {
+      const player = game.currentPlayer;
+      const action = chooseBotAction(getObservation(game, player));
+      setGame(applyAction(game, action));
+    }, BOT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [game, isBotTurn]);
+
+  const hints = useMemo<PlayOption[]>(() => {
+    if (game.phase !== "playing" || game.currentPlayer !== HUMAN) return [];
+    const previous = game.lastPlay?.pattern ?? null;
+    return generatePlays(game.hands[HUMAN], previous).sort(compareHints);
+  }, [game]);
+
+  const selectedPattern = useMemo(() => parsePattern(selected), [selected]);
+
+  // 两家都不出后 lastPlay 会被清空；此时把上一手从历史里取出来做提示
+  const previousPlay = useMemo(() => {
+    if (game.lastPlay) return null;
+    for (let index = game.history.length - 1; index >= 0; index--) {
+      const entry = game.history[index]!;
+      if (entry.kind === "play" && entry.cards && entry.pattern) {
+        return { player: entry.player, cards: entry.cards, pattern: entry.pattern };
+      }
+    }
+    return null;
+  }, [game.lastPlay, game.history]);
+
+  const humanRole = roleFor(game, HUMAN);
+  const passedPlayers = passedPlayersFor(game);
+  const baseScore = game.landlord === null ? null : game.highestBid;
+  const multiplier =
+    game.phase === "finished" && game.settlement
+      ? game.settlement.multiplier
+      : 2 ** (game.bombCount + game.rocketCount);
+
+  const statusText =
+    game.phase === "finished"
+      ? "本局结束"
+      : game.phase === "bidding"
+        ? humanTurn
+          ? "轮到你叫分"
+          : `${PLAYER_NAMES[game.currentPlayer]} 正在叫分…`
+        : humanTurn
+          ? "轮到你出牌"
+          : `${PLAYER_NAMES[game.currentPlayer]} 正在出牌…`;
+
+  const selectionText = (() => {
+    if (selected.length === 0) return "点击手牌选择要出的牌";
+    if (!selectedPattern) return "所选牌不构成合法牌型";
+    if (game.lastPlay && !beats(selectedPattern, game.lastPlay.pattern)) {
+      return `这手${patternLabel(selectedPattern)}压不过上一手`;
+    }
+    return `已选：${patternLabel(selectedPattern)}`;
+  })();
+
+  const feedbackText =
+    game.phase === "finished"
+      ? ""
+      : game.phase === "bidding"
+      ? humanTurn
+        ? "叫分越高，成为地主后的底分越高"
+        : `等待 ${PLAYER_NAMES[game.currentPlayer]} 叫分…`
+      : humanTurn
+        ? selectionText
+        : `等待 ${PLAYER_NAMES[game.currentPlayer]} 出牌…`;
+
+  const bidScores: BidScore[] = [];
+  if (game.phase === "bidding" && humanTurn) {
+    bidScores.push(0);
+    for (let score = game.highestBid + 1; score <= 3; score++) {
+      bidScores.push(score as BidScore);
+    }
+  }
+
+  function act(action: Action): void {
+    try {
+      setGame(applyAction(game, action));
+      setSelected([]);
+      setError(null);
+      setHintCursor(0);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+  }
+
+  function toggleCard(card: number): void {
+    if (!canSelect) return;
+    setError(null);
+    setHintCursor(0);
+    setSelected((previous) =>
+      previous.includes(card) ? previous.filter((item) => item !== card) : [...previous, card],
+    );
+  }
+
+  function handleHint(): void {
+    if (!canSelect) return;
+    if (hints.length === 0) {
+      setSelected([]);
+      setError("没有能压过上一手的牌");
+      return;
+    }
+    const hint = hints[hintCursor % hints.length]!;
+    setSelected(hint.cards);
+    setHintCursor((cursor) => (cursor + 1) % hints.length);
+    setError(null);
+  }
+
+  function startNewGame(): void {
+    setGame(createGame());
+    setSelected([]);
+    setError(null);
+    setHintCursor(0);
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            斗
+          </span>
+          <div className="brand-text">
+            <h1>斗地主</h1>
+            <span>单机版 · 三人标准局</span>
+          </div>
+        </div>
+
+        <div className="score-strip">
+          <div className="score-chip">
+            <span>底分</span>
+            <strong>{baseScore ?? "—"}</strong>
+          </div>
+          <div className="score-chip">
+            <span>炸弹 / 王炸</span>
+            <strong>{game.bombCount + game.rocketCount}</strong>
+          </div>
+          <div className="score-chip">
+            <span>倍数</span>
+            <strong>{game.landlord === null ? "—" : `×${multiplier}`}</strong>
+          </div>
+        </div>
+
+        <div className="topbar-right">
+          <span className="turn-status" aria-live="polite">
+            {statusText}
+          </span>
+          <button type="button" className="btn btn--ghost" onClick={startNewGame}>
+            新开一局
+          </button>
+        </div>
+      </header>
+
+      <main className="board">
+        <section className="top-row">
+          <PlayerPanel
+            name={PLAYER_NAMES[2]!}
+            side="left"
+            role={roleFor(game, 2)}
+            cardCount={game.hands[2].length}
+            isCurrent={game.phase !== "finished" && game.currentPlayer === 2}
+            bidding={game.phase === "bidding"}
+            bid={game.bids[2] ?? null}
+            passed={passedPlayers.has(2)}
+            phase={game.phase}
+          />
+
+          <div className="bottom-cards">
+            <span className="bottom-label">底牌</span>
+            <div className="bottom-card-row">
+              {game.phase === "bidding"
+                ? Array.from({ length: 3 }, (_, index) => <CardBack key={index} size="sm" />)
+                : game.bottom.map((card) => <PlayingCard key={card} card={card} size="sm" />)}
+            </div>
+          </div>
+
+          <PlayerPanel
+            name={PLAYER_NAMES[1]!}
+            side="right"
+            role={roleFor(game, 1)}
+            cardCount={game.hands[1].length}
+            isCurrent={game.phase !== "finished" && game.currentPlayer === 1}
+            bidding={game.phase === "bidding"}
+            bid={game.bids[1] ?? null}
+            passed={passedPlayers.has(1)}
+            phase={game.phase}
+          />
+        </section>
+
+        <section className="table-center">
+          {game.phase === "bidding" ? (
+            <div className="bidding-center">
+              {game.redeals > 0 && game.history.length === 0 && (
+                <div className="redeal-notice">三家都不叫，已重新发牌</div>
+              )}
+              <div className="bidding-order" aria-label="叫分情况">
+                {game.bidOrder.map((player) => {
+                  const bid = game.bids[player] ?? null;
+                  return (
+                    <div
+                      key={player}
+                      className={`bid-entry ${player === game.currentPlayer ? "is-current" : ""}`}
+                    >
+                      <span className="bid-entry-name">{PLAYER_NAMES[player]}</span>
+                      <span className="bid-entry-value">
+                        {bid === null
+                          ? player === game.currentPlayer
+                            ? "正在考虑…"
+                            : "等待"
+                          : bid === 0
+                            ? "不叫"
+                            : `叫 ${bid} 分`}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="bidding-tip">叫分最高者成为地主，拿走三张底牌</div>
+            </div>
+          ) : game.lastPlay ? (
+            <div className="last-play">
+              <div className="last-play-caption">
+                <span className="last-play-player">{PLAYER_NAMES[game.lastPlay.player]}</span>
+                <span className="last-play-type">{patternLabel(game.lastPlay.pattern)}</span>
+              </div>
+              <div className="played-cards">
+                {game.lastPlay.cards.map((card) => (
+                  <PlayingCard key={card} card={card} size="sm" />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="round-start">
+              <div className="round-start-title">新一轮</div>
+              <div className="round-start-sub">
+                {game.phase === "playing" ? `${PLAYER_NAMES[game.currentPlayer]} 先出牌` : ""}
+              </div>
+              {previousPlay && game.phase === "playing" && (
+                <div className="previous-play">
+                  <div className="previous-play-caption">
+                    上一手 · {PLAYER_NAMES[previousPlay.player]} ·{" "}
+                    {patternLabel(previousPlay.pattern)}
+                  </div>
+                  <div className="played-cards previous-cards">
+                    {previousPlay.cards.map((card) => (
+                      <PlayingCard key={card} card={card} size="sm" />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section className="human-zone">
+          <div className={`human-info ${humanTurn ? "is-current" : ""}`}>
+            <span className="avatar" aria-hidden="true">
+              你
+            </span>
+            {humanRole && (
+              <span className={`role-tag role-tag--${humanRole}`}>
+                {humanRole === "landlord" ? "地主" : "农民"}
+              </span>
+            )}
+            <span className="count-badge">{game.hands[HUMAN].length} 张</span>
+            {game.phase === "bidding" && (
+              <span className="bid-status">
+                {game.bids[HUMAN] !== null && game.bids[HUMAN] !== undefined
+                  ? game.bids[HUMAN] === 0
+                    ? "不叫"
+                    : `叫 ${game.bids[HUMAN]} 分`
+                  : humanTurn
+                    ? "叫分中…"
+                    : "等待叫分"}
+              </span>
+            )}
+            {game.phase === "playing" && passedPlayers.has(HUMAN) && (
+              <span className="pass-badge">不出</span>
+            )}
+            {humanTurn && <span className="turn-dot" aria-hidden="true" />}
+          </div>
+
+          <div className="hand" role="group" aria-label="你的手牌">
+            {game.hands[HUMAN].map((card) => (
+              <PlayingCard
+                key={card}
+                card={card}
+                interactive={canSelect}
+                selected={selected.includes(card)}
+                onClick={toggleCard}
+              />
+            ))}
+          </div>
+
+          <div className={`feedback ${error ? "is-error" : ""}`} role="status">
+            {error ?? feedbackText}
+          </div>
+
+          <div className="controls">
+            {bidScores.map((score) => (
+              <button
+                key={score}
+                type="button"
+                className={`btn ${score === 0 ? "btn--ghost" : "btn--primary"}`}
+                onClick={() => act({ type: "bid", score })}
+              >
+                {score === 0 ? "不叫" : `叫 ${score} 分`}
+              </button>
+            ))}
+
+            {game.phase === "playing" && humanTurn && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={handleHint}
+                  disabled={hints.length === 0}
+                >
+                  提示
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={() => act({ type: "pass" })}
+                  disabled={game.lastPlay === null}
+                >
+                  不出
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => act({ type: "play", cards: selected })}
+                  disabled={selected.length === 0}
+                >
+                  出牌
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+      </main>
+
+      {game.phase === "finished" && game.settlement && (
+        <ResultOverlay
+          game={game}
+          human={HUMAN}
+          names={PLAYER_NAMES}
+          onRestart={startNewGame}
+        />
+      )}
+    </div>
+  );
+}

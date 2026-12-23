@@ -1,0 +1,22 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+dist-ssr/
+target/
+*.tsbuildinfo
+
+# Tauri 生成文件
+src-tauri/gen/
+
+# 开发时在工作区里留下的本地缓存
+.cache/
+.pnpm-home/
+.pnpm-store/
+.chrome-profile/
+
+# 日志与系统文件
+*.log
+.DS_Store
+Thumbs.db
