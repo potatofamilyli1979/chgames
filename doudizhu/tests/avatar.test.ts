@@ -1,0 +1,33 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { PlayerAvatar } from "../src/ui/PlayerAvatar";
+
+function renderAvatar(role: "landlord" | "farmer" | null): string {
+  return renderToStaticMarkup(createElement(PlayerAvatar, { role }));
+}
+
+describe("地主/农民头像", () => {
+  it("两张头像 SVG 都存在", () => {
+    for (const name of ["landlord.svg", "farmer.svg"]) {
+      const file = resolve(process.cwd(), "public/avatars", name);
+      expect(existsSync(file), `缺少 public/avatars/${name}`).toBe(true);
+      expect(readFileSync(file, "utf8")).toContain("<svg");
+    }
+  });
+
+  it("地主显示地主头像，农民显示农民头像", () => {
+    expect(renderAvatar("landlord")).toContain("avatars/landlord.svg");
+    expect(renderAvatar("landlord")).toContain("地主头像");
+    expect(renderAvatar("farmer")).toContain("avatars/farmer.svg");
+    expect(renderAvatar("farmer")).toContain("农民头像");
+  });
+
+  it("还没确定地主时使用玩家占位头像", () => {
+    const html = renderAvatar(null);
+    expect(html).toContain("avatars/farmer.svg");
+    expect(html).toContain("玩家头像");
+  });
+});

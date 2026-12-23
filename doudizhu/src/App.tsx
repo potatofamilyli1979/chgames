@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { audio } from "./audio/audio";
-import { loadAudioSettings, saveAudioSettings, type AudioSettings } from "./audio/settings";
-import { appReducer, createInitialAppState } from "./appState";
-import { BOT_NAMES, chooseBotAction } from "./bot/bot";
+import {
+  loadAudioSettings,
+  saveAudioSettings,
+  type AudioSettings,
+} from "./audio/settings";
+import { appReducer, createInitialAppState, voiceIdForPlayer } from "./appState";
+import { chooseBotAction } from "./bot/bot";
 import {
   type Action,
   type BidScore,
@@ -13,13 +17,13 @@ import {
 import { type PlayOption, generatePlays } from "./core/generate";
 import { beats, isBombLike, parsePattern, patternLabel } from "./core/pattern";
 import { CardBack, PlayingCard } from "./ui/CardView";
+import { PlayerAvatar } from "./ui/PlayerAvatar";
 import { PlayerPanel } from "./ui/PlayerPanel";
 import { ResultOverlay } from "./ui/ResultOverlay";
 import "./styles.css";
 
 const HUMAN = 0;
 const BOT_DELAY_MS = 780;
-const PLAYER_NAMES: readonly string[] = ["你", BOT_NAMES[1] ?? "小明", BOT_NAMES[2] ?? "小红"];
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -59,7 +63,7 @@ function compareHints(a: PlayOption, b: PlayOption): number {
 
 export default function App() {
   const [app, dispatch] = useReducer(appReducer, null, () => createInitialAppState());
-  const { game, session, dealId } = app;
+  const { game, session, players, dealId } = app;
   const [selected, setSelected] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [hintCursor, setHintCursor] = useState(0);
@@ -76,6 +80,7 @@ export default function App() {
   const deckKey = `${dealId}:${game.seed}:${game.redeals}`;
   const turnKey = `${deckKey}:${game.phase}:${game.currentPlayer}:${game.history.length}`;
   const isBotTurn = game.phase !== "finished" && game.currentPlayer !== HUMAN;
+  const playerNames: readonly string[] = players.map((player) => player.name);
 
   // 每次轮次、阶段或牌局变化时清空选择与错误提示
   useEffect(() => {
@@ -127,11 +132,14 @@ export default function App() {
     if (last.kind === "bid") {
       audio.playBid();
     } else if (last.kind === "pass") {
-      audio.playPass();
+      audio.playPass(voiceIdForPlayer(last.player, players, audioSettings.selfVoiceId));
     } else if (last.pattern) {
-      audio.playPattern(last.pattern);
+      audio.playPattern(
+        last.pattern,
+        voiceIdForPlayer(last.player, players, audioSettings.selfVoiceId),
+      );
     }
-  }, [deckKey, game.history]);
+  }, [deckKey, game.history, players, audioSettings.selfVoiceId]);
 
   // 一局结束的胜负音效
   useEffect(() => {
@@ -189,14 +197,10 @@ export default function App() {
       : game.phase === "bidding"
         ? humanTurn
           ? "轮到你叫分"
-          : `${PLAYER_NAMES[game.currentPlayer]} 正在叫分…`
+          : `${playerNames[game.currentPlayer]} 正在叫分…`
         : humanTurn
           ? "轮到你出牌"
-          : `${PLAYER_NAMES[game.currentPlayer]} 正在出牌…`;
-
-  const roundLabel = session.ended
-    ? "牌局结束"
-    : `牌局 · 第 ${game.phase === "finished" ? session.rounds : session.rounds + 1} 局`;
+          : `${playerNames[game.currentPlayer]} 正在出牌…`;
 
   const selectionText = (() => {
     if (selected.length === 0) return "点击手牌选择要出的牌";
@@ -213,10 +217,10 @@ export default function App() {
       : game.phase === "bidding"
         ? humanTurn
           ? "叫分越高，成为地主后的底分越高"
-          : `等待 ${PLAYER_NAMES[game.currentPlayer]} 叫分…`
+          : `等待 ${playerNames[game.currentPlayer]} 叫分…`
         : humanTurn
           ? selectionText
-          : `等待 ${PLAYER_NAMES[game.currentPlayer]} 出牌…`;
+          : `等待 ${playerNames[game.currentPlayer]} 出牌…`;
 
   const bidScores: BidScore[] = [];
   if (game.phase === "bidding" && humanTurn) {
@@ -362,15 +366,15 @@ export default function App() {
                   />
                 </label>
                 <fieldset className="voice-picker" disabled={!audioSettings.voice}>
-                  <legend>人声音色</legend>
+                  <legend>我的声音</legend>
                   <label className="voice-option">
                     <input
                       type="radio"
-                      name="voice-id"
+                      name="self-voice-id"
                       value="tide"
-                      checked={audioSettings.voiceId === "tide"}
+                      checked={audioSettings.selfVoiceId === "tide"}
                       onChange={() =>
-                        setAudioSettings((current) => ({ ...current, voiceId: "tide" }))
+                        setAudioSettings((current) => ({ ...current, selfVoiceId: "tide" }))
                       }
                     />
                     男声 · 暗潮
@@ -378,16 +382,19 @@ export default function App() {
                   <label className="voice-option">
                     <input
                       type="radio"
-                      name="voice-id"
+                      name="self-voice-id"
                       value="stella"
-                      checked={audioSettings.voiceId === "stella"}
+                      checked={audioSettings.selfVoiceId === "stella"}
                       onChange={() =>
-                        setAudioSettings((current) => ({ ...current, voiceId: "stella" }))
+                        setAudioSettings((current) => ({ ...current, selfVoiceId: "stella" }))
                       }
                     />
                     女声 · 海星
                   </label>
                 </fieldset>
+                <p className="audio-note">
+                  其他玩家按水浒角色的性别选声：男将男声，女角色女声。
+                </p>
                 <p className="audio-note">语音由 DeepSeek TTS 预生成</p>
               </div>
             )}
@@ -405,33 +412,14 @@ export default function App() {
       </header>
 
       <main className="board">
-        <section className="session-strip" aria-label="牌局积分和战绩">
-          <span className="session-round">{roundLabel}</span>
-          {PLAYER_NAMES.map((name, player) => (
-            <div
-              key={player}
-              className={[
-                "session-player",
-                player === HUMAN ? "is-human" : "",
-                (session.balances[player] ?? 1) <= 0 ? "is-bust" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <span className="session-player-name">{name}</span>
-              <strong className="session-score">{session.balances[player]}</strong>
-              <span className="session-record">
-                {session.wins[player]}胜 {session.losses[player]}负
-              </span>
-            </div>
-          ))}
-        </section>
-
         <section className="top-row">
           <PlayerPanel
-            name={PLAYER_NAMES[2]!}
+            name={playerNames[2]!}
             side="left"
             role={roleFor(game, 2)}
+            balance={session.balances[2]!}
+            wins={session.wins[2]!}
+            losses={session.losses[2]!}
             cardCount={game.hands[2].length}
             isCurrent={game.phase !== "finished" && game.currentPlayer === 2}
             bidding={game.phase === "bidding"}
@@ -450,9 +438,12 @@ export default function App() {
           </div>
 
           <PlayerPanel
-            name={PLAYER_NAMES[1]!}
+            name={playerNames[1]!}
             side="right"
             role={roleFor(game, 1)}
+            balance={session.balances[1]!}
+            wins={session.wins[1]!}
+            losses={session.losses[1]!}
             cardCount={game.hands[1].length}
             isCurrent={game.phase !== "finished" && game.currentPlayer === 1}
             bidding={game.phase === "bidding"}
@@ -476,7 +467,7 @@ export default function App() {
                       key={player}
                       className={`bid-entry ${player === game.currentPlayer ? "is-current" : ""}`}
                     >
-                      <span className="bid-entry-name">{PLAYER_NAMES[player]}</span>
+                      <span className="bid-entry-name">{playerNames[player]}</span>
                       <span className="bid-entry-value">
                         {bid === null
                           ? player === game.currentPlayer
@@ -495,7 +486,7 @@ export default function App() {
           ) : game.lastPlay ? (
             <div className="last-play">
               <div className="last-play-caption">
-                <span className="last-play-player">{PLAYER_NAMES[game.lastPlay.player]}</span>
+                <span className="last-play-player">{playerNames[game.lastPlay.player]}</span>
                 <span className="last-play-type">{patternLabel(game.lastPlay.pattern)}</span>
               </div>
               <div className="played-cards">
@@ -508,12 +499,12 @@ export default function App() {
             <div className="round-start">
               <div className="round-start-title">新一轮</div>
               <div className="round-start-sub">
-                {game.phase === "playing" ? `${PLAYER_NAMES[game.currentPlayer]} 先出牌` : ""}
+                {game.phase === "playing" ? `${playerNames[game.currentPlayer]} 先出牌` : ""}
               </div>
               {previousPlay && game.phase === "playing" && (
                 <div className="previous-play">
                   <div className="previous-play-caption">
-                    上一手 · {PLAYER_NAMES[previousPlay.player]} ·{" "}
+                    上一手 · {playerNames[previousPlay.player]} ·{" "}
                     {patternLabel(previousPlay.pattern)}
                   </div>
                   <div className="played-cards previous-cards">
@@ -529,29 +520,40 @@ export default function App() {
 
         <section className="human-zone">
           <div className={`human-info ${humanTurn ? "is-current" : ""}`}>
-            <span className="avatar" aria-hidden="true">
-              你
-            </span>
-            {humanRole && (
-              <span className={`role-tag role-tag--${humanRole}`}>
-                {humanRole === "landlord" ? "地主" : "农民"}
-              </span>
-            )}
-            <span className="count-badge">{game.hands[HUMAN].length} 张</span>
-            {game.phase === "bidding" && (
-              <span className="bid-status">
-                {game.bids[HUMAN] !== null && game.bids[HUMAN] !== undefined
-                  ? game.bids[HUMAN] === 0
-                    ? "不叫"
-                    : `叫 ${game.bids[HUMAN]} 分`
-                  : humanTurn
-                    ? "叫分中…"
-                    : "等待叫分"}
-              </span>
-            )}
-            {game.phase === "playing" && passedPlayers.has(HUMAN) && (
-              <span className="pass-badge">不出</span>
-            )}
+            <PlayerAvatar role={humanRole} />
+            <div className="player-identity">
+              <div className="player-name-row">
+                <span className="player-name">{playerNames[HUMAN]}</span>
+                {humanRole && (
+                  <span className={`role-tag role-tag--${humanRole}`}>
+                    {humanRole === "landlord" ? "地主" : "农民"}
+                  </span>
+                )}
+              </div>
+              <div className="player-meta">
+                <span className="player-score">积分 {session.balances[HUMAN]}</span>
+                <span className="player-record">
+                  胜 {session.wins[HUMAN]} 负 {session.losses[HUMAN]}
+                </span>
+              </div>
+            </div>
+            <div className="human-status">
+              <span className="count-badge">{game.hands[HUMAN].length} 张</span>
+              {game.phase === "bidding" && (
+                <span className="bid-status">
+                  {game.bids[HUMAN] !== null && game.bids[HUMAN] !== undefined
+                    ? game.bids[HUMAN] === 0
+                      ? "不叫"
+                      : `叫 ${game.bids[HUMAN]} 分`
+                    : humanTurn
+                      ? "叫分中…"
+                      : "等待叫分"}
+                </span>
+              )}
+              {game.phase === "playing" && passedPlayers.has(HUMAN) && (
+                <span className="pass-badge">不出</span>
+              )}
+            </div>
             {humanTurn && <span className="turn-dot" aria-hidden="true" />}
           </div>
 
@@ -620,7 +622,7 @@ export default function App() {
           game={game}
           session={session}
           human={HUMAN}
-          names={PLAYER_NAMES}
+          names={playerNames}
           onNextRound={handleNextRound}
           onRestart={handleRestartSession}
         />

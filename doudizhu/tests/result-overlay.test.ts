@@ -6,7 +6,7 @@ import { type SessionState, createSession, settleRound } from "../src/core/sessi
 import { ResultOverlay } from "../src/ui/ResultOverlay";
 import { cardsOfRanks as c, customPlayingState } from "./helpers";
 
-const NAMES = ["你", "小明", "小红"] as const;
+const NAMES = ["你", "宋江", "扈三娘"] as const;
 
 function finishedGame(): GameState {
   let state = customPlayingState({

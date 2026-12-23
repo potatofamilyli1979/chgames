@@ -152,8 +152,3 @@ export function chooseBotAction(view: PlayerView): Action {
   if (view.phase === "playing") return choosePlay(view);
   throw new Error("对局已结束，机器人不应行动");
 }
-
-export const BOT_NAMES: Record<number, string> = {
-  1: "小明",
-  2: "小红",
-};

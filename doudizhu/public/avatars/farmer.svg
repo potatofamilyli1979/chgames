@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="32%" r="78%">
+      <stop offset="0" stop-color="#3f8c66"/>
+      <stop offset="0.62" stop-color="#215c43"/>
+      <stop offset="1" stop-color="#103725"/>
+    </radialGradient>
+    <linearGradient id="straw" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4d68c"/>
+      <stop offset="1" stop-color="#b98a45"/>
+    </linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="64" fill="url(#bg)"/>
+  <circle cx="64" cy="64" r="57" fill="none" stroke="#f0c75e" stroke-opacity=".45" stroke-width="2.5"/>
+
+  <!-- 粗布衣服 -->
+  <path d="M17 128 C19 101 40 89 64 89 C88 89 109 101 111 128 Z" fill="#2d4529"/>
+  <path d="M49 90 L64 107 L79 90 L73 85 L64 96 L55 85 Z" fill="#d8b46d"/>
+
+  <!-- 脖子和脸 -->
+  <rect x="56" y="92" width="16" height="16" rx="7" fill="#dbb58d"/>
+  <ellipse cx="64" cy="74" rx="25" ry="27" fill="#edc9a1"/>
+
+  <!-- 斗笠 -->
+  <path d="M13 51 Q64 9 115 51 Q95 46 64 48 Q33 46 13 51 Z" fill="url(#straw)" stroke="#8e6a32" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M27 47 Q64 30 101 47" stroke="#b98c4d" stroke-width="2" fill="none" opacity=".85"/>
+  <path d="M64 18 L64 42" stroke="#a57a3c" stroke-width="2.5"/>
+
+  <!-- 头发 -->
+  <path d="M39 63 Q37 82 42 91 Q42 70 47 62 Z" fill="#2a1b12"/>
+  <path d="M89 63 Q91 82 86 91 Q86 70 81 62 Z" fill="#2a1b12"/>
+
+  <!-- 眉眼、鼻子、嘴 -->
+  <path d="M49 67 Q55 63 61 67" stroke="#2c1e14" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M67 67 Q73 63 79 67" stroke="#2c1e14" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <circle cx="55" cy="73" r="2.5" fill="#23140d"/>
+  <circle cx="73" cy="73" r="2.5" fill="#23140d"/>
+  <path d="M64 75 L61 84 Q64 86 67 84 Z" fill="#d7aa7e"/>
+  <path d="M55 91 Q64 97 73 91" stroke="#7b2a20" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+
+  <!-- 麦穗 -->
+  <g transform="translate(103 106) rotate(18)">
+    <path d="M0 0 Q2 -22 0 -42" stroke="#d9b267" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <path d="M0 -10 Q-8 -14 -9 -22 M0 -18 Q8 -22 9 -30 M0 -26 Q-7 -30 -8 -38 M0 -34 Q7 -38 8 -44" stroke="#d9b267" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  </g>
+</svg>

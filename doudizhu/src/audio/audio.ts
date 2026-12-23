@@ -1,5 +1,5 @@
 import type { Pattern } from "../core/pattern";
-import { DEFAULT_AUDIO_SETTINGS, type AudioSettings } from "./settings";
+import { DEFAULT_AUDIO_SETTINGS, type AudioSettings, type VoiceId } from "./settings";
 import { PASS_VOICE_ID, voiceClipsForPattern } from "./voice";
 
 type SfxName = "deal" | "play" | "pass" | "bid" | "win" | "lose" | "bomb" | "rocket";
@@ -50,7 +50,7 @@ class AudioDirector {
   configure(settings: AudioSettings): void {
     const previous = this.settings;
     this.settings = { ...settings };
-    if (settings.voiceId !== previous.voiceId || !settings.voice) {
+    if (settings.selfVoiceId !== previous.selfVoiceId || !settings.voice) {
       this.stopVoice();
     }
     if (settings.music) {
@@ -77,16 +77,16 @@ class AudioDirector {
     this.playSfx("bid");
   }
 
-  playPass(): void {
+  playPass(voiceId: VoiceId): void {
     this.playSfx("pass");
-    this.announce([PASS_VOICE_ID]);
+    this.announce([PASS_VOICE_ID], voiceId);
   }
 
-  playPattern(pattern: Pattern): void {
+  playPattern(pattern: Pattern, voiceId: VoiceId): void {
     const sfx: SfxName =
       pattern.type === "bomb" ? "bomb" : pattern.type === "rocket" ? "rocket" : "play";
     this.playSfx(sfx);
-    this.announce(voiceClipsForPattern(pattern));
+    this.announce(voiceClipsForPattern(pattern), voiceId);
   }
 
   playResult(humanWon: boolean): void {
@@ -117,7 +117,7 @@ class AudioDirector {
     void audio.play().catch(() => {});
   }
 
-  private announce(clipIds: readonly string[]): void {
+  private announce(clipIds: readonly string[], voiceId: VoiceId): void {
     if (
       !this.unlocked ||
       !this.settings.voice ||
@@ -132,7 +132,7 @@ class AudioDirector {
     const playNext = (index: number): void => {
       const clipId = clipIds[index];
       if (run !== this.voiceRun || clipId === undefined || !this.settings.voice) return;
-      const audio = new Audio(assetUrl(`voice/${this.settings.voiceId}/${clipId}.wav`));
+      const audio = new Audio(assetUrl(`voice/${voiceId}/${clipId}.wav`));
       audio.volume = VOICE_VOLUME;
       this.voiceAudio = audio;
 

@@ -1,5 +1,6 @@
 import type { GameState } from "../core/engine";
 import type { SessionState } from "../core/session";
+import { PlayerAvatar } from "./PlayerAvatar";
 
 interface ResultOverlayProps {
   game: GameState;
@@ -71,11 +72,17 @@ export function ResultOverlay({
                   balance <= 0 ? "is-bust" : "",
                 ]
                   .filter(Boolean)
-                  .join(" ")}
+                .join(" ")}
               >
                 <span role="cell" className="session-cell-player">
-                  {name}
-                  <small>{player === game.landlord ? "地主" : "农民"}</small>
+                  <PlayerAvatar
+                    role={player === game.landlord ? "landlord" : "farmer"}
+                    size="sm"
+                  />
+                  <span className="session-player-text">
+                    {name}
+                    <small>{player === game.landlord ? "地主" : "农民"}</small>
+                  </span>
                 </span>
                 <span
                   role="cell"

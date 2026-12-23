@@ -1,9 +1,21 @@
+import type { VoiceId } from "./audio/settings";
+import { pickWaterMarginHeroes } from "./characters";
 import { type GameState, createGame } from "./core/engine";
 import { type SessionState, createSession, settleRound } from "./core/session";
+
+export interface PlayerProfile {
+  name: string;
+  /**
+   * AI 角色按水浒人物的性别选用男声/女声。
+   * 人类玩家的声音由设置里的“我的声音”决定，因此这里为 null。
+   */
+  voiceId: VoiceId | null;
+}
 
 export interface AppState {
   game: GameState;
   session: SessionState;
+  players: [PlayerProfile, PlayerProfile, PlayerProfile];
   /** 每次「下一局」或「重新开局」递增，用来丢弃过期的机器人动作。 */
   dealId: number;
 }
@@ -14,7 +26,40 @@ export type AppAction =
   | { type: "restart-session" };
 
 export function createInitialAppState(): AppState {
-  return { game: createGame(), session: createSession(), dealId: 1 };
+  return {
+    game: createGame(),
+    session: createSession(),
+    players: createPlayerProfiles(),
+    dealId: 1,
+  };
+}
+
+function heroVoiceId(hero: ReturnType<typeof pickWaterMarginHeroes>[number]): VoiceId {
+  return hero.gender === "female" ? "stella" : "tide";
+}
+
+/** 生成一桌的玩家档案：0 号是人类“你”，1、2 号是随机水浒角色。 */
+export function createPlayerProfiles(rng: () => number = Math.random): [
+  PlayerProfile,
+  PlayerProfile,
+  PlayerProfile,
+] {
+  const [first, second] = pickWaterMarginHeroes(2, rng);
+  return [
+    { name: "你", voiceId: null },
+    { name: first!.name, voiceId: heroVoiceId(first!) },
+    { name: second!.name, voiceId: heroVoiceId(second!) },
+  ];
+}
+
+/** 取某位玩家播报时使用的声音：人类用设置，机器人用角色性别对应的声音。 */
+export function voiceIdForPlayer(
+  player: number,
+  players: readonly PlayerProfile[],
+  selfVoiceId: VoiceId,
+): VoiceId {
+  if (player === 0) return selfVoiceId;
+  return players[player]?.voiceId ?? "tide";
 }
 
 export function appReducer(state: AppState, action: AppAction): AppState {
@@ -37,9 +82,19 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     }
     case "next-round":
       if (state.session.ended) return state;
-      return { game: createGame(), session: state.session, dealId: state.dealId + 1 };
+      return {
+        game: createGame(),
+        session: state.session,
+        players: state.players,
+        dealId: state.dealId + 1,
+      };
     case "restart-session":
-      return { game: createGame(), session: createSession(), dealId: state.dealId + 1 };
+      return {
+        game: createGame(),
+        session: createSession(),
+        players: createPlayerProfiles(),
+        dealId: state.dealId + 1,
+      };
     default:
       return state;
   }

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { type AppState, appReducer, createInitialAppState } from "../src/appState";
+import {
+  type AppState,
+  appReducer,
+  createInitialAppState,
+  createPlayerProfiles,
+  voiceIdForPlayer,
+} from "../src/appState";
+import { WATER_MARGIN_NAMES } from "../src/characters";
 import { type GameState, applyAction } from "../src/core/engine";
+import { mulberry32 } from "../src/core/rng";
 import {
   type SessionState,
   createSession,
@@ -19,15 +27,26 @@ function finishedGame(): { playing: GameState; finished: GameState } {
 }
 
 function appWith(session: SessionState = createSession(), dealId = 5): AppState {
-  return { game: finishedGame().playing, session, dealId };
+  return { game: finishedGame().playing, session, players: seedPlayers(), dealId };
+}
+
+function seedPlayers() {
+  return createPlayerProfiles(mulberry32(20261223));
 }
 
 describe("App 状态流", () => {
-  it("初始状态：第 1 张牌局、每人 200 分、处于叫分阶段", () => {
+  it("初始状态：第 1 张牌局、每人 200 分、处于叫分阶段，机器人有水浒名字", () => {
     const state = createInitialAppState();
     expect(state.dealId).toBe(1);
     expect(state.session).toEqual(createSession());
     expect(state.game.phase).toBe("bidding");
+    expect(state.players).toHaveLength(3);
+    expect(state.players[0].name).toBe("你");
+    expect(state.players[1].name).not.toBe(state.players[2].name);
+    for (const player of state.players.slice(1)) {
+      expect(WATER_MARGIN_NAMES).toContain(player.name);
+      expect(player.voiceId === "tide" || player.voiceId === "stella").toBe(true);
+    }
   });
 
   it("一局结束且结算成功时，恰好把分数和战绩记入牌局一次", () => {
@@ -59,12 +78,19 @@ describe("App 状态流", () => {
 
   it("下一局保留积分和战绩，但换一副新牌", () => {
     const { playing, finished } = finishedGame();
-    let state: AppState = { game: playing, session: createSession(), dealId: 5 };
+    let state: AppState = {
+      game: playing,
+      session: createSession(),
+      players: seedPlayers(),
+      dealId: 5,
+    };
+    const playersBefore = state.players;
     state = appReducer(state, { type: "game", dealId: state.dealId, game: finished });
     const scored = state.session;
 
     const next = appReducer(state, { type: "next-round" });
     expect(next.session).toBe(scored);
+    expect(next.players).toBe(playersBefore);
     expect(next.dealId).toBe(6);
     expect(next.game.phase).toBe("bidding");
     expect(next.game.hands[0]).toHaveLength(17);
@@ -78,7 +104,12 @@ describe("App 状态流", () => {
     const { finished } = finishedGame();
     const session = settleRound(createSession(), finished.settlement!);
     const endedSession: SessionState = { ...session, balances: [0, 300, 300], ended: true };
-    const ended: AppState = { game: finished, session: endedSession, dealId: 5 };
+    const ended: AppState = {
+      game: finished,
+      session: endedSession,
+      players: seedPlayers(),
+      dealId: 5,
+    };
 
     expect(appReducer(ended, { type: "next-round" })).toBe(ended);
 
@@ -86,5 +117,19 @@ describe("App 状态流", () => {
     expect(restarted.session).toEqual(createSession());
     expect(restarted.dealId).toBe(6);
     expect(restarted.game.phase).toBe("bidding");
+    expect(restarted.players[0].name).toBe("你");
+    expect(restarted.players[1].name).not.toBe(restarted.players[2].name);
+  });
+
+  it("播报用声：人类可设置，AI 按水浒角色性别", () => {
+    const players = [
+      { name: "你", voiceId: null },
+      { name: "扈三娘", voiceId: "stella" },
+      { name: "宋江", voiceId: "tide" },
+    ] as const;
+    // 设置里把“我”的声音改成女声，不影响两个 AI 角色
+    expect(voiceIdForPlayer(0, players, "stella")).toBe("stella");
+    expect(voiceIdForPlayer(1, players, "tide")).toBe("stella");
+    expect(voiceIdForPlayer(2, players, "stella")).toBe("tide");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT_NAMES, chooseBid, choosePlay } from "../src/bot/bot";
+import { chooseBid, choosePlay } from "../src/bot/bot";
 import {
   applyAction,
   createGame,
@@ -23,10 +23,6 @@ describe("机器人叫分", () => {
     }
   });
 
-  it("每家都有名字", () => {
-    expect(BOT_NAMES[1]).toBeTruthy();
-    expect(BOT_NAMES[2]).toBeTruthy();
-  });
 });
 
 describe("机器人出牌", () => {

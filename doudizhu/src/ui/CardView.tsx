@@ -1,5 +1,4 @@
 import {
-  RANK_LABELS,
   SUIT_SYMBOLS,
   cardLabel,
   isJoker,
@@ -8,6 +7,8 @@ import {
   rankOf,
   suitOf,
 } from "../core/cards";
+import { CourtArt, type CourtKind, JokerCrown } from "./CardArt";
+import { cardFaceKind, pipPositionsForRank } from "./cardFace";
 
 export type CardSize = "md" | "sm" | "xs";
 
@@ -19,30 +20,77 @@ interface PlayingCardProps {
   onClick?: (card: number) => void;
 }
 
-function CardFace({ card }: { card: number }) {
-  const joker = isJoker(card);
+function CardIndex({ card, bottom = false }: { card: number; bottom?: boolean }) {
   const rank = rankOf(card);
+  const joker = isJoker(card);
+  const label = rankLabel(rank);
+  const suit = joker ? "" : SUIT_SYMBOLS[suitOf(card)];
+  return (
+    <span
+      className={[
+        "card-corner",
+        bottom ? "card-corner--bottom" : "",
+        joker ? "card-corner--joker" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <span className={`card-rank ${label.length > 1 ? "is-wide" : ""}`}>{label}</span>
+      {!joker && <span className="card-suit">{suit}</span>}
+    </span>
+  );
+}
 
-  if (joker) {
+function CardCenter({ card }: { card: number }) {
+  const rank = rankOf(card);
+  const kind = cardFaceKind(rank);
+  const suit = isJoker(card) ? "" : SUIT_SYMBOLS[suitOf(card)];
+
+  if (kind === "joker") {
     return (
-      <>
-        <span className="card-joker-label">{rankLabel(rank)}</span>
-        <span className="card-joker-center">王</span>
-      </>
+      <div className="card-center card-center--joker">
+        <JokerCrown big={rank === 14} />
+      </div>
     );
   }
 
-  const suit = SUIT_SYMBOLS[suitOf(card)];
+  if (kind === "court") {
+    const court: CourtKind = rank === 8 ? "prince" : rank === 9 ? "queen" : "king";
+    return (
+      <div className="card-center card-center--court">
+        <CourtArt kind={court} suitSymbol={suit} />
+      </div>
+    );
+  }
+
+  if (kind === "ace") {
+    return (
+      <div className="card-center card-center--pip">
+        <div className="card-pips card-pips--ace">
+          <span className="card-pip card-pip--ace">{suit}</span>
+        </div>
+      </div>
+    );
+  }
+
+  const positions = pipPositionsForRank(rank);
   return (
-    <>
-      <span className="card-corner">
-        <span className="card-rank">{RANK_LABELS[rank]}</span>
-        <span className="card-suit">{suit}</span>
-      </span>
-      <span className="card-pip" aria-hidden="true">
-        {suit}
-      </span>
-    </>
+    <div className="card-center card-center--pip">
+      <div className="card-pips">
+        {positions.map((position, index) => (
+          <span
+            key={index}
+            className={`card-pip ${position.rotate ? "is-upside-down" : ""}`}
+            style={{
+              left: `${50 + position.x * 50}%`,
+              top: `${50 - position.y * 50}%`,
+            }}
+          >
+            {suit}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -64,6 +112,14 @@ export function PlayingCard({
     .filter(Boolean)
     .join(" ");
 
+  const face = (
+    <div className="card-face" aria-hidden="true">
+      <CardIndex card={card} />
+      <CardCenter card={card} />
+      <CardIndex card={card} bottom />
+    </div>
+  );
+
   if (interactive) {
     return (
       <button
@@ -74,14 +130,14 @@ export function PlayingCard({
         aria-pressed={selected}
         data-card={card}
       >
-        <CardFace card={card} />
+        {face}
       </button>
     );
   }
 
   return (
     <div className={classes} aria-label={cardLabel(card)} data-card={card}>
-      <CardFace card={card} />
+      {face}
     </div>
   );
 }
@@ -92,7 +148,7 @@ export function CardBack({ size = "xs" }: { size?: CardSize }) {
       className={["card", "card--back", size === "md" ? "" : `card--${size}`].filter(Boolean).join(" ")}
       aria-hidden="true"
     >
-      <span>斗</span>
+      <span className="card-back-emblem">斗</span>
     </div>
   );
 }

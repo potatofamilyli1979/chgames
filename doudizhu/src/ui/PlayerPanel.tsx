@@ -1,9 +1,13 @@
 import { CardBack } from "./CardView";
+import { PlayerAvatar } from "./PlayerAvatar";
 
 interface PlayerPanelProps {
   name: string;
   side: "left" | "right";
   role: "landlord" | "farmer" | null;
+  balance: number;
+  wins: number;
+  losses: number;
   cardCount: number;
   isCurrent: boolean;
   bidding: boolean;
@@ -22,6 +26,9 @@ export function PlayerPanel({
   name,
   side,
   role,
+  balance,
+  wins,
+  losses,
   cardCount,
   isCurrent,
   bidding,
@@ -41,18 +48,26 @@ export function PlayerPanel({
       ]
         .filter(Boolean)
         .join(" ")}
-      aria-label={`${name}，${cardCount} 张手牌`}
+      aria-label={`${name}，积分 ${balance}，${cardCount} 张手牌`}
     >
       <div className="opponent-head">
-        <span className="avatar" aria-hidden="true">
-          {name.slice(0, 1)}
-        </span>
-        <span className="opponent-name">{name}</span>
-        {role && (
-          <span className={`role-tag role-tag--${role}`}>
-            {role === "landlord" ? "地主" : "农民"}
-          </span>
-        )}
+        <PlayerAvatar role={role} />
+        <div className="player-identity">
+          <div className="player-name-row">
+            <span className="opponent-name">{name}</span>
+            {role && (
+              <span className={`role-tag role-tag--${role}`}>
+                {role === "landlord" ? "地主" : "农民"}
+              </span>
+            )}
+          </div>
+          <div className="player-meta">
+            <span className="player-score">积分 {balance}</span>
+            <span className="player-record">
+              胜 {wins} 负 {losses}
+            </span>
+          </div>
+        </div>
         {isCurrent && <span className="turn-dot" aria-hidden="true" />}
       </div>
 
