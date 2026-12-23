@@ -65,7 +65,7 @@ pnpm tauri build   # 打包桌面应用（在目标系统上构建）
 - 两个对手和下方“你”的信息卡都显示头像、当前积分（剩余分数）和胜/负场数。
 - 头像和图标目前是固定的本地透明 PNG；更换头像时覆盖 `public/avatars/landlord.png`、`public/avatars/farmer.png` 即可。应用图标已生成到 `src-tauri/icons/`，网页图标是 `public/favicon.png` 与 `public/apple-touch-icon.png`。
 - 扑克牌正面使用公开领域 / CC0 的标准扑克牌素材（来源见 `public/cards/CREDITS.md`）：数字牌 2–10 是标准和花色点数排布（10 为上五下五），A 是一颗大花色，J、Q、K 是传统双向人物牌，大小王是 JOKER 王冠牌；左上和右下有倒置的双角标。
-- 牌背保留项目自制的蓝色菱格和“斗”标记；界面、BGM 和音效也仍由本项目自制。地主/农民头像和桌面图标使用即梦生成的透明 PNG。
+- 牌背保留项目自制的蓝色菱格和“斗”标记；界面、BGM 和音效也仍由本项目自制。地主/农民头像、桌面图标和顶栏徽章使用即梦生成的透明 PNG。
 
 ## 规则约定
 
@@ -141,6 +141,7 @@ src/audio/      声音
   voice.ts        牌型到固定语音片段的映射
   voice-lines.json 语音文本清单
 src/ui/         界面组件
+  BrandMark.tsx   顶栏品牌徽章（app-icon.png）
   CardView.tsx    标准牌面与牌背的渲染
   cardAssets.ts   牌号到标准牌面 SVG 文件的映射
   PlayerAvatar.tsx 地主/农民头像
@@ -157,7 +158,7 @@ src/styles.css  界面样式
 public/audio/   背景音乐与 15 个音效 WAV
 public/voice/   男声/女声各 30 个固定词语音 WAV
 public/avatars/ 地主、农民两张 PNG 头像
-public/         网页 favicon 与 apple-touch-icon PNG
+public/         网页 favicon、顶栏 app-icon 与 apple-touch-icon PNG
 public/cards/   标准 54 张牌面 SVG、CC0 许可与来源说明
 tests/          规则、积分、App 状态、机器人、语音资源、界面渲染与整局模拟测试
 scripts/
@@ -194,7 +195,7 @@ src-tauri/      Tauri 2 外壳、窗口配置与图标
 - 特效映射：基础牌型不触发大特效，顺子/连对/飞机/三带/四带/炸弹/王炸分别映射到对应特效
 - 水浒 108 将名单完整性、三位女将的性别和 AI 玩家按性别选声
 - 标准牌面：54 张牌号到 SVG 文件的映射、所有牌面文件存在且可渲染、10 和其他点数使用整张标准牌图
-- 地主/农民 PNG 头像的两种映射，以及新桌面图标和网页 favicon 的存在性
+- 地主/农民 PNG 头像的两种映射，以及新桌面图标、顶栏徽章和网页 favicon 的存在性
 - 语音清单与牌型映射、男女声各 30 个语音文件、BGM 与 15 个音效文件的存在性
 - 结算弹窗在普通局与「牌局结束」状态下的内容和按钮，以及胜利奖章只在人类赢牌时出现
 - 200 局三机器人整局模拟，检查每一步动作合法、对局能结束、分数总和为 0

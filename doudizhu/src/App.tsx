@@ -25,6 +25,7 @@ import {
   loadSavedGame,
   saveGameState,
 } from "./persistence";
+import { BrandMark } from "./ui/BrandMark";
 import { CardBack, PlayingCard } from "./ui/CardView";
 import { DealAnimation } from "./ui/DealAnimation";
 import { PlayerAvatar } from "./ui/PlayerAvatar";
@@ -420,9 +421,7 @@ export default function App() {
     >
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            斗
-          </span>
+          <BrandMark />
           <div className="brand-text">
             <h1>斗地主</h1>
             <span>单机版 · 三人标准局</span>
