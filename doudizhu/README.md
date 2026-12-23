@@ -37,6 +37,24 @@ pnpm tauri build --bundles deb  # 仅 Linux：生成 .deb 安装包
 
 `src-tauri/icons` 里是已经生成好的 Windows / macOS / Linux 图标；`docs/tauri-window.png` 是实际 Tauri 桌面窗口截图，`docs/screenshot.png` 是对局中的界面截图。
 
+### 作为网页部署
+
+`pnpm build` 生成的 `dist/` 是纯静态文件，不需要后端；可以放到 nginx 等任意静态服务器上，例如：
+
+```nginx
+server {
+    listen 8080;
+    root /var/www/doudizhu;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+```
+
+`dist/` 内已经包含 `audio/`、`voice/`、`cards/`、`avatars/` 等资源，服务器只需要原样提供这些文件。所有规则、音频和存档都在浏览器本地运行，服务器不保存玩家数据。如果部署在子路径（例如 `/doudizhu/`），需要先设置 Vite 的 `base` 并重新构建。
+
 ### 操作
 
 - 叫分阶段：点「不叫」或「叫 N 分」。
