@@ -1,0 +1,38 @@
+import { rankOf, suitOf } from "../core/cards";
+
+// suitOf 的顺序与 src/core/cards.ts 一致：0=黑桃 1=红桃 2=梅花 3=方块。
+const SUIT_FILE_NAMES = ["spades", "hearts", "clubs", "diamonds"] as const;
+const RANK_FILE_NAMES = [
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "10",
+  "j",
+  "q",
+  "k",
+  "a",
+  "2",
+] as const;
+
+/**
+ * 标准 54 张牌面的文件名。
+ * 正面图案来自公开领域 / CC0 的 AustinGabriel 标准扑克牌项目，
+ * 见 public/cards/CREDITS.md。
+ */
+export function cardFaceFile(card: number): string {
+  if (card === 52) return "joker-small.svg";
+  if (card === 53) return "joker-big.svg";
+  return `${SUIT_FILE_NAMES[suitOf(card)]}-${RANK_FILE_NAMES[rankOf(card)]}.svg`;
+}
+
+export function cardFaceUrl(
+  card: number,
+  baseUrl: string = import.meta.env.BASE_URL || "/",
+): string {
+  const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+  return `${base}cards/${cardFaceFile(card)}`;
+}

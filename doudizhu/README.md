@@ -61,10 +61,8 @@ pnpm tauri build   # 打包桌面应用（在目标系统上构建）
 - 每桌开始时，两个 AI 玩家从《水浒传》一百单八将中随机抽取两个不同的名字；人类玩家显示为「你」。同一桌内名字不变，「下一局」会保留名字、积分和战绩；只有「重新开局」才重新抽名字并清零。
 - 头像只有两种：**地主头像**和**农民头像**。叫分结束、确定地主后，地主显示地主头像，另外两名玩家显示农民头像；叫分还没结束时先用农民头像占位。
 - 两个对手和下方“你”的信息卡都显示头像、当前积分（剩余分数）和胜/负场数。
-- 扑克牌按标准牌面绘制：
-  - 数字牌 2–10 按点数画出对应数量的花色点数，10 是上五下五；A 是中央一颗大花色点数。
-  - J、Q、K 分别绘制王子的插画、皇后、国王；大小王使用不同的王冠图案（小王银冠，大王金冠）。
-  - 左上和右下有双角标，右下倒置；牌背是蓝色菱格。
+- 扑克牌正面使用公开领域 / CC0 的标准扑克牌素材（来源见 `public/cards/CREDITS.md`）：数字牌 2–10 是标准和花色点数排布（10 为上五下五），A 是一颗大花色，J、Q、K 是传统双向人物牌，大小王是 JOKER 王冠牌；左上和右下有倒置的双角标。
+- 牌背保留项目自制的蓝色菱格和“斗”标记；头像、界面、BGM 和音效也仍由本项目自制。
 
 ## 规则约定
 
@@ -120,9 +118,8 @@ src/audio/      声音
   voice.ts        牌型到固定语音片段的映射
   voice-lines.json 语音文本清单
 src/ui/         界面组件
-  CardView.tsx    标准牌面（双角标、花色点数、人物/王冠）
-  CardArt.tsx     J/Q/K 人物与大小王王冠的 SVG 插画
-  cardFace.ts     标准花色点数的位置表
+  CardView.tsx    标准牌面与牌背的渲染
+  cardAssets.ts   牌号到标准牌面 SVG 文件的映射
   PlayerAvatar.tsx 地主/农民头像
   PlayerPanel.tsx 对手的信息卡
   ResultOverlay.tsx 结算弹窗
@@ -132,6 +129,7 @@ src/styles.css  界面样式
 public/audio/   背景音乐与音效 WAV
 public/voice/   男声/女声固定词语音 WAV
 public/avatars/ 地主、农民两张 SVG 头像
+public/cards/   标准 54 张牌面 SVG、CC0 许可与来源说明
 tests/          规则、积分、App 状态、机器人、语音资源、界面渲染与整局模拟测试
 scripts/
   generate-audio.py  生成 BGM 和音效的 Python 脚本
@@ -161,7 +159,7 @@ src-tauri/      Tauri 2 外壳、窗口配置与图标
 - 牌局积分：200 起步、单局增减、胜负场数、输光判定、下一局保留、重新开局清零
 - App 状态流：一局只结算一次、过期的机器人动作会被丢弃、每桌随机取名且在整桌保持
 - 水浒 108 将名单完整性、三位女将的性别和 AI 玩家按性别选声
-- 标准和牌面：10 的十颗点数（上五下五）、A、J/Q/K 人物牌、大小王、双角标
+- 标准牌面：54 张牌号到 SVG 文件的映射、所有牌面文件存在且可渲染、10 和其他点数使用整张标准牌图
 - 地主/农民头像的两种映射
 - 语音清单与牌型映射、男女声共 56 个语音文件、BGM 与 8 个音效文件的存在性
 - 结算弹窗在普通局与「牌局结束」状态下的内容和按钮
@@ -185,6 +183,6 @@ pnpm e2e
 
 ## 依赖与素材
 
-运行时/构建依赖均可商用：React（MIT）、Tauri（MIT / Apache-2.0）、Vite（MIT）、Vitest（MIT）。本项目没有引入 AGPL 依赖。牌面、头像、图标、BGM 和音效是用 SVG/CSS 或 Python 自行生成/制作的；固定词语音由 DeepSeek TTS 生成，协议与使用范围请以 DeepSeek 的服务条款为准。
+运行时/构建依赖均可商用：React（MIT）、Tauri（MIT / Apache-2.0）、Vite（MIT）、Vitest（MIT）。本项目没有引入 AGPL 依赖。扑克牌正面采用 [AustinGabriel/Public-Domain-and-CC0-Playing-Cards](https://github.com/AustinGabriel/Public-Domain-and-CC0-Playing-Cards) 的公开领域 / CC0 标准牌面，文件和许可说明在本项目 `public/cards/` 目录；牌背、头像、图标、BGM 和音效是用 SVG/CSS 或 Python 自行生成/制作的；固定词语音由 DeepSeek TTS 生成，协议与使用范围请以 DeepSeek 的服务条款为准。
 
 项目自身源码的许可证尚未指定，如需公开发布或商业化请自行选择。
