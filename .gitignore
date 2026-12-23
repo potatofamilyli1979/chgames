@@ -20,3 +20,8 @@ src-tauri/gen/
 *.log
 .DS_Store
 Thumbs.db
+
+# 本地密钥（例如重新生成语音时使用的 DeepSeek API Key）
+.env
+.env.*
+!.env.example

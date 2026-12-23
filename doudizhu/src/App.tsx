@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { audio } from "./audio/audio";
+import { loadAudioSettings, saveAudioSettings, type AudioSettings } from "./audio/settings";
+import { appReducer, createInitialAppState } from "./appState";
 import { BOT_NAMES, chooseBotAction } from "./bot/bot";
 import {
   type Action,
   type BidScore,
   type GameState,
   applyAction,
-  createGame,
   getObservation,
 } from "./core/engine";
 import { type PlayOption, generatePlays } from "./core/generate";
@@ -56,14 +58,23 @@ function compareHints(a: PlayOption, b: PlayOption): number {
 }
 
 export default function App() {
-  const [game, setGame] = useState<GameState>(() => createGame());
+  const [app, dispatch] = useReducer(appReducer, null, () => createInitialAppState());
+  const { game, session, dealId } = app;
   const [selected, setSelected] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [hintCursor, setHintCursor] = useState(0);
+  const [audioSettings, setAudioSettings] = useState<AudioSettings>(loadAudioSettings);
+  const [audioMenuOpen, setAudioMenuOpen] = useState(false);
+
+  const audioMenuRef = useRef<HTMLDivElement>(null);
+  const lastDealKey = useRef<string | null>(null);
+  const lastHistoryKey = useRef<string | null>(null);
+  const lastFinishKey = useRef<string | null>(null);
 
   const humanTurn = game.phase !== "finished" && game.currentPlayer === HUMAN;
   const canSelect = humanTurn && game.phase === "playing";
-  const turnKey = `${game.seed}:${game.redeals}:${game.phase}:${game.currentPlayer}:${game.history.length}`;
+  const deckKey = `${dealId}:${game.seed}:${game.redeals}`;
+  const turnKey = `${deckKey}:${game.phase}:${game.currentPlayer}:${game.history.length}`;
   const isBotTurn = game.phase !== "finished" && game.currentPlayer !== HUMAN;
 
   // 每次轮次、阶段或牌局变化时清空选择与错误提示
@@ -73,16 +84,76 @@ export default function App() {
     setHintCursor(0);
   }, [turnKey]);
 
+  // 首次点击/按键后才允许播放动态音频；之后的点击也用于恢复被浏览器暂停的 BGM
+  useEffect(() => {
+    const unlock = (): void => audio.unlock();
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  useEffect(() => {
+    audio.configure(audioSettings);
+    saveAudioSettings(audioSettings);
+  }, [audioSettings]);
+
+  useEffect(() => {
+    if (!audioMenuOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent): void => {
+      if (!(event.target instanceof Node)) return;
+      if (!audioMenuRef.current?.contains(event.target)) setAudioMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer, true);
+    return () => document.removeEventListener("pointerdown", closeOnOutsidePointer, true);
+  }, [audioMenuOpen]);
+
+  // 发牌音效：新的一局、重新发牌
+  useEffect(() => {
+    if (lastDealKey.current === deckKey) return;
+    lastDealKey.current = deckKey;
+    audio.playDeal();
+  }, [deckKey]);
+
+  // 出牌 / 不出 / 叫分的声音与语音
+  useEffect(() => {
+    const key = `${deckKey}:${game.history.length}`;
+    if (lastHistoryKey.current === key) return;
+    lastHistoryKey.current = key;
+    const last = game.history[game.history.length - 1];
+    if (!last) return;
+    if (last.kind === "bid") {
+      audio.playBid();
+    } else if (last.kind === "pass") {
+      audio.playPass();
+    } else if (last.pattern) {
+      audio.playPattern(last.pattern);
+    }
+  }, [deckKey, game.history]);
+
+  // 一局结束的胜负音效
+  useEffect(() => {
+    if (game.phase !== "finished" || !game.settlement) return;
+    const key = `${deckKey}:${game.history.length}`;
+    if (lastFinishKey.current === key) return;
+    lastFinishKey.current = key;
+    const humanWon =
+      (game.settlement.winner === "landlord") === (game.landlord === HUMAN);
+    audio.playResult(humanWon);
+  }, [deckKey, game.phase, game.settlement, game.landlord, game.history.length]);
+
   // 机器人自动行动；它们只能拿到自己的 PlayerView
   useEffect(() => {
     if (!isBotTurn) return;
     const timer = window.setTimeout(() => {
       const player = game.currentPlayer;
       const action = chooseBotAction(getObservation(game, player));
-      setGame(applyAction(game, action));
+      dispatch({ type: "game", dealId, game: applyAction(game, action) });
     }, BOT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [game, isBotTurn]);
+  }, [game, isBotTurn, dealId]);
 
   const hints = useMemo<PlayOption[]>(() => {
     if (game.phase !== "playing" || game.currentPlayer !== HUMAN) return [];
@@ -123,6 +194,10 @@ export default function App() {
           ? "轮到你出牌"
           : `${PLAYER_NAMES[game.currentPlayer]} 正在出牌…`;
 
+  const roundLabel = session.ended
+    ? "牌局结束"
+    : `牌局 · 第 ${game.phase === "finished" ? session.rounds : session.rounds + 1} 局`;
+
   const selectionText = (() => {
     if (selected.length === 0) return "点击手牌选择要出的牌";
     if (!selectedPattern) return "所选牌不构成合法牌型";
@@ -136,12 +211,12 @@ export default function App() {
     game.phase === "finished"
       ? ""
       : game.phase === "bidding"
-      ? humanTurn
-        ? "叫分越高，成为地主后的底分越高"
-        : `等待 ${PLAYER_NAMES[game.currentPlayer]} 叫分…`
-      : humanTurn
-        ? selectionText
-        : `等待 ${PLAYER_NAMES[game.currentPlayer]} 出牌…`;
+        ? humanTurn
+          ? "叫分越高，成为地主后的底分越高"
+          : `等待 ${PLAYER_NAMES[game.currentPlayer]} 叫分…`
+        : humanTurn
+          ? selectionText
+          : `等待 ${PLAYER_NAMES[game.currentPlayer]} 出牌…`;
 
   const bidScores: BidScore[] = [];
   if (game.phase === "bidding" && humanTurn) {
@@ -151,12 +226,17 @@ export default function App() {
     }
   }
 
+  function resetRoundUi(): void {
+    setSelected([]);
+    setError(null);
+    setHintCursor(0);
+  }
+
   function act(action: Action): void {
     try {
-      setGame(applyAction(game, action));
-      setSelected([]);
-      setError(null);
-      setHintCursor(0);
+      const nextGame = applyAction(game, action);
+      dispatch({ type: "game", dealId, game: nextGame });
+      resetRoundUi();
     } catch (caught) {
       setError(errorMessage(caught));
     }
@@ -184,11 +264,16 @@ export default function App() {
     setError(null);
   }
 
-  function startNewGame(): void {
-    setGame(createGame());
-    setSelected([]);
-    setError(null);
-    setHintCursor(0);
+  function handleNextRound(): void {
+    audio.stopVoice();
+    dispatch({ type: "next-round" });
+    resetRoundUi();
+  }
+
+  function handleRestartSession(): void {
+    audio.stopVoice();
+    dispatch({ type: "restart-session" });
+    resetRoundUi();
   }
 
   return (
@@ -223,13 +308,125 @@ export default function App() {
           <span className="turn-status" aria-live="polite">
             {statusText}
           </span>
-          <button type="button" className="btn btn--ghost" onClick={startNewGame}>
-            新开一局
+
+          <div className="audio-menu" ref={audioMenuRef}>
+            <button
+              type="button"
+              className="btn btn--ghost audio-trigger"
+              aria-expanded={audioMenuOpen}
+              aria-controls="audio-panel"
+              onClick={() => setAudioMenuOpen((open) => !open)}
+            >
+              声音
+            </button>
+            {audioMenuOpen && (
+              <div className="audio-panel" id="audio-panel">
+                <div className="audio-panel-title">声音设置</div>
+                <label className="audio-option">
+                  <span>背景音乐</span>
+                  <input
+                    type="checkbox"
+                    checked={audioSettings.music}
+                    onChange={(event) =>
+                      setAudioSettings((current) => ({
+                        ...current,
+                        music: event.target.checked,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="audio-option">
+                  <span>打牌音效</span>
+                  <input
+                    type="checkbox"
+                    checked={audioSettings.sfx}
+                    onChange={(event) =>
+                      setAudioSettings((current) => ({
+                        ...current,
+                        sfx: event.target.checked,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="audio-option">
+                  <span>人声播报</span>
+                  <input
+                    type="checkbox"
+                    checked={audioSettings.voice}
+                    onChange={(event) =>
+                      setAudioSettings((current) => ({
+                        ...current,
+                        voice: event.target.checked,
+                      }))
+                    }
+                  />
+                </label>
+                <fieldset className="voice-picker" disabled={!audioSettings.voice}>
+                  <legend>人声音色</legend>
+                  <label className="voice-option">
+                    <input
+                      type="radio"
+                      name="voice-id"
+                      value="tide"
+                      checked={audioSettings.voiceId === "tide"}
+                      onChange={() =>
+                        setAudioSettings((current) => ({ ...current, voiceId: "tide" }))
+                      }
+                    />
+                    男声 · 暗潮
+                  </label>
+                  <label className="voice-option">
+                    <input
+                      type="radio"
+                      name="voice-id"
+                      value="stella"
+                      checked={audioSettings.voiceId === "stella"}
+                      onChange={() =>
+                        setAudioSettings((current) => ({ ...current, voiceId: "stella" }))
+                      }
+                    />
+                    女声 · 海星
+                  </label>
+                </fieldset>
+                <p className="audio-note">语音由 DeepSeek TTS 预生成</p>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="btn btn--ghost"
+            title="清零积分和战绩，重新开始"
+            onClick={handleRestartSession}
+          >
+            重新开局
           </button>
         </div>
       </header>
 
       <main className="board">
+        <section className="session-strip" aria-label="牌局积分和战绩">
+          <span className="session-round">{roundLabel}</span>
+          {PLAYER_NAMES.map((name, player) => (
+            <div
+              key={player}
+              className={[
+                "session-player",
+                player === HUMAN ? "is-human" : "",
+                (session.balances[player] ?? 1) <= 0 ? "is-bust" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            >
+              <span className="session-player-name">{name}</span>
+              <strong className="session-score">{session.balances[player]}</strong>
+              <span className="session-record">
+                {session.wins[player]}胜 {session.losses[player]}负
+              </span>
+            </div>
+          ))}
+        </section>
+
         <section className="top-row">
           <PlayerPanel
             name={PLAYER_NAMES[2]!}
@@ -421,9 +618,11 @@ export default function App() {
       {game.phase === "finished" && game.settlement && (
         <ResultOverlay
           game={game}
+          session={session}
           human={HUMAN}
           names={PLAYER_NAMES}
-          onRestart={startNewGame}
+          onNextRound={handleNextRound}
+          onRestart={handleRestartSession}
         />
       )}
     </div>

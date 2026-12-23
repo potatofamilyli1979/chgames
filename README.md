@@ -4,7 +4,7 @@
 
 ## 游戏
 
-- [doudizhu](./doudizhu/README.md) — 斗地主单机版（三人标准局），Tauri 2 + React + TypeScript，包含规则核心、启发式机器人与测试。
+- [doudizhu](./doudizhu/README.md) — 斗地主单机版（三人标准局），Tauri 2 + React + TypeScript，包含规则核心、启发式机器人、200 分积分牌局、音效/背景音乐/DeepSeek TTS 固定语音与测试。
 - `mahjong/` — 国标麻将，尚未开始。计划沿用同一技术栈，并把规则做成可扩展的 `RuleSet`，以便以后加入川麻、立直等玩法。
 
 ## 开发

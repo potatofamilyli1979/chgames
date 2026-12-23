@@ -60,7 +60,7 @@ button {
   padding: 14px 28px;
   border-bottom: 1px solid rgba(232, 193, 90, 0.14);
   background: linear-gradient(180deg, rgba(2, 18, 13, 0.55), transparent);
-  z-index: 1;
+  z-index: 10;
 }
 
 .brand {
@@ -138,7 +138,7 @@ button {
   display: flex;
   align-items: center;
   gap: 14px;
-  min-width: 200px;
+  min-width: 0;
   justify-content: flex-end;
 }
 
@@ -146,6 +146,94 @@ button {
   font-size: 13px;
   color: var(--muted);
   white-space: nowrap;
+}
+
+.topbar .btn {
+  padding: 9px 18px;
+}
+
+.audio-menu {
+  position: relative;
+}
+
+.audio-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 30;
+  width: 236px;
+  padding: 14px 16px 12px;
+  border-radius: 16px;
+  background: linear-gradient(165deg, #123c2d 0%, #082219 100%);
+  border: 1px solid rgba(232, 193, 90, 0.35);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: riseIn 0.16s ease;
+}
+
+.audio-panel-title {
+  margin-bottom: 4px;
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: var(--gold-bright);
+}
+
+.audio-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.audio-option input,
+.voice-option input {
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.voice-picker {
+  margin: 10px 0 0;
+  padding: 8px 10px 10px;
+  border: 1px solid rgba(232, 193, 90, 0.18);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.voice-picker:disabled {
+  opacity: 0.45;
+}
+
+.voice-picker legend {
+  padding: 0 4px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+
+.voice-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.voice-picker:disabled .voice-option {
+  cursor: default;
+}
+
+.audio-note {
+  margin: 10px 0 0;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  color: rgba(244, 234, 214, 0.42);
 }
 
 /* ---------- 按钮 ---------- */
@@ -201,6 +289,60 @@ button {
   gap: 10px;
   padding: 14px 32px 20px;
   z-index: 1;
+}
+
+.session-strip {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(3, 22, 16, 0.35);
+  border: 1px solid rgba(232, 193, 90, 0.12);
+  font-size: 12px;
+}
+
+.session-round {
+  padding: 0 6px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: rgba(244, 234, 214, 0.5);
+  white-space: nowrap;
+}
+
+.session-player {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.session-player.is-human {
+  background: rgba(232, 193, 90, 0.1);
+}
+
+.session-player-name {
+  color: var(--muted);
+}
+
+.session-score {
+  font-size: 14px;
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.session-record {
+  color: rgba(244, 234, 214, 0.48);
+  font-size: 10px;
+}
+
+.session-player.is-bust .session-score {
+  color: var(--danger);
 }
 
 .top-row {
@@ -882,32 +1024,95 @@ button {
   color: var(--muted);
 }
 
-.result-scores {
-  margin: 20px 0 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.result-round-outcome {
+  margin-top: 8px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: rgba(244, 234, 214, 0.48);
 }
 
-.score-row {
+.session-table {
+  margin: 18px 0 14px;
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.session-table-head,
+.session-table-row {
+  display: grid;
+  grid-template-columns: minmax(104px, 1.5fr) 58px 68px 86px;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 9px 16px;
+  gap: 8px;
+  padding: 8px 14px;
+}
+
+.session-table-head {
+  padding-top: 0;
+  padding-bottom: 2px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: rgba(244, 234, 214, 0.45);
+}
+
+.session-table-head span:nth-child(2),
+.session-table-head span:nth-child(3),
+.session-table-head span:nth-child(4) {
+  text-align: right;
+}
+
+.session-table-row {
   border-radius: 12px;
   background: rgba(2, 18, 13, 0.35);
   border: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 12px;
 }
 
-.score-row.is-human {
+.session-table-row.is-human {
   background: rgba(232, 193, 90, 0.1);
   border-color: rgba(232, 193, 90, 0.35);
 }
 
-.score-name {
+.session-table-row.is-bust {
+  border-color: rgba(255, 154, 138, 0.35);
+}
+
+.session-cell-player {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   font-size: 13px;
-  color: rgba(244, 234, 214, 0.82);
+  color: rgba(244, 234, 214, 0.86);
+}
+
+.session-cell-player small {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.session-table-row .score-delta {
+  text-align: right;
+  font-size: 15px;
+}
+
+.session-cell-balance {
+  text-align: right;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.session-table-row.is-bust .session-cell-balance {
+  color: #ff9a8a;
+}
+
+.session-cell-record {
+  text-align: right;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .score-delta {
@@ -954,6 +1159,19 @@ button {
   min-width: 160px;
   padding: 12px 28px;
   font-size: 15px;
+}
+
+.result-actions {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.result-actions .result-restart {
+  margin-top: 0;
 }
 
 /* ---------- 动画 ---------- */

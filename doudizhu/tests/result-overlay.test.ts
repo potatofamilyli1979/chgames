@@ -1,0 +1,66 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { type GameState, applyAction } from "../src/core/engine";
+import { type SessionState, createSession, settleRound } from "../src/core/session";
+import { ResultOverlay } from "../src/ui/ResultOverlay";
+import { cardsOfRanks as c, customPlayingState } from "./helpers";
+
+const NAMES = ["你", "小明", "小红"] as const;
+
+function finishedGame(): GameState {
+  let state = customPlayingState({
+    hands: [c(0), c(1, 2), c(3, 4)],
+    highestBid: 1,
+  });
+  state = applyAction(state, { type: "play", cards: c(0) });
+  expect(state.phase).toBe("finished");
+  return state;
+}
+
+function renderOverlay(session: SessionState): string {
+  return renderToStaticMarkup(
+    createElement(ResultOverlay, {
+      game: finishedGame(),
+      session,
+      human: 0,
+      names: NAMES,
+      onNextRound: () => {},
+      onRestart: () => {},
+    }),
+  );
+}
+
+describe("结算弹窗", () => {
+  it("普通局显示本局结果、积分、战绩和下一局", () => {
+    const game = finishedGame();
+    const session = settleRound(createSession(), game.settlement!);
+    const html = renderOverlay(session);
+    expect(html).toContain("第 1 局结算");
+    expect(html).toContain("你赢了");
+    expect(html).toContain("积分");
+    expect(html).toContain("战绩");
+    expect(html).toContain("下一局");
+    expect(html).toContain("重新开局");
+    expect(html).toContain("1胜 0负");
+    expect(html).toContain("204");
+    expect(html).not.toContain("牌局结束");
+  });
+
+  it("有人输光后显示牌局结束和重新开局，不显示下一局", () => {
+    const ended: SessionState = {
+      balances: [0, 300, 300],
+      wins: [0, 1, 1],
+      losses: [1, 0, 0],
+      rounds: 1,
+      ended: true,
+    };
+    const html = renderOverlay(ended);
+    expect(html).toContain("最终结算 · 共 1 局");
+    expect(html).toContain("牌局结束");
+    expect(html).toContain("你 输光了");
+    expect(html).toContain("重新开局");
+    expect(html).not.toContain("下一局");
+    expect(html).toContain("0胜 1负");
+  });
+});

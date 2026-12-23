@@ -67,9 +67,9 @@ async function evaluate(expression) {
 await send("Runtime.enable");
 await send("Log.enable");
 
-// 先点「新开一局」，保证从干净的一局开始
+// 先点「重新开局」，保证从干净的一局开始
 await evaluate(`(() => {
-  const button = [...document.querySelectorAll('button')].find((item) => item.textContent.trim() === '新开一局');
+  const button = [...document.querySelectorAll('button')].find((item) => item.textContent.trim() === '重新开局');
   button?.click();
   return Boolean(button);
 })()`);
