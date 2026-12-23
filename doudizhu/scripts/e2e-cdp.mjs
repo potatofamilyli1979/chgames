@@ -93,7 +93,7 @@ let humanActions = 0;
 let lastStatus = "";
 const startedAt = Date.now();
 
-while (Date.now() - startedAt < 180_000) {
+while (Date.now() - startedAt < 240_000) {
   const snapshot = await evaluate(`(() => {
     const result = document.querySelector('.result-modal');
     const current = document.querySelector('.human-info.is-current');
@@ -108,6 +108,7 @@ while (Date.now() - startedAt < 180_000) {
       bidding: Boolean(document.querySelector('.bidding-center')),
       doubling: Boolean(document.querySelector('.doubling-center')),
       dealing: Boolean(document.querySelector('.app.is-dealing')),
+      playFlying: Boolean(document.querySelector('.app.is-play-flying')),
       restorePrompt: Boolean(document.querySelector('.restore-modal')),
       status: document.querySelector('.turn-status')?.textContent ?? '',
       feedback: document.querySelector('.feedback')?.textContent ?? '',
@@ -136,6 +137,11 @@ while (Date.now() - startedAt < 180_000) {
 
   if (snapshot.dealing) {
     await sleep(150);
+    continue;
+  }
+
+  if (snapshot.playFlying) {
+    await sleep(100);
     continue;
   }
 
@@ -212,7 +218,7 @@ while (Date.now() - startedAt < 180_000) {
   await sleep(350);
 }
 
-console.error("超时：180 秒内没有结束对局");
+console.error("超时：240 秒内没有结束对局");
 if (pageErrors.length > 0) console.error(pageErrors.join("\n"));
 socket.close();
 process.exit(1);

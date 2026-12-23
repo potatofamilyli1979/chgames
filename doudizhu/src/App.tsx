@@ -30,6 +30,7 @@ import { CardBack, PlayingCard } from "./ui/CardView";
 import { DealAnimation } from "./ui/DealAnimation";
 import { PlayerAvatar } from "./ui/PlayerAvatar";
 import { PlayerPanel } from "./ui/PlayerPanel";
+import { PlayAnimation, type PlayFlight, type PlaySource } from "./ui/PlayAnimation";
 import { RestorePrompt } from "./ui/RestorePrompt";
 import { ResultOverlay } from "./ui/ResultOverlay";
 import { SpecialEffect } from "./ui/SpecialEffect";
@@ -48,6 +49,51 @@ function errorMessage(error: unknown): string {
 function roleFor(game: GameState, player: number): "landlord" | "farmer" | null {
   if (game.landlord === null) return null;
   return game.landlord === player ? "landlord" : "farmer";
+}
+
+function fallbackPlaySource(): PlaySource {
+  return {
+    x: window.innerWidth / 2,
+    y: window.innerHeight / 2,
+    width: 58,
+    height: 82,
+  };
+}
+
+function playSourceOf(element: Element | null, fallback: PlaySource): PlaySource {
+  if (!element) return fallback;
+  const rect = element.getBoundingClientRect();
+  return {
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2,
+    width: rect.width,
+    height: rect.height,
+  };
+}
+
+function humanPlaySources(cards: readonly number[]): PlaySource[] {
+  const fallback = fallbackPlaySource();
+  return cards.map((card) =>
+    playSourceOf(document.querySelector(`.hand [data-card="${card}"]`), fallback),
+  );
+}
+
+function botPlaySources(player: number, count: number): PlaySource[] {
+  const side = player === 1 ? "right" : "left";
+  const stack = document.querySelector(`.opponent--${side} .card-back-stack`);
+  const base = playSourceOf(stack, fallbackPlaySource());
+  const card = playSourceOf(stack?.querySelector(".card") ?? null, {
+    ...base,
+    width: 36,
+    height: 50,
+  });
+  const step = count > 1 ? Math.min(6, 80 / (count - 1)) : 0;
+  return Array.from({ length: count }, (_, index) => ({
+    x: base.x + (index - (count - 1) / 2) * step,
+    y: base.y,
+    width: card.width || 36,
+    height: card.height || 50,
+  }));
 }
 
 /** 当前这一轮里已经表示「不出」的玩家，用来在头像旁显示提示。 */
@@ -108,9 +154,11 @@ export default function App() {
     boot.restored ? null : deckKey,
   );
   const [playEffect, setPlayEffect] = useState<PlayEffect | null>(null);
+  const [playFlight, setPlayFlight] = useState<PlayFlight | null>(null);
   const [showVictory, setShowVictory] = useState(false);
   const dealing = dealAnimationKey !== null;
-  const canSelect = humanTurn && game.phase === "playing" && !dealing && !restorePrompt;
+  const canSelect =
+    humanTurn && game.phase === "playing" && !dealing && !restorePrompt && !playFlight;
 
   const audioMenuRef = useRef<HTMLDivElement>(null);
   const lastDealKey = useRef(deckKey);
@@ -166,6 +214,7 @@ export default function App() {
     lastDealKey.current = deckKey;
     setDealAnimationKey(deckKey);
     setPlayEffect(null);
+    setPlayFlight(null);
     setShowVictory(false);
   }, [deckKey]);
 
@@ -182,6 +231,8 @@ export default function App() {
 
   // 出牌 / 不出 / 叫分的声音与语音
   useEffect(() => {
+    // 出牌飞行动画结束、真实出牌显示后才开始语音、音效和牌型特效。
+    if (playFlight) return;
     const key = `${deckKey}:${game.history.length}`;
     if (lastHistoryKey.current === key) return;
     lastHistoryKey.current = key;
@@ -214,10 +265,12 @@ export default function App() {
         }
       }
     }
-  }, [deckKey, game.history, game.phase, players, audioSettings.selfVoiceId]);
+  }, [deckKey, game.history, game.phase, players, audioSettings.selfVoiceId, playFlight]);
 
   // 一局结束的胜负音效
   useEffect(() => {
+    // 最后一手牌也要先飞到中央，再弹出结算。
+    if (playFlight) return;
     if (game.phase !== "finished" || !game.settlement) return;
     const key = `${deckKey}:${game.history.length}`;
     if (lastFinishKey.current === key) return;
@@ -227,7 +280,7 @@ export default function App() {
     audio.playResult(humanWon);
     setPlayEffect(null);
     if (humanWon) setShowVictory(true);
-  }, [deckKey, game.phase, game.settlement, game.landlord, game.history.length]);
+  }, [deckKey, game.phase, game.settlement, game.landlord, game.history.length, playFlight]);
 
   // 特殊牌型的全屏特效：持续时间由牌型决定。
   useEffect(() => {
@@ -248,14 +301,23 @@ export default function App() {
 
   // 机器人自动行动；它们只能拿到自己的 PlayerView
   useEffect(() => {
-    if (!isBotTurn || restorePrompt || dealing || playEffect) return;
+    if (!isBotTurn || restorePrompt || dealing || playEffect || playFlight) return;
     const timer = window.setTimeout(() => {
       const player = game.currentPlayer;
       const action = chooseBotAction(getObservation(game, player));
-      dispatch({ type: "game", dealId, game: applyAction(game, action) });
+      const nextGame = applyAction(game, action);
+      if (action.type === "play") {
+        setPlayFlight({
+          id: `${dealId}:${game.seed}:${game.redeals}:${game.history.length}:bot`,
+          player,
+          cards: action.cards,
+          sources: botPlaySources(player, action.cards.length),
+        });
+      }
+      dispatch({ type: "game", dealId, game: nextGame });
     }, BOT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [game, isBotTurn, dealId, restorePrompt, dealing, playEffect]);
+  }, [game, isBotTurn, dealId, restorePrompt, dealing, playEffect, playFlight]);
 
   const hints = useMemo<PlayOption[]>(() => {
     if (game.phase !== "playing" || game.currentPlayer !== HUMAN) return [];
@@ -293,19 +355,23 @@ export default function App() {
       ? "等待确认上一局"
       : dealing
         ? "正在发牌…"
-        : game.phase === "finished"
-          ? "本局结束"
-          : game.phase === "bidding"
-            ? humanTurn
-              ? "轮到你叫分"
-              : `${playerNames[game.currentPlayer]} 正在叫分…`
-            : game.phase === "doubling"
+        : playFlight
+          ? playFlight.player === HUMAN
+            ? "正在出牌…"
+            : `${playerNames[playFlight.player]} 正在出牌…`
+          : game.phase === "finished"
+            ? "本局结束"
+            : game.phase === "bidding"
               ? humanTurn
-                ? "请选择是否加倍"
-                : `${playerNames[game.currentPlayer]} 正在考虑是否加倍…`
-              : humanTurn
-                ? "轮到你出牌"
-                : `${playerNames[game.currentPlayer]} 正在出牌…`;
+                ? "轮到你叫分"
+                : `${playerNames[game.currentPlayer]} 正在叫分…`
+              : game.phase === "doubling"
+                ? humanTurn
+                  ? "请选择是否加倍"
+                  : `${playerNames[game.currentPlayer]} 正在考虑是否加倍…`
+                : humanTurn
+                  ? "轮到你出牌"
+                  : `${playerNames[game.currentPlayer]} 正在出牌…`;
 
   const selectionText = (() => {
     if (selected.length === 0) return "点击手牌选择要出的牌";
@@ -321,19 +387,21 @@ export default function App() {
       ? ""
       : dealing
         ? "发牌中…"
-        : game.phase === "finished"
-          ? ""
-          : game.phase === "bidding"
-            ? humanTurn
-              ? "叫分越高，成为地主后的底分越高"
-              : `等待 ${playerNames[game.currentPlayer]} 叫分…`
-            : game.phase === "doubling"
+        : playFlight
+          ? "出牌中…"
+          : game.phase === "finished"
+            ? ""
+            : game.phase === "bidding"
               ? humanTurn
-                ? "加倍后本局分数 ×2；不加倍保持原倍数"
-                : `等待 ${playerNames[game.currentPlayer]} 决定是否加倍…`
-              : humanTurn
-                ? selectionText
-                : `等待 ${playerNames[game.currentPlayer]} 出牌…`;
+                ? "叫分越高，成为地主后的底分越高"
+                : `等待 ${playerNames[game.currentPlayer]} 叫分…`
+              : game.phase === "doubling"
+                ? humanTurn
+                  ? "加倍后本局分数 ×2；不加倍保持原倍数"
+                  : `等待 ${playerNames[game.currentPlayer]} 决定是否加倍…`
+                : humanTurn
+                  ? selectionText
+                  : `等待 ${playerNames[game.currentPlayer]} 出牌…`;
 
   const bidScores: BidScore[] = [];
   if (game.phase === "bidding" && humanTurn && !dealing && !restorePrompt) {
@@ -350,9 +418,17 @@ export default function App() {
   }
 
   function act(action: Action): void {
-    if (dealing || restorePrompt) return;
+    if (dealing || restorePrompt || playFlight) return;
     try {
       const nextGame = applyAction(game, action);
+      if (action.type === "play") {
+        setPlayFlight({
+          id: `${dealId}:${game.seed}:${game.redeals}:${game.history.length}:human`,
+          player: HUMAN,
+          cards: action.cards,
+          sources: humanPlaySources(action.cards),
+        });
+      }
       dispatch({ type: "game", dealId, game: nextGame });
       resetRoundUi();
     } catch (caught) {
@@ -385,6 +461,7 @@ export default function App() {
   function handleNextRound(): void {
     audio.stopVoice();
     setPlayEffect(null);
+    setPlayFlight(null);
     setShowVictory(false);
     dispatch({ type: "next-round" });
     resetRoundUi();
@@ -394,6 +471,7 @@ export default function App() {
     audio.stopVoice();
     setRestorePrompt(false);
     setPlayEffect(null);
+    setPlayFlight(null);
     setShowVictory(false);
     dispatch({ type: "restart-session" });
     resetRoundUi();
@@ -408,6 +486,7 @@ export default function App() {
     audio.stopVoice();
     setRestorePrompt(false);
     setPlayEffect(null);
+    setPlayFlight(null);
     setShowVictory(false);
     dispatch({ type: "restart-session" });
     resetRoundUi();
@@ -416,6 +495,7 @@ export default function App() {
   return (
     <div
       className={["app", dealing ? "is-dealing" : "", shaking ? "is-shaking" : ""]
+        .concat(playFlight ? "is-play-flying" : "")
         .filter(Boolean)
         .join(" ")}
     >
@@ -750,7 +830,7 @@ export default function App() {
               </>
             )}
 
-            {game.phase === "playing" && humanTurn && !dealing && !restorePrompt && (
+            {game.phase === "playing" && humanTurn && !dealing && !restorePrompt && !playFlight && (
               <>
                 <button
                   type="button"
@@ -784,9 +864,17 @@ export default function App() {
 
       {dealAnimationKey && <DealAnimation key={dealAnimationKey} />}
 
+      {playFlight && (
+        <PlayAnimation
+          key={playFlight.id}
+          flight={playFlight}
+          onDone={() => setPlayFlight((current) => (current?.id === playFlight.id ? null : current))}
+        />
+      )}
+
       {playEffect && <SpecialEffect key={playEffect.id} effect={playEffect} />}
 
-      {game.phase === "finished" && game.settlement && (
+      {game.phase === "finished" && game.settlement && !playFlight && (
         <ResultOverlay
           game={game}
           session={session}
