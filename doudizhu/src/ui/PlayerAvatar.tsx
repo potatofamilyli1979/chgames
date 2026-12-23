@@ -14,7 +14,7 @@ export function PlayerAvatar({ role, size = "md" }: PlayerAvatarProps) {
     role === "landlord" ? "地主头像" : role === "farmer" ? "农民头像" : "玩家头像";
   return (
     <span className={`avatar avatar--${size}`}>
-      <img src={`${AVATAR_BASE}${kind}.svg`} alt={label} draggable={false} />
+      <img src={`${AVATAR_BASE}${kind}.png`} alt={label} draggable={false} />
     </span>
   );
 }
