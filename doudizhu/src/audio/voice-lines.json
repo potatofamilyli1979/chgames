@@ -26,5 +26,7 @@
   { "id": "pattern_four2", "text": "四带两对" },
   { "id": "pattern_bomb", "text": "炸弹" },
   { "id": "pattern_rocket", "text": "王炸" },
-  { "id": "pass", "text": "不出" }
+  { "id": "pass", "text": "不出" },
+  { "id": "double", "text": "加倍" },
+  { "id": "no_double", "text": "不加倍" }
 ]

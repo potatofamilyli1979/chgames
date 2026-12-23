@@ -3,13 +3,14 @@ import { generatePlays } from "./generate";
 import { type Pattern, beats, parsePattern } from "./pattern";
 import { mulberry32, nextSeed, randomSeed, shuffle } from "./rng";
 
-export type Phase = "bidding" | "playing" | "finished";
+export type Phase = "bidding" | "doubling" | "playing" | "finished";
 
 /** 0 = 不叫，1/2/3 = 叫分。 */
 export type BidScore = 0 | 1 | 2 | 3;
 
 export type Action =
   | { type: "bid"; score: BidScore }
+  | { type: "double"; doubled: boolean }
   | { type: "play"; cards: number[] }
   | { type: "pass" };
 
@@ -17,8 +18,9 @@ export type Winner = "landlord" | "farmers";
 
 export interface HistoryEntry {
   player: number;
-  kind: "bid" | "play" | "pass";
+  kind: "bid" | "double" | "play" | "pass";
   score?: BidScore;
+  doubled?: boolean;
   cards?: number[];
   pattern?: Pattern;
 }
@@ -26,6 +28,8 @@ export interface HistoryEntry {
 export interface Settlement {
   /** 底分 = 叫分（1..3）。 */
   baseScore: number;
+  /** 地主是否选择了加倍。 */
+  doubled: boolean;
   bombCount: number;
   rocketCount: number;
   spring: boolean;
@@ -53,6 +57,8 @@ export interface GameState {
   highestBid: number;
   highestBidder: number | null;
   landlord: number | null;
+  /** 加倍阶段由地主选择；尚未决定时为 null。 */
+  doubled: boolean | null;
   currentPlayer: number;
   lastPlay: { player: number; cards: number[]; pattern: Pattern } | null;
   passCount: number;
@@ -75,6 +81,7 @@ export interface PlayerView {
   highestBid: number;
   highestBidder: number | null;
   landlord: number | null;
+  doubled: boolean | null;
   currentPlayer: number;
   /** 叫分阶段为空数组；底牌公开后才有值。 */
   bottom: number[];
@@ -122,6 +129,7 @@ function deal(seed: number, redeals: number, firstBidder?: number): GameState {
     highestBid: 0,
     highestBidder: null,
     landlord: null,
+    doubled: null,
     currentPlayer: starter,
     lastPlay: null,
     passCount: 0,
@@ -179,12 +187,25 @@ export function landlordOf(state: GameState): number | null {
   return state.landlord;
 }
 
-function beginPlaying(state: GameState, landlord: number): GameState {
+/** 叫分结束：地主拿到底牌，进入是否加倍的阶段。 */
+function beginDoubling(state: GameState, landlord: number): GameState {
   const next = cloneState(state);
   next.landlord = landlord;
   next.hands[landlord] = sortCards([...next.hands[landlord], ...next.bottom]);
-  next.phase = "playing";
+  next.phase = "doubling";
   next.currentPlayer = landlord;
+  next.lastPlay = null;
+  next.passCount = 0;
+  next.doubled = null;
+  return next;
+}
+
+/** 地主做出是否加倍的选择后开始出牌。 */
+function beginPlaying(state: GameState): GameState {
+  const next = cloneState(state);
+  if (next.landlord === null) throw new Error("尚未确定地主");
+  next.phase = "playing";
+  next.currentPlayer = next.landlord;
   next.lastPlay = null;
   next.passCount = 0;
   return next;
@@ -202,7 +223,10 @@ function finishGame(state: GameState, emptyingPlayer: number): GameState {
   const antiSpring = winner === "farmers" && state.playCounts[landlord] === 1;
 
   const baseScore = state.highestBid;
-  const multiplier = 2 ** (state.bombCount + state.rocketCount + (spring || antiSpring ? 1 : 0));
+  const doubled = state.doubled === true;
+  const multiplier =
+    2 ** (state.bombCount + state.rocketCount + (spring || antiSpring ? 1 : 0)) *
+    (doubled ? 2 : 1);
   const unit = baseScore * multiplier;
   const deltas: [number, number, number] = [0, 0, 0];
   for (let player = 0; player < PLAYER_COUNT; player++) {
@@ -218,6 +242,7 @@ function finishGame(state: GameState, emptyingPlayer: number): GameState {
   next.winner = winner;
   next.settlement = {
     baseScore,
+    doubled,
     bombCount: state.bombCount,
     rocketCount: state.rocketCount,
     spring,
@@ -240,6 +265,13 @@ export function legalActions(state: GameState): Action[] {
       actions.push({ type: "bid", score: score as BidScore });
     }
     return actions;
+  }
+
+  if (state.phase === "doubling") {
+    return [
+      { type: "double", doubled: true },
+      { type: "double", doubled: false },
+    ];
   }
 
   const hand = state.hands[state.currentPlayer]!;
@@ -277,7 +309,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       next.highestBidder = player;
     }
 
-    if (action.score === 3) return beginPlaying(next, player);
+    if (action.score === 3) return beginDoubling(next, player);
 
     next.bidIndex++;
     if (next.bidIndex >= PLAYER_COUNT) {
@@ -285,15 +317,28 @@ export function applyAction(state: GameState, action: Action): GameState {
         // 三家都不叫，重新发牌
         return deal(nextSeed(next.seed), next.redeals + 1);
       }
-      return beginPlaying(next, next.highestBidder);
+      return beginDoubling(next, next.highestBidder);
     }
     next.currentPlayer = next.bidOrder[next.bidIndex]!;
     return next;
   }
 
+  if (state.phase === "doubling") {
+    if (action.type !== "double") throw new Error("加倍阶段只能选择加倍或不加倍");
+    if (state.landlord === null || state.currentPlayer !== state.landlord) {
+      throw new Error("只有地主可以决定是否加倍");
+    }
+    if (typeof action.doubled !== "boolean") throw new Error("加倍选项不合法");
+    const next = cloneState(state);
+    next.doubled = action.doubled;
+    next.history.push({ player: state.currentPlayer, kind: "double", doubled: action.doubled });
+    return beginPlaying(next);
+  }
+
   // 出牌阶段
   const player = state.currentPlayer;
   if (action.type === "bid") throw new Error("出牌阶段不能叫分");
+  if (action.type === "double") throw new Error("出牌阶段不能加倍");
 
   if (action.type === "pass") {
     if (state.lastPlay === null) throw new Error("新一轮首出不能不出");
@@ -358,6 +403,7 @@ export function getObservation(state: GameState, player: number): PlayerView {
     highestBid: state.highestBid,
     highestBidder: state.highestBidder,
     landlord: state.landlord,
+    doubled: state.doubled,
     currentPlayer: state.currentPlayer,
     bottom: state.phase === "bidding" ? [] : state.bottom.slice(),
     bottomRevealed: state.phase !== "bidding",

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { audio } from "./audio/audio";
 import {
   loadAudioSettings,
@@ -16,14 +16,29 @@ import {
 } from "./core/engine";
 import { type PlayOption, generatePlays } from "./core/generate";
 import { beats, isBombLike, parsePattern, patternLabel } from "./core/pattern";
+import {
+  SPECIAL_EFFECT_DURATION,
+  specialEffectForPattern,
+  type PlayEffect,
+} from "./effects";
+import {
+  loadSavedGame,
+  saveGameState,
+} from "./persistence";
 import { CardBack, PlayingCard } from "./ui/CardView";
+import { DealAnimation } from "./ui/DealAnimation";
 import { PlayerAvatar } from "./ui/PlayerAvatar";
 import { PlayerPanel } from "./ui/PlayerPanel";
+import { RestorePrompt } from "./ui/RestorePrompt";
 import { ResultOverlay } from "./ui/ResultOverlay";
+import { SpecialEffect } from "./ui/SpecialEffect";
+import { VictoryEffect } from "./ui/VictoryEffect";
 import "./styles.css";
 
 const HUMAN = 0;
 const BOT_DELAY_MS = 780;
+const DEAL_ANIMATION_MS = 2100;
+const VICTORY_EFFECT_MS = 2800;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -62,25 +77,49 @@ function compareHints(a: PlayOption, b: PlayOption): number {
 }
 
 export default function App() {
-  const [app, dispatch] = useReducer(appReducer, null, () => createInitialAppState());
+  const [boot] = useState(() => {
+    const saved = loadSavedGame();
+    if (saved) {
+      return {
+        app: saved,
+        restorePrompt: saved.game.phase !== "finished",
+        restored: true,
+      };
+    }
+    return { app: createInitialAppState(), restorePrompt: false, restored: false };
+  });
+  const [app, dispatch] = useReducer(appReducer, boot.app);
   const { game, session, players, dealId } = app;
   const [selected, setSelected] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [hintCursor, setHintCursor] = useState(0);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(loadAudioSettings);
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
-
-  const audioMenuRef = useRef<HTMLDivElement>(null);
-  const lastDealKey = useRef<string | null>(null);
-  const lastHistoryKey = useRef<string | null>(null);
-  const lastFinishKey = useRef<string | null>(null);
+  const [restorePrompt, setRestorePrompt] = useState(boot.restorePrompt);
 
   const humanTurn = game.phase !== "finished" && game.currentPlayer === HUMAN;
-  const canSelect = humanTurn && game.phase === "playing";
   const deckKey = `${dealId}:${game.seed}:${game.redeals}`;
   const turnKey = `${deckKey}:${game.phase}:${game.currentPlayer}:${game.history.length}`;
   const isBotTurn = game.phase !== "finished" && game.currentPlayer !== HUMAN;
   const playerNames: readonly string[] = players.map((player) => player.name);
+
+  const [dealAnimationKey, setDealAnimationKey] = useState<string | null>(() =>
+    boot.restored ? null : deckKey,
+  );
+  const [playEffect, setPlayEffect] = useState<PlayEffect | null>(null);
+  const [showVictory, setShowVictory] = useState(false);
+  const dealing = dealAnimationKey !== null;
+  const canSelect = humanTurn && game.phase === "playing" && !dealing && !restorePrompt;
+
+  const audioMenuRef = useRef<HTMLDivElement>(null);
+  const lastDealKey = useRef(deckKey);
+  const lastDealSoundKey = useRef<string | null>(null);
+  const lastHistoryKey = useRef<string | null>(
+    boot.restored ? `${deckKey}:${game.history.length}` : null,
+  );
+  const lastFinishKey = useRef<string | null>(
+    boot.restored ? `${deckKey}:${game.history.length}` : null,
+  );
 
   // 每次轮次、阶段或牌局变化时清空选择与错误提示
   useEffect(() => {
@@ -115,12 +154,30 @@ export default function App() {
     return () => document.removeEventListener("pointerdown", closeOnOutsidePointer, true);
   }, [audioMenuOpen]);
 
-  // 发牌音效：新的一局、重新发牌
+  // 自动保存当前牌局；下一次启动时再决定是继续还是重新开始。
   useEffect(() => {
+    saveGameState(app);
+  }, [app]);
+
+  // 新的一局 / 重新发牌 / 重新开局：触发约 2 秒的发牌动画。
+  useLayoutEffect(() => {
     if (lastDealKey.current === deckKey) return;
     lastDealKey.current = deckKey;
-    audio.playDeal();
+    setDealAnimationKey(deckKey);
+    setPlayEffect(null);
+    setShowVictory(false);
   }, [deckKey]);
+
+  // 发牌动画计时与发牌音效。
+  useEffect(() => {
+    if (!dealAnimationKey) return;
+    if (lastDealSoundKey.current !== dealAnimationKey) {
+      lastDealSoundKey.current = dealAnimationKey;
+      audio.playDeal();
+    }
+    const timer = window.setTimeout(() => setDealAnimationKey(null), DEAL_ANIMATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [dealAnimationKey]);
 
   // 出牌 / 不出 / 叫分的声音与语音
   useEffect(() => {
@@ -131,6 +188,13 @@ export default function App() {
     if (!last) return;
     if (last.kind === "bid") {
       audio.playBid();
+    } else if (last.kind === "double") {
+      if (typeof last.doubled === "boolean") {
+        audio.playDouble(
+          last.doubled,
+          voiceIdForPlayer(last.player, players, audioSettings.selfVoiceId),
+        );
+      }
     } else if (last.kind === "pass") {
       audio.playPass(voiceIdForPlayer(last.player, players, audioSettings.selfVoiceId));
     } else if (last.pattern) {
@@ -138,8 +202,18 @@ export default function App() {
         last.pattern,
         voiceIdForPlayer(last.player, players, audioSettings.selfVoiceId),
       );
+      if (game.phase !== "finished") {
+        const effectKind = specialEffectForPattern(last.pattern);
+        if (effectKind) {
+          setPlayEffect({
+            kind: effectKind,
+            label: patternLabel(last.pattern),
+            id: key,
+          });
+        }
+      }
     }
-  }, [deckKey, game.history, players, audioSettings.selfVoiceId]);
+  }, [deckKey, game.history, game.phase, players, audioSettings.selfVoiceId]);
 
   // 一局结束的胜负音效
   useEffect(() => {
@@ -150,18 +224,37 @@ export default function App() {
     const humanWon =
       (game.settlement.winner === "landlord") === (game.landlord === HUMAN);
     audio.playResult(humanWon);
+    setPlayEffect(null);
+    if (humanWon) setShowVictory(true);
   }, [deckKey, game.phase, game.settlement, game.landlord, game.history.length]);
+
+  // 特殊牌型的全屏特效：持续时间由牌型决定。
+  useEffect(() => {
+    if (!playEffect) return;
+    const timer = window.setTimeout(
+      () => setPlayEffect(null),
+      SPECIAL_EFFECT_DURATION[playEffect.kind],
+    );
+    return () => window.clearTimeout(timer);
+  }, [playEffect]);
+
+  // 赢牌烟花。
+  useEffect(() => {
+    if (!showVictory) return;
+    const timer = window.setTimeout(() => setShowVictory(false), VICTORY_EFFECT_MS);
+    return () => window.clearTimeout(timer);
+  }, [showVictory]);
 
   // 机器人自动行动；它们只能拿到自己的 PlayerView
   useEffect(() => {
-    if (!isBotTurn) return;
+    if (!isBotTurn || restorePrompt || dealing || playEffect) return;
     const timer = window.setTimeout(() => {
       const player = game.currentPlayer;
       const action = chooseBotAction(getObservation(game, player));
       dispatch({ type: "game", dealId, game: applyAction(game, action) });
     }, BOT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [game, isBotTurn, dealId]);
+  }, [game, isBotTurn, dealId, restorePrompt, dealing, playEffect]);
 
   const hints = useMemo<PlayOption[]>(() => {
     if (game.phase !== "playing" || game.currentPlayer !== HUMAN) return [];
@@ -189,18 +282,29 @@ export default function App() {
   const multiplier =
     game.phase === "finished" && game.settlement
       ? game.settlement.multiplier
-      : 2 ** (game.bombCount + game.rocketCount);
+      : 2 ** (game.bombCount + game.rocketCount) * (game.doubled ? 2 : 1);
+  const multiplierLabel =
+    game.landlord === null ? "—" : game.phase === "doubling" ? "待定" : `×${multiplier}`;
+  const shaking = playEffect?.kind === "bomb" || playEffect?.kind === "rocket";
 
   const statusText =
-    game.phase === "finished"
-      ? "本局结束"
-      : game.phase === "bidding"
-        ? humanTurn
-          ? "轮到你叫分"
-          : `${playerNames[game.currentPlayer]} 正在叫分…`
-        : humanTurn
-          ? "轮到你出牌"
-          : `${playerNames[game.currentPlayer]} 正在出牌…`;
+    restorePrompt
+      ? "等待确认上一局"
+      : dealing
+        ? "正在发牌…"
+        : game.phase === "finished"
+          ? "本局结束"
+          : game.phase === "bidding"
+            ? humanTurn
+              ? "轮到你叫分"
+              : `${playerNames[game.currentPlayer]} 正在叫分…`
+            : game.phase === "doubling"
+              ? humanTurn
+                ? "请选择是否加倍"
+                : `${playerNames[game.currentPlayer]} 正在考虑是否加倍…`
+              : humanTurn
+                ? "轮到你出牌"
+                : `${playerNames[game.currentPlayer]} 正在出牌…`;
 
   const selectionText = (() => {
     if (selected.length === 0) return "点击手牌选择要出的牌";
@@ -212,18 +316,26 @@ export default function App() {
   })();
 
   const feedbackText =
-    game.phase === "finished"
+    restorePrompt
       ? ""
-      : game.phase === "bidding"
-        ? humanTurn
-          ? "叫分越高，成为地主后的底分越高"
-          : `等待 ${playerNames[game.currentPlayer]} 叫分…`
-        : humanTurn
-          ? selectionText
-          : `等待 ${playerNames[game.currentPlayer]} 出牌…`;
+      : dealing
+        ? "发牌中…"
+        : game.phase === "finished"
+          ? ""
+          : game.phase === "bidding"
+            ? humanTurn
+              ? "叫分越高，成为地主后的底分越高"
+              : `等待 ${playerNames[game.currentPlayer]} 叫分…`
+            : game.phase === "doubling"
+              ? humanTurn
+                ? "加倍后本局分数 ×2；不加倍保持原倍数"
+                : `等待 ${playerNames[game.currentPlayer]} 决定是否加倍…`
+              : humanTurn
+                ? selectionText
+                : `等待 ${playerNames[game.currentPlayer]} 出牌…`;
 
   const bidScores: BidScore[] = [];
-  if (game.phase === "bidding" && humanTurn) {
+  if (game.phase === "bidding" && humanTurn && !dealing && !restorePrompt) {
     bidScores.push(0);
     for (let score = game.highestBid + 1; score <= 3; score++) {
       bidScores.push(score as BidScore);
@@ -237,6 +349,7 @@ export default function App() {
   }
 
   function act(action: Action): void {
+    if (dealing || restorePrompt) return;
     try {
       const nextGame = applyAction(game, action);
       dispatch({ type: "game", dealId, game: nextGame });
@@ -270,18 +383,41 @@ export default function App() {
 
   function handleNextRound(): void {
     audio.stopVoice();
+    setPlayEffect(null);
+    setShowVictory(false);
     dispatch({ type: "next-round" });
     resetRoundUi();
   }
 
   function handleRestartSession(): void {
     audio.stopVoice();
+    setRestorePrompt(false);
+    setPlayEffect(null);
+    setShowVictory(false);
+    dispatch({ type: "restart-session" });
+    resetRoundUi();
+  }
+
+  function handleContinueSaved(): void {
+    setRestorePrompt(false);
+    resetRoundUi();
+  }
+
+  function handleRestartSaved(): void {
+    audio.stopVoice();
+    setRestorePrompt(false);
+    setPlayEffect(null);
+    setShowVictory(false);
     dispatch({ type: "restart-session" });
     resetRoundUi();
   }
 
   return (
-    <div className="app">
+    <div
+      className={["app", dealing ? "is-dealing" : "", shaking ? "is-shaking" : ""]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
@@ -304,7 +440,7 @@ export default function App() {
           </div>
           <div className="score-chip">
             <span>倍数</span>
-            <strong>{game.landlord === null ? "—" : `×${multiplier}`}</strong>
+            <strong>{multiplierLabel}</strong>
           </div>
         </div>
 
@@ -483,6 +619,14 @@ export default function App() {
               </div>
               <div className="bidding-tip">叫分最高者成为地主，拿走三张底牌</div>
             </div>
+          ) : game.phase === "doubling" ? (
+            <div className="doubling-center">
+              <div className="doubling-kicker">地主已定 · 加倍阶段</div>
+              <div className="doubling-title">
+                {humanTurn ? "你要加倍吗？" : `${playerNames[game.currentPlayer]} 正在考虑是否加倍…`}
+              </div>
+              <div className="doubling-tip">加倍后本局分数 ×2</div>
+            </div>
           ) : game.lastPlay ? (
             <div className="last-play">
               <div className="last-play-caption">
@@ -550,6 +694,9 @@ export default function App() {
                       : "等待叫分"}
                 </span>
               )}
+              {game.phase === "doubling" && (
+                <span className="bid-status">{humanTurn ? "选择加倍…" : "等待加倍"}</span>
+              )}
               {game.phase === "playing" && passedPlayers.has(HUMAN) && (
                 <span className="pass-badge">不出</span>
               )}
@@ -585,7 +732,26 @@ export default function App() {
               </button>
             ))}
 
-            {game.phase === "playing" && humanTurn && (
+            {game.phase === "doubling" && humanTurn && !dealing && !restorePrompt && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={() => act({ type: "double", doubled: false })}
+                >
+                  不加倍
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => act({ type: "double", doubled: true })}
+                >
+                  加倍
+                </button>
+              </>
+            )}
+
+            {game.phase === "playing" && humanTurn && !dealing && !restorePrompt && (
               <>
                 <button
                   type="button"
@@ -617,6 +783,10 @@ export default function App() {
         </section>
       </main>
 
+      {dealAnimationKey && <DealAnimation key={dealAnimationKey} />}
+
+      {playEffect && <SpecialEffect key={playEffect.id} effect={playEffect} />}
+
       {game.phase === "finished" && game.settlement && (
         <ResultOverlay
           game={game}
@@ -625,6 +795,18 @@ export default function App() {
           names={playerNames}
           onNextRound={handleNextRound}
           onRestart={handleRestartSession}
+        />
+      )}
+
+      {showVictory && <VictoryEffect />}
+
+      {restorePrompt && (
+        <RestorePrompt
+          game={game}
+          session={session}
+          names={playerNames}
+          onContinue={handleContinueSaved}
+          onRestart={handleRestartSaved}
         />
       )}
     </div>

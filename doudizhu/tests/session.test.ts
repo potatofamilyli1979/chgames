@@ -14,6 +14,7 @@ function settlement(
 ): Settlement {
   return {
     baseScore: 1,
+    doubled: false,
     bombCount: 0,
     rocketCount: 0,
     spring: false,

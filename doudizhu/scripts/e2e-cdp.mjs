@@ -67,13 +67,27 @@ async function evaluate(expression) {
 await send("Runtime.enable");
 await send("Log.enable");
 
-// 先点「重新开局」，保证从干净的一局开始
-await evaluate(`(() => {
-  const button = [...document.querySelectorAll('button')].find((item) => item.textContent.trim() === '重新开局');
+// 如果上次留下了进度，先处理「继续上一局 / 重新开局」提示；然后保证从干净的一局开始。
+const bootAction = await evaluate(`(() => {
+  const restore = document.querySelector('.restore-modal');
+  if (restore) {
+    const button = [...restore.querySelectorAll('button')].find((item) => item.textContent.trim() === '重新开局');
+    button?.click();
+    return 'restore-restart';
+  }
+  const button = [...document.querySelectorAll('.topbar button')].find((item) => item.textContent.trim() === '重新开局');
   button?.click();
-  return Boolean(button);
+  return button ? 'restart' : null;
 })()`);
-await sleep(300);
+console.log(`初始化 -> ${bootAction ?? "未找到重新开局按钮"}`);
+await sleep(350);
+
+// 发牌动画期间按钮是隐藏的，等它结束再开始操作。
+for (let attempt = 0; attempt < 50; attempt++) {
+  const dealing = await evaluate(`Boolean(document.querySelector('.app.is-dealing'))`);
+  if (!dealing) break;
+  await sleep(100);
+}
 
 let humanActions = 0;
 let lastStatus = "";
@@ -92,6 +106,9 @@ while (Date.now() - startedAt < 180_000) {
       resultText: result ? result.innerText : '',
       humanTurn: Boolean(current),
       bidding: Boolean(document.querySelector('.bidding-center')),
+      doubling: Boolean(document.querySelector('.doubling-center')),
+      dealing: Boolean(document.querySelector('.app.is-dealing')),
+      restorePrompt: Boolean(document.querySelector('.restore-modal')),
       status: document.querySelector('.turn-status')?.textContent ?? '',
       feedback: document.querySelector('.feedback')?.textContent ?? '',
       buttons,
@@ -117,6 +134,22 @@ while (Date.now() - startedAt < 180_000) {
     lastStatus = snapshot.status;
   }
 
+  if (snapshot.dealing) {
+    await sleep(150);
+    continue;
+  }
+
+  if (snapshot.restorePrompt) {
+    await evaluate(`(() => {
+      const button = [...document.querySelectorAll('.restore-modal button')]
+        .find((item) => item.textContent.trim() === '继续上一局');
+      button?.click();
+      return Boolean(button);
+    })()`);
+    await sleep(200);
+    continue;
+  }
+
   if (snapshot.humanTurn) {
     if (snapshot.bidding) {
       const chosen = await evaluate(`(() => {
@@ -131,6 +164,16 @@ while (Date.now() - startedAt < 180_000) {
         return target?.textContent.trim() ?? null;
       })()`);
       console.log(`叫分 -> ${chosen}`);
+    } else if (snapshot.doubling) {
+      const chosen = await evaluate(`(() => {
+        const buttons = [...document.querySelectorAll('.controls button')];
+        const double = buttons.find((button) => button.textContent.trim() === '加倍' && !button.disabled);
+        const noDouble = buttons.find((button) => button.textContent.trim() === '不加倍' && !button.disabled);
+        const target = double ?? noDouble;
+        target?.click();
+        return target?.textContent.trim() ?? null;
+      })()`);
+      console.log(`加倍选择 -> ${chosen}`);
     } else {
       const hintEnabled = snapshot.buttons.some(
         (button) => button.text === "提示" && !button.disabled,

@@ -4,7 +4,7 @@
 所有声音都是脚本合成的原创音频，不依赖第三方音乐素材：
 
   public/audio/bgm.wav    背景音乐（D 大调五声音阶的 8 小节循环）
-  public/audio/*.wav      发牌、出牌、不出、叫分、炸弹、王炸、胜、负
+  public/audio/*.wav      发牌、出牌、特殊牌型、加倍、胜、负等音效
 
 运行需要 Python 3 和 numpy、scipy：
 
@@ -280,24 +280,33 @@ def render_bgm() -> np.ndarray:
 
 def make_deal() -> np.ndarray:
     rng = np.random.default_rng(11)
-    total = 0.82
+    total = 2.0
     out = np.zeros(int(total * SR), dtype=np.float64)
-    tick_count = 9
-    for i in range(tick_count):
-        start = i * 0.062
-        length = 0.06
+
+    # 54 张牌快速发到三家：每 28ms 一张，整体听起来像一整副牌快速摊开。
+    for i in range(54):
+        start = 0.018 + i * 0.028
+        length = 0.05
         t = time_axis(length)
-        noise = bandpass(
-            make_noise(rng, length), 1100.0 + i * 90, 3600.0 + i * 120
-        )
-        env = (1.0 - np.exp(-t / 0.0015)) * np.exp(-t / 0.022)
-        add_mono(out, fade_edges(noise * env * 0.35, 0.004), start)
-    # 轻微的低频滑动，像一整叠牌被摊开
+        center = 1500.0 + (i % 3) * 250.0 + (i % 7) * 60.0
+        noise = bandpass(make_noise(rng, length), center, center * 2.1)
+        env = (1.0 - np.exp(-t / 0.0012)) * np.exp(-t / 0.016)
+        add_mono(out, fade_edges(noise * env * (0.15 + (i % 4) * 0.02), 0.003), start)
+        if i % 3 == 0:
+            t_b = time_axis(0.05)
+            thump = (
+                np.sin(2 * math.pi * (105 + (i % 5) * 18) * t_b)
+                * np.exp(-t_b / 0.022)
+                * 0.035
+            )
+            add_mono(out, thump, start)
+
+    # 轻微的低频衬底，像一整叠牌被摊开。
     t = time_axis(total)
     swell = bandpass(make_noise(rng, total), 250.0, 900.0)
-    swell *= (1.0 - np.exp(-t / 0.1)) * np.exp(-t / 0.5) * 0.12
-    out += fade_edges(swell, 0.02)
-    return normalize(fade_edges(out, 0.015), 0.82)
+    swell *= (1.0 - np.exp(-t / 0.1)) * np.exp(-t / 0.55) * 0.08
+    out += fade_edges(swell, 0.03)
+    return normalize(fade_edges(out, 0.02), 0.6)
 
 
 def make_play() -> np.ndarray:
@@ -341,38 +350,191 @@ def make_bid() -> np.ndarray:
 
 def make_bomb() -> np.ndarray:
     rng = np.random.default_rng(14)
-    total = 0.95
-    t = time_axis(total)
-    boom = signal.chirp(t, f0=130.0, t1=0.7, f1=38.0, method="logarithmic")
-    boom *= np.exp(-t / 0.26) * 0.85
-    noise = lowpass(make_noise(rng, total), 700.0)
-    noise *= (1.0 - np.exp(-t / 0.004)) * np.exp(-t / 0.16) * 0.5
-    out = boom + noise
-    return normalize(fade_edges(out, 0.02), 0.94)
+    total = 1.35
+    out = np.zeros(int(total * SR), dtype=np.float64)
+
+    # 先用 0.5 秒左右飞到目标位置（与画面里炸弹的飞行时间同步）。
+    fly_t = time_axis(0.5)
+    fuse = highpass(make_noise(rng, 0.5), 1800.0)
+    fuse *= (1.0 - np.exp(-fly_t / 0.02)) * np.exp(-fly_t / 0.25) * 0.06
+    add_mono(out, fade_edges(fuse, 0.01), 0.0)
+    whistle = signal.chirp(
+        fly_t, f0=950.0, t1=0.35, f1=360.0, method="logarithmic"
+    )
+    whistle *= np.exp(-fly_t / 0.3) * 0.035
+    add_mono(out, fade_edges(whistle, 0.01), 0.0)
+
+    # 0.5 秒处爆炸。
+    t = time_axis(total - 0.5)
+    boom = signal.chirp(t, f0=130.0, t1=0.5, f1=34.0, method="logarithmic")
+    boom *= np.exp(-t / 0.32) * 0.95
+    noise = lowpass(make_noise(rng, total - 0.5), 800.0)
+    noise *= (1.0 - np.exp(-t / 0.004)) * np.exp(-t / 0.22) * 0.55
+    add_mono(out, fade_edges(boom + noise, 0.01), 0.5)
+    return normalize(fade_edges(out, 0.02), 0.95)
 
 
 def make_rocket() -> np.ndarray:
     rng = np.random.default_rng(15)
-    total = 1.25
+    total = 1.8
     out = np.zeros(int(total * SR), dtype=np.float64)
 
-    # 先向上“窜”一下
-    rise_t = time_axis(0.18)
-    rise = signal.chirp(rise_t, f0=360.0, t1=0.18, f1=1320.0, method="linear")
-    rise *= (1.0 - np.exp(-rise_t / 0.01)) * np.exp(-rise_t / 0.12) * 0.14
+    # 两道火箭向上窜，约 0.7 秒后到达爆炸点。
+    rise_t = time_axis(0.7)
+    rise = signal.chirp(rise_t, f0=280.0, t1=0.7, f1=1500.0, method="linear")
+    rise *= (1.0 - np.exp(-rise_t / 0.02)) * np.exp(-rise_t / 0.3) * 0.12
     add_mono(out, rise, 0.0)
-    whoosh = bandpass(make_noise(rng, 0.2), 900.0, 4200.0)
-    whoosh *= (0.5 - 0.5 * np.cos(math.pi * time_axis(0.2) / 0.2)) * 0.2
+    whoosh = bandpass(make_noise(rng, 0.7), 900.0, 4800.0)
+    whoosh *= (np.sin(math.pi * rise_t / 0.7) ** 1.5) * 0.1
     add_mono(out, whoosh, 0.0)
 
-    # 两次爆炸
-    t = time_axis(total - 0.18)
-    boom = signal.chirp(t, f0=120.0, t1=0.8, f1=32.0, method="logarithmic")
-    boom *= np.exp(-t / 0.3) * 0.9
-    noise = lowpass(make_noise(rng, total - 0.18), 900.0)
-    noise *= (1.0 - np.exp(-t / 0.004)) * np.exp(-t / 0.2) * 0.6
-    add_mono(out, boom + noise, 0.16)
+    # 两波爆炸。
+    t = time_axis(total - 0.68)
+    boom = signal.chirp(t, f0=120.0, t1=0.7, f1=30.0, method="logarithmic")
+    boom *= np.exp(-t / 0.35) * 0.95
+    noise = lowpass(make_noise(rng, total - 0.68), 1000.0)
+    noise *= (1.0 - np.exp(-t / 0.005)) * np.exp(-t / 0.25) * 0.65
+    add_mono(out, fade_edges(boom + noise, 0.01), 0.68)
+    t2 = time_axis(0.6)
+    boom2 = np.sin(2 * math.pi * 70.0 * t2) * np.exp(-t2 / 0.18) * 0.35
+    add_mono(out, fade_edges(boom2, 0.01), 0.86)
     return normalize(fade_edges(out, 0.02), 1.0)
+
+
+def make_double() -> np.ndarray:
+    out = np.zeros(int(1.0 * SR), dtype=np.float64)
+    for index, note in enumerate([62, 69, 74, 81, 86]):
+        add_mono(out, pluck(midi_to_hz(note), 0.45, 0.26), index * 0.055)
+        add_mono(out, pluck(midi_to_hz(note + 12), 0.3, 0.05), index * 0.055 + 0.008)
+    t = time_axis(1.0)
+    sweep = signal.chirp(t, f0=240.0, t1=1.0, f1=1600.0, method="linear")
+    sweep *= np.exp(-t / 0.35) * 0.09
+    add_mono(out, sweep, 0.05)
+    return normalize(fade_edges(out, 0.02), 0.72)
+
+
+def make_no_double() -> np.ndarray:
+    out = np.zeros(int(0.8 * SR), dtype=np.float64)
+    for index, note in enumerate([69, 64, 59]):
+        add_mono(out, pluck(midi_to_hz(note), 0.45, 0.22), index * 0.1)
+    out = lowpass(out, 2300.0)
+    return normalize(fade_edges(out, 0.02), 0.55)
+
+
+def make_straight() -> np.ndarray:
+    rng = np.random.default_rng(18)
+    total = 0.8
+    out = np.zeros(int(total * SR), dtype=np.float64)
+    for index, note in enumerate([74, 76, 78, 81, 83, 86]):
+        add_mono(out, pluck(midi_to_hz(note), 0.35, 0.16), index * 0.045)
+    t = time_axis(total)
+    whoosh = bandpass(make_noise(rng, total), 600.0, 5200.0)
+    whoosh *= (1.0 - np.exp(-t / 0.015)) * np.exp(-t / 0.2) * 0.22
+    out += fade_edges(whoosh, 0.01)
+    return normalize(fade_edges(out, 0.02), 0.64)
+
+
+def make_chain() -> np.ndarray:
+    rng = np.random.default_rng(19)
+    total = 0.95
+    out = np.zeros(int(total * SR), dtype=np.float64)
+    for index, freq in enumerate([1250.0, 1500.0, 1350.0, 1700.0, 1450.0, 1850.0]):
+        t = time_axis(0.3)
+        env = (1.0 - np.exp(-t / 0.001)) * np.exp(-t / 0.06)
+        clink = (
+            np.sin(2 * math.pi * freq * t)
+            + 0.45 * np.sin(2 * math.pi * 2.62 * freq * t)
+            + 0.25 * np.sin(2 * math.pi * 4.1 * freq * t)
+        )
+        add_mono(out, clink * env * 0.11, index * 0.085)
+        click = highpass(make_noise(rng, 0.03), 3000.0)
+        click *= np.exp(-time_axis(0.03) / 0.008) * 0.04
+        add_mono(out, click, index * 0.085)
+    t = time_axis(total)
+    shine = bandpass(make_noise(rng, total), 1800.0, 5200.0)
+    shine *= (0.5 - 0.5 * np.cos(2 * math.pi * t / total)) * 0.07
+    out += shine
+    return normalize(fade_edges(out, 0.02), 0.68)
+
+
+def make_plane() -> np.ndarray:
+    rng = np.random.default_rng(20)
+    total = 1.35
+    t = time_axis(total)
+    env = np.sin(math.pi * t / total) ** 1.2
+    freq = 240.0 + 480.0 * np.sin(math.pi * t / total) ** 1.5
+    phase = 2 * math.pi * np.cumsum(freq) / SR
+    tone = np.sin(phase) * env * 0.09
+    noise = bandpass(make_noise(rng, total), 180.0, 2500.0) * (env**2) * 0.26
+    propeller = (
+        np.sin(2 * math.pi * 72.0 * t)
+        * (0.55 + 0.45 * np.sin(2 * math.pi * 19.0 * t))
+        * env
+        * 0.15
+    )
+    out = tone + noise + propeller
+    return normalize(fade_edges(out, 0.02), 0.62)
+
+
+def make_triple() -> np.ndarray:
+    total = 0.75
+    out = np.zeros(int(total * SR), dtype=np.float64)
+    for index, note in enumerate([69, 73, 76]):
+        add_mono(out, pluck(midi_to_hz(note), 0.35, 0.2), index * 0.07)
+    return normalize(fade_edges(out, 0.02), 0.62)
+
+
+def make_four() -> np.ndarray:
+    rng = np.random.default_rng(21)
+    total = 1.0
+    out = np.zeros(int(total * SR), dtype=np.float64)
+    for index, note in enumerate([62, 57, 53, 50]):
+        add_mono(out, bass_note(midi_to_hz(note), 0.5, 0.18), index * 0.04)
+    for index, note in enumerate([74, 71, 67, 62]):
+        add_mono(out, pluck(midi_to_hz(note), 0.35, 0.1), index * 0.06)
+    t = time_axis(total)
+    swell = bandpass(make_noise(rng, total), 160.0, 800.0)
+    swell *= (1.0 - np.exp(-t / 0.02)) * np.exp(-t / 0.35) * 0.18
+    out += swell
+    return normalize(fade_edges(out, 0.02), 0.7)
+
+
+def make_win() -> np.ndarray:
+    rng = np.random.default_rng(22)
+    total = 2.8
+    out = np.zeros(int(total * SR), dtype=np.float64)
+
+    # 上行小号角式琶音，再加一个收束和弦。
+    for index, note in enumerate([74, 78, 81, 86, 90]):
+        add_mono(out, pluck(midi_to_hz(note), 0.9, 0.25), index * 0.15)
+        add_mono(out, pluck(midi_to_hz(note + 12), 0.55, 0.07), index * 0.15 + 0.008)
+    for note in [74, 78, 81, 86]:
+        add_mono(out, pluck(midi_to_hz(note), 1.8, 0.13), 0.78)
+
+    # 奖章的三声清脆金属音。
+    for start in [0.3, 0.72, 1.1]:
+        t = time_axis(0.7)
+        chime = (
+            np.sin(2 * math.pi * 1568.0 * t)
+            + 0.45 * np.sin(2 * math.pi * 2349.0 * t + 0.2)
+            + 0.25 * np.sin(2 * math.pi * 3136.0 * t)
+        )
+        chime *= np.exp(-t / 0.2) * 0.1
+        add_mono(out, fade_edges(chime, 0.005), start)
+
+    # 烟花：高频爆裂声和低频“砰”声。
+    for start, boom_freq in [(0.75, 90.0), (1.1, 110.0), (1.45, 95.0), (1.8, 120.0), (2.15, 100.0)]:
+        length = 0.45
+        tt = time_axis(length)
+        pop = highpass(make_noise(rng, length), 1600.0) * np.exp(-tt / 0.06) * 0.12
+        boom = np.sin(2 * math.pi * boom_freq * tt) * np.exp(-tt / 0.11) * 0.16
+        add_mono(out, fade_edges(pop + boom, 0.005), start)
+
+    tail = time_axis(total - 1.3)
+    crackle = highpass(make_noise(rng, total - 1.3), 2500.0)
+    crackle *= np.exp(-tail / 0.7) * 0.03
+    add_mono(out, crackle, 1.3)
+    return normalize(fade_edges(out, 0.02), 0.8)
 
 
 def make_jingle(notes: list[int], falling: bool = False) -> np.ndarray:
@@ -405,7 +567,14 @@ def main() -> None:
         "bid.wav": make_bid(),
         "bomb.wav": make_bomb(),
         "rocket.wav": make_rocket(),
-        "win.wav": make_jingle([74, 78, 81, 86]),
+        "straight.wav": make_straight(),
+        "chain.wav": make_chain(),
+        "plane.wav": make_plane(),
+        "triple.wav": make_triple(),
+        "four.wav": make_four(),
+        "double.wav": make_double(),
+        "no_double.wav": make_no_double(),
+        "win.wav": make_win(),
         "lose.wav": make_jingle([69, 66, 64, 62], falling=True),
     }
 

@@ -10,8 +10,12 @@ import {
 import { parsePattern } from "../src/core/pattern";
 import { cardsOfRanks as c, customPlayingState } from "./helpers";
 
-function bid3Game(seed = 7): GameState {
+function bid3Stage(seed = 7): GameState {
   return applyAction(createGame(seed, 0), { type: "bid", score: 3 });
+}
+
+function bid3Game(seed = 7, doubled = false): GameState {
+  return applyAction(bid3Stage(seed), { type: "double", doubled });
 }
 
 describe("发牌与叫分", () => {
@@ -35,11 +39,12 @@ describe("发牌与叫分", () => {
     expect(a.bottom).toEqual(b.bottom);
   });
 
-  it("叫 3 分立即成为地主并拿到三张底牌", () => {
+  it("叫 3 分立即成为地主，拿到底牌并进入加倍阶段", () => {
     const before = createGame(7, 0);
     const state = applyAction(before, { type: "bid", score: 3 });
-    expect(state.phase).toBe("playing");
+    expect(state.phase).toBe("doubling");
     expect(state.landlord).toBe(0);
+    expect(state.doubled).toBeNull();
     expect(state.currentPlayer).toBe(0);
     expect(state.hands[0]).toHaveLength(20);
     expect(state.highestBid).toBe(3);
@@ -55,8 +60,28 @@ describe("发牌与叫分", () => {
     expect(state.landlord).toBe(1);
     expect(state.highestBid).toBe(2);
     expect(state.hands[1]).toHaveLength(20);
-    expect(state.phase).toBe("playing");
+    expect(state.phase).toBe("doubling");
     expect(state.currentPlayer).toBe(1);
+  });
+
+  it("地主选择加倍或是不加倍后，进入出牌阶段", () => {
+    const stage = bid3Stage();
+    expect(legalActions(stage)).toEqual([
+      { type: "double", doubled: true },
+      { type: "double", doubled: false },
+    ]);
+    expect(() => applyAction(stage, { type: "pass" })).toThrow("加倍阶段");
+
+    const noDouble = applyAction(stage, { type: "double", doubled: false });
+    expect(noDouble.phase).toBe("playing");
+    expect(noDouble.doubled).toBe(false);
+    expect(noDouble.currentPlayer).toBe(0);
+    expect(noDouble.history.at(-1)).toEqual({ player: 0, kind: "double", doubled: false });
+
+    const doubled = applyAction(stage, { type: "double", doubled: true });
+    expect(doubled.phase).toBe("playing");
+    expect(doubled.doubled).toBe(true);
+    expect(doubled.history.at(-1)).toEqual({ player: 0, kind: "double", doubled: true });
   });
 
   it("叫分只能比当前最高分高，或者放弃", () => {
@@ -182,6 +207,7 @@ describe("结算", () => {
     expect(state.winner).toBe("landlord");
     expect(state.settlement).toMatchObject({
       baseScore: 1,
+      doubled: false,
       bombCount: 1,
       rocketCount: 0,
       spring: true,
@@ -192,6 +218,24 @@ describe("结算", () => {
       deltas: [8, -4, -4],
     });
     expect(state.settlement!.deltas.reduce((a, b) => a + b, 0)).toBe(0);
+  });
+
+  it("地主加倍后结算倍数再翻一倍", () => {
+    let state = customPlayingState({
+      hands: [c(0), c(1, 2), c(3, 4)],
+      highestBid: 1,
+      doubled: true,
+    });
+    state = applyAction(state, { type: "play", cards: c(0) });
+    expect(state.phase).toBe("finished");
+    expect(state.settlement).toMatchObject({
+      baseScore: 1,
+      doubled: true,
+      spring: true,
+      multiplier: 4,
+      unit: 4,
+      deltas: [8, -4, -4],
+    });
   });
 
   it("王炸也翻倍", () => {

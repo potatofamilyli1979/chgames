@@ -1,7 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PASS_VOICE_ID, RANK_VOICE_IDS, voiceClipsForPattern } from "../src/audio/voice";
+import {
+  DOUBLE_VOICE_ID,
+  NO_DOUBLE_VOICE_ID,
+  PASS_VOICE_ID,
+  RANK_VOICE_IDS,
+  voiceClipsForPattern,
+} from "../src/audio/voice";
 import { parsePattern } from "../src/core/pattern";
 import { cardsOfRanks as c } from "./helpers";
 
@@ -28,6 +34,8 @@ describe("固定词语音映射", () => {
   it("所有点数都有对应的语音片段", () => {
     for (const id of RANK_VOICE_IDS) expect(MANIFEST_IDS.has(id)).toBe(true);
     expect(MANIFEST_IDS.has(PASS_VOICE_ID)).toBe(true);
+    expect(MANIFEST_IDS.has(DOUBLE_VOICE_ID)).toBe(true);
+    expect(MANIFEST_IDS.has(NO_DOUBLE_VOICE_ID)).toBe(true);
   });
 
   it("单词、对子、三张会按点数拼接", () => {
@@ -87,7 +95,7 @@ describe("固定词语音映射", () => {
 });
 
 describe("音效与背景音乐资源", () => {
-  it("发牌、出牌、结果音效和背景音乐文件都存在", () => {
+  it("发牌、特殊牌型、加倍、结果音效和背景音乐文件都存在", () => {
     const files = [
       "bgm.wav",
       "deal.wav",
@@ -96,6 +104,13 @@ describe("音效与背景音乐资源", () => {
       "bid.wav",
       "bomb.wav",
       "rocket.wav",
+      "straight.wav",
+      "chain.wav",
+      "plane.wav",
+      "triple.wav",
+      "four.wav",
+      "double.wav",
+      "no_double.wav",
       "win.wav",
       "lose.wav",
     ];

@@ -43,6 +43,7 @@ export function customPlayingState(overrides: {
   history?: GameState["history"];
   bombCount?: number;
   rocketCount?: number;
+  doubled?: boolean;
 }): GameState {
   let state = createGame(20261223, 0);
   state = applyAction(state, { type: "bid", score: 3 });
@@ -55,6 +56,7 @@ export function customPlayingState(overrides: {
     currentPlayer: overrides.currentPlayer ?? landlord,
     highestBid: overrides.highestBid ?? 1,
     highestBidder: landlord,
+    doubled: overrides.doubled ?? false,
     lastPlay: overrides.lastPlay ?? null,
     playCounts: overrides.playCounts ?? [0, 0, 0],
     passCount: overrides.passCount ?? 0,

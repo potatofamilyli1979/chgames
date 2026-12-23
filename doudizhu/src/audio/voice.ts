@@ -20,6 +20,8 @@ export const RANK_VOICE_IDS = [
 ] as const;
 
 export const PASS_VOICE_ID = "pass";
+export const DOUBLE_VOICE_ID = "double";
+export const NO_DOUBLE_VOICE_ID = "no_double";
 
 /**
  * 一手牌对应的语音片段顺序。

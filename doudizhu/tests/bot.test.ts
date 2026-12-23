@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseBid, choosePlay } from "../src/bot/bot";
+import { chooseBid, chooseBotAction, choosePlay } from "../src/bot/bot";
 import {
   applyAction,
   createGame,
@@ -23,6 +23,13 @@ describe("机器人叫分", () => {
     }
   });
 
+  it("加倍阶段机器人会做出加倍或不加倍的选择", () => {
+    const state = applyAction(createGame(7, 0), { type: "bid", score: 3 });
+    expect(state.phase).toBe("doubling");
+    const action = chooseBotAction(getObservation(state, 0));
+    expect(action.type).toBe("double");
+    if (action.type === "double") expect(typeof action.doubled).toBe("boolean");
+  });
 });
 
 describe("机器人出牌", () => {

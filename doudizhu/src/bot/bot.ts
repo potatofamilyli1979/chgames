@@ -147,8 +147,18 @@ export function choosePlay(view: PlayerView): Action {
   return { type: "pass" };
 }
 
+/** 20 张地主手牌的加倍决策。强牌（炸弹、王炸或高张多）才加倍。 */
+export function chooseDouble(view: PlayerView): Action {
+  const counts = countRanks(view.hand);
+  const bombs = counts.slice(0, 13).filter((count) => count >= 4).length;
+  const rocket = counts[13]! > 0 && counts[14]! > 0;
+  const strong = handStrength(view.hand) >= 18 || bombs > 0 || rocket;
+  return { type: "double", doubled: strong };
+}
+
 export function chooseBotAction(view: PlayerView): Action {
   if (view.phase === "bidding") return chooseBid(view);
+  if (view.phase === "doubling") return chooseDouble(view);
   if (view.phase === "playing") return choosePlay(view);
   throw new Error("对局已结束，机器人不应行动");
 }

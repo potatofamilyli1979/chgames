@@ -13,7 +13,7 @@ interface PlayerPanelProps {
   bidding: boolean;
   bid: number | null;
   passed: boolean;
-  phase: "bidding" | "playing" | "finished";
+  phase: "bidding" | "doubling" | "playing" | "finished";
 }
 
 function bidText(bid: number | null, bidding: boolean, isCurrent: boolean): string {
@@ -87,7 +87,9 @@ export function PlayerPanel({
         ) : passed ? (
           <span className="pass-badge">不出</span>
         ) : isCurrent ? (
-          <span className="thinking">思考中…</span>
+          <span className="thinking">
+            {phase === "doubling" ? "考虑加倍…" : "思考中…"}
+          </span>
         ) : (
           <span className="idle">&nbsp;</span>
         )}

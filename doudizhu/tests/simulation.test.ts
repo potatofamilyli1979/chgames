@@ -11,6 +11,7 @@ import {
 
 function actionKey(action: Action): string {
   if (action.type === "bid") return `bid:${action.score}`;
+  if (action.type === "double") return `double:${action.doubled}`;
   if (action.type === "pass") return "pass";
   return `play:${[...action.cards].sort((a, b) => a - b).join(",")}`;
 }

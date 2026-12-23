@@ -45,6 +45,7 @@ describe("结算弹窗", () => {
     expect(html).toContain("1胜 0负");
     expect(html).toContain("204");
     expect(html).not.toContain("牌局结束");
+    expect(html).toContain("result-medal");
   });
 
   it("有人输光后显示牌局结束和重新开局，不显示下一局", () => {
@@ -62,5 +63,26 @@ describe("结算弹窗", () => {
     expect(html).toContain("重新开局");
     expect(html).not.toContain("下一局");
     expect(html).toContain("0胜 1负");
+  });
+
+  it("人类输牌时不显示胜利奖章", () => {
+    let state = customPlayingState({
+      hands: [c(0, 1), c(2), c(3)],
+      currentPlayer: 1,
+    });
+    state = applyAction(state, { type: "play", cards: c(2) });
+    expect(state.winner).toBe("farmers");
+    const html = renderToStaticMarkup(
+      createElement(ResultOverlay, {
+        game: state,
+        session: settleRound(createSession(), state.settlement!),
+        human: 0,
+        names: NAMES,
+        onNextRound: () => {},
+        onRestart: () => {},
+      }),
+    );
+    expect(html).toContain("你输了");
+    expect(html).not.toContain("result-medal");
   });
 });

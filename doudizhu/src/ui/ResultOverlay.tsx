@@ -1,6 +1,7 @@
 import type { GameState } from "../core/engine";
 import type { SessionState } from "../core/session";
 import { PlayerAvatar } from "./PlayerAvatar";
+import { VictoryMedal } from "./VictoryMedal";
 
 interface ResultOverlayProps {
   game: GameState;
@@ -32,6 +33,7 @@ export function ResultOverlay({
   const busted = names.filter((_, player) => (session.balances[player] ?? 0) <= 0);
   const winnerText = settlement.winner === "landlord" ? "地主获胜" : "农民获胜";
   const extras = [
+    settlement.doubled ? "地主加倍 ×2" : null,
     settlement.bombCount > 0 ? `炸弹 ×${settlement.bombCount}` : null,
     settlement.rocketCount > 0 ? `王炸 ×${settlement.rocketCount}` : null,
     settlement.spring ? "春天" : null,
@@ -41,6 +43,11 @@ export function ResultOverlay({
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="result-title">
       <div className={`result-modal ${humanWon ? "is-win" : "is-lose"} ${ended ? "is-ended" : ""}`}>
+        {humanWon && (
+          <div className="result-medal">
+            <VictoryMedal />
+          </div>
+        )}
         <div className="result-eyebrow">
           {ended ? `最终结算 · 共 ${session.rounds} 局` : `第 ${session.rounds} 局结算`}
         </div>

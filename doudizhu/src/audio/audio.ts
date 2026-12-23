@@ -1,8 +1,28 @@
 import type { Pattern } from "../core/pattern";
 import { DEFAULT_AUDIO_SETTINGS, type AudioSettings, type VoiceId } from "./settings";
-import { PASS_VOICE_ID, voiceClipsForPattern } from "./voice";
+import {
+  DOUBLE_VOICE_ID,
+  NO_DOUBLE_VOICE_ID,
+  PASS_VOICE_ID,
+  voiceClipsForPattern,
+} from "./voice";
 
-type SfxName = "deal" | "play" | "pass" | "bid" | "win" | "lose" | "bomb" | "rocket";
+type SfxName =
+  | "deal"
+  | "play"
+  | "pass"
+  | "bid"
+  | "win"
+  | "lose"
+  | "bomb"
+  | "rocket"
+  | "straight"
+  | "chain"
+  | "plane"
+  | "triple"
+  | "four"
+  | "double"
+  | "no_double";
 
 const SFX_VOLUME: Record<SfxName, number> = {
   deal: 0.55,
@@ -13,6 +33,27 @@ const SFX_VOLUME: Record<SfxName, number> = {
   lose: 0.52,
   bomb: 0.74,
   rocket: 0.84,
+  straight: 0.55,
+  chain: 0.55,
+  plane: 0.65,
+  triple: 0.5,
+  four: 0.68,
+  double: 0.55,
+  no_double: 0.4,
+};
+
+const SFX_BY_PATTERN: Partial<Record<Pattern["type"], SfxName>> = {
+  straight: "straight",
+  pairStraight: "chain",
+  plane: "plane",
+  plane1: "plane",
+  plane2: "plane",
+  triple1: "triple",
+  triple2: "triple",
+  four1: "four",
+  four2: "four",
+  bomb: "bomb",
+  rocket: "rocket",
 };
 
 const MUSIC_VOLUME = 0.3;
@@ -82,9 +123,13 @@ class AudioDirector {
     this.announce([PASS_VOICE_ID], voiceId);
   }
 
+  playDouble(doubled: boolean, voiceId: VoiceId): void {
+    this.playSfx(doubled ? "double" : "no_double");
+    this.announce([doubled ? DOUBLE_VOICE_ID : NO_DOUBLE_VOICE_ID], voiceId);
+  }
+
   playPattern(pattern: Pattern, voiceId: VoiceId): void {
-    const sfx: SfxName =
-      pattern.type === "bomb" ? "bomb" : pattern.type === "rocket" ? "rocket" : "play";
+    const sfx: SfxName = SFX_BY_PATTERN[pattern.type] ?? "play";
     this.playSfx(sfx);
     this.announce(voiceClipsForPattern(pattern), voiceId);
   }
