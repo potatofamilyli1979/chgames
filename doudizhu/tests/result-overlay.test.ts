@@ -32,7 +32,7 @@ function renderOverlay(session: SessionState): string {
 }
 
 describe("结算弹窗", () => {
-  it("普通局显示本局结果、积分、战绩和下一局", () => {
+  it("结算弹窗显示本局结果、积分、战绩和下一局", () => {
     const game = finishedGame();
     const session = settleRound(createSession(), game.settlement!);
     const html = renderOverlay(session);
@@ -46,6 +46,7 @@ describe("结算弹窗", () => {
     expect(html).toContain("204");
     expect(html).not.toContain("牌局结束");
     expect(html).toContain("result-medal");
+    expect(html).toContain("春天 ×2");
   });
 
   it("有人输光后显示牌局结束和重新开局，不显示下一局", () => {

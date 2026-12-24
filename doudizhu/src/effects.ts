@@ -22,7 +22,8 @@ export const SPECIAL_EFFECT_DURATION: Record<SpecialEffectKind, number> = {
   plane: 1600,
   triple: 900,
   four: 1100,
-  bomb: 1300,
+  // 新的炸弹特效（DouDizhuBombEffect）完整播放 3 秒。
+  bomb: 3000,
   rocket: 1800,
 };
 

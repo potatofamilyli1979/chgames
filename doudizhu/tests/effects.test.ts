@@ -41,4 +41,8 @@ describe("特殊牌型特效映射", () => {
       expect(seconds).toBeGreaterThan(0);
     }
   });
+
+  it("炸弹特效使用 3 秒版本", () => {
+    expect(SPECIAL_EFFECT_DURATION.bomb).toBe(3000);
+  });
 });

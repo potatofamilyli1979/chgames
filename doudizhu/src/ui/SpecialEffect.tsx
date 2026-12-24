@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { SPECIAL_EFFECT_DURATION, type PlayEffect } from "../effects";
+import { DouDizhuBombEffect } from "./DouDizhuBombEffect";
 
 function AirplaneSvg() {
   return (
@@ -139,6 +140,18 @@ function ExplosionEffect({ kind, label }: { kind: "bomb" | "rocket"; label: stri
 }
 
 export function SpecialEffect({ effect }: { effect: PlayEffect }) {
+  if (effect.kind === "bomb") {
+    return (
+      <DouDizhuBombEffect
+        active
+        playKey={effect.id}
+        label={`${effect.label}!`}
+        scale={0.85}
+        zIndex={25}
+      />
+    );
+  }
+
   return (
     <div
       className={`fx-overlay fx-overlay--${effect.kind}`}
@@ -151,7 +164,7 @@ export function SpecialEffect({ effect }: { effect: PlayEffect }) {
       {(effect.kind === "triple" || effect.kind === "four") && (
         <ComboEffect kind={effect.kind} label={effect.label} />
       )}
-      {(effect.kind === "bomb" || effect.kind === "rocket") && (
+      {effect.kind === "rocket" && (
         <ExplosionEffect kind={effect.kind} label={effect.label} />
       )}
     </div>

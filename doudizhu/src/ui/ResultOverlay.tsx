@@ -36,8 +36,8 @@ export function ResultOverlay({
     settlement.doubled ? "地主加倍 ×2" : null,
     settlement.bombCount > 0 ? `炸弹 ×${settlement.bombCount}` : null,
     settlement.rocketCount > 0 ? `王炸 ×${settlement.rocketCount}` : null,
-    settlement.spring ? "春天" : null,
-    settlement.antiSpring ? "反春" : null,
+    settlement.spring ? "春天 ×2" : null,
+    settlement.antiSpring ? "反春 ×2" : null,
   ].filter((item): item is string => item !== null);
 
   return (
