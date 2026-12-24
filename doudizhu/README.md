@@ -16,6 +16,7 @@
   - Windows：WebView2
   - macOS：系统 WebKit
   - Linux：`webkit2gtk-4.1`、`gtk3` 等，完整列表见 Tauri 官方文档
+- 可选：`ffmpeg`（仅替换 `sounds/bg.wav`、重新压缩背景音乐时使用）
 
 ### 启动
 
@@ -33,6 +34,7 @@ pnpm test          # Vitest 单元测试与整局机器人模拟
 pnpm build         # 类型检查 + 前端生产构建
 pnpm tauri build   # 打包桌面应用（在目标系统上构建）
 pnpm tauri build --bundles deb  # 仅 Linux：生成 .deb 安装包
+pnpm bgm:compress  # 可选：把 sounds/bg.wav 压成 public/audio/bgm.mp3
 ```
 
 `src-tauri/icons` 里是已经生成好的 Windows / macOS / Linux 图标；`docs/tauri-window.png` 是实际 Tauri 桌面窗口截图，`docs/screenshot.png` 是对局中的界面截图。
@@ -95,7 +97,7 @@ server {
 - 头像和图标目前是固定的本地透明 PNG；更换头像时覆盖 `public/avatars/landlord.png`、`public/avatars/farmer.png` 即可。为减小首次加载体积，头像文件已缩到 256×256（界面显示最大 42px）。应用图标已生成到 `src-tauri/icons/`，网页图标是 `public/favicon.png` 与 `public/apple-touch-icon.png`。
 - 扑克牌正面使用公开领域 / CC0 的标准扑克牌素材（来源见 `public/cards/CREDITS.md`）：数字牌 2–10 是标准和花色点数排布（10 为上五下五），A 是一颗大花色，J、Q、K 是传统双向人物牌，大小王是 JOKER 王冠牌；左上和右下有倒置的双角标。运行时使用由原始 SVG 导出的 320×448 WebP 牌面，以加快首次加载；原始 SVG 仍保留。
 - 桌面界面中手牌、出牌、底牌和牌堆统一按原尺寸放大 50%（例如手牌 66×93 → 99×139.5 CSS 像素），手牌和出牌间距同步调整；样式中的 `--card-scale: 1.5` 是统一倍率。
-- 牌背保留项目自制的蓝色菱格和“斗”标记；界面、BGM 和音效也仍由本项目自制。地主/农民头像、桌面图标和顶栏徽章使用即梦生成的透明 PNG。
+- 牌背保留项目自制的蓝色菱格和“斗”标记；界面和音效仍由本项目自制；背景音乐由使用者提供并压缩为 MP3。地主/农民头像、桌面图标和顶栏徽章使用即梦生成的透明 PNG。
 
 ## 规则约定
 
@@ -135,7 +137,7 @@ server {
 ## 声音与语音
 
 - **音效**：2 秒发牌声、出牌、不出、叫分、加倍、不加倍、顺子、连对、飞机、三带、四带、炸弹、王炸、胜/负提示音（胜利音包含奖章和烟花）。所有音效都是 `scripts/generate-audio.py` 用 numpy/scipy 原创合成的本地 WAV。
-- **背景音乐**：一段原创合成的 8 小节循环；音效和 BGM 都是脚本合成的本地 WAV，不依赖第三方音乐素材。
+- **背景音乐**：使用者提供的 24 秒 `sounds/bg.wav`，压缩成 `public/audio/bgm.mp3`（MP3 128 kbps、约 376 KB，源码文件保留为 WAV）后循环播放；替换源文件后可以运行 `pnpm bgm:compress` 重新压缩。原 WAV 源文件不进入构建。
 - 顶栏「声音」面板可以分别开关 **背景音乐 / 打牌音效 / 人声播报**。在「我的声音」里可以为人类玩家选择 **男声 · 暗潮** 或 **女声 · 海星**；两个 AI 玩家按水浒角色的性别自动选声：扈三娘、顾大嫂、孙二娘三位女将用女声，其余男将用男声。这些设置保存在浏览器 localStorage 中。
 - 浏览器和 WebView 通常禁止无手势自动播放，所以**第一次点击或按键后**才开始播放声音。
 - **固定词语音**使用 DeepSeek TTS 预生成并保存为文件，游戏运行时只播放本地文件，不调用网络、也不需要 API Key。声音文件在 `public/voice/tide/` 和 `public/voice/stella/`，文本清单在 `src/audio/voice-lines.json`。
@@ -151,7 +153,7 @@ pnpm voice:generate --voice tide --force       # 只生成男声
 ```
 
 - `.env.local`、`.env` 已被 git 忽略，API Key 不会进入仓库。语音文件已经提交，普通运行游戏不需要执行上面的步骤。
-- BGM/音效可以用 `pnpm audio:generate` 重新生成，需要 Python 3、numpy、scipy；生成文件同样在仓库中。
+- 音效可以用 `pnpm audio:generate` 重新生成，需要 Python 3、numpy、scipy；BGM 用 `pnpm bgm:compress` 从 `sounds/bg.wav` 重新压缩，需要 ffmpeg。生成文件同样在仓库中。
 
 ## 目录结构
 
@@ -192,14 +194,16 @@ src/App.tsx     牌桌编排、机器人回合、动画/特效与声音触发
 src/appState.ts 当前牌局与积分牌局的 App 状态流
 src/preloadAssets.ts 启动图片清单与预加载器
 src/styles.css  界面样式
-public/audio/   背景音乐与 15 个音效 WAV
+public/audio/   背景音乐 MP3 与 15 个音效 WAV
 public/voice/   男声/女声各 30 个固定词语音 WAV
 public/avatars/ 地主、农民两张 256×256 PNG 头像
 public/         网页 favicon、顶栏 app-icon 与 apple-touch-icon PNG
 public/cards/   标准 54 张 WebP 牌面、原始 SVG、CC0 许可与来源说明
+sounds/         使用者提供的背景音乐源文件 bg.wav（不进入构建）
 tests/          规则、积分、App 状态、机器人、语音资源、界面渲染与整局模拟测试
 scripts/
-  generate-audio.py  生成 BGM 和音效的 Python 脚本
+  generate-audio.py  生成 15 个音效的 Python 脚本
+  compress-bgm.sh   把 sounds/bg.wav 压成 MP3 的脚本
   generate-voice.mjs 用 DeepSeek TTS 生成固定词语音
   e2e-cdp.mjs        可选：连 Chrome 自动打一局
 src-tauri/      Tauri 2 外壳、窗口配置与图标
@@ -213,7 +217,7 @@ src-tauri/      Tauri 2 外壳、窗口配置与图标
 - **动画和特效也是显示层**：`src/effects.ts` 只负责把牌型映射到特效种类；发牌/出牌/特殊牌型/赢牌特效是 React + CSS，不改规则。发牌、出牌飞行和特殊特效播放时机器人都不会行动，等动画结束再继续。
 - **机器人与人类玩家受同一套约束**。机器人只拿到 `PlayerView`（自己的手牌、公开出牌历史、叫分和剩牌数），叫分阶段看不到底牌，也看不到对手手牌。
 - **机器人是可替换模块**。现在没有引入 DouZero 等深度学习模型，用的是本地启发式：拆牌手数估计、保留炸弹/高张、农民不压队友牌、对手剩一张时优先顶牌、根据已出牌估计剩余大牌。想要更强对手时，可以在 `src/bot` 后面加一个调用本地模型或子进程的适配器。
-- **声音是文件驱动的**。BGM/音效是本地 WAV，人声是预生成的 WAV；更换或扩充不需要改规则代码。人声目前只有「男声 / 女声」两套固定词，没有运行时自由朗读。
+- **声音是文件驱动的**。BGM 是本地 MP3，音效和人声是预生成的 WAV；更换或扩充不需要改规则代码。人声目前只有「男声 / 女声」两套固定词，没有运行时自由朗读。
 - **进度保存与规则分离**：`src/persistence.ts` 只保存/校验 AppState 的 JSON；恢复的是已经进行中的牌局，不会重新发牌或重算已发生的动作。发牌动画、出牌飞行、特效和提示不属于引擎状态，关闭时不需要保存。
 - **联机路径**：同一套 `engine` 可以放到 Node 服务端，客户端只渲染 `PlayerView`。当前是单机版，所以没有房间、匹配、重连和防作弊模块。
 
@@ -234,7 +238,7 @@ src-tauri/      Tauri 2 外壳、窗口配置与图标
 - 启动预加载：应用图标、54 张 WebP 牌面和 4 张界面图片的清单、无重复、加载失败提示和进度条界面
 - 标准牌面：54 张牌号到 WebP 文件的映射、WebP 文件存在且可渲染、原始 SVG 保留、10 和其他点数使用整张标准牌图
 - 地主/农民 PNG 头像的两种映射，以及新桌面图标、顶栏徽章和网页 favicon 的存在性
-- 语音清单与牌型映射、男女声各 30 个语音文件、BGM 与 15 个音效文件的存在性
+- 语音清单与牌型映射、男女声各 30 个语音文件、15 个音效和压缩后的 BGM MP3 的存在性
 - 结算弹窗在普通局与「牌局结束」状态下的内容和按钮，以及胜利奖章只在人类赢牌时出现
 - 200 局三机器人整局模拟，检查每一步动作合法、对局能结束、分数总和为 0
 
@@ -256,6 +260,6 @@ pnpm e2e
 
 ## 依赖与素材
 
-运行时/构建依赖均可商用：React（MIT）、Tauri（MIT / Apache-2.0）、Vite（MIT）、Vitest（MIT）。本项目没有引入 AGPL 依赖。扑克牌正面采用 [AustinGabriel/Public-Domain-and-CC0-Playing-Cards](https://github.com/AustinGabriel/Public-Domain-and-CC0-Playing-Cards) 的公开领域 / CC0 标准牌面，文件和许可说明在本项目 `public/cards/` 目录；运行时 WebP 由这些 CC0 SVG 导出；牌背、BGM 和音效是用 SVG/CSS 或 Python 自行生成/制作的；地主/农民头像、桌面图标和网页 favicon 由项目使用者用即梦生成并提供，使用授权请按即梦的服务条款确认；固定词语音由 DeepSeek TTS 生成，协议与使用范围请以 DeepSeek 的服务条款为准。
+运行时/构建依赖均可商用：React（MIT）、Tauri（MIT / Apache-2.0）、Vite（MIT）、Vitest（MIT）。本项目没有引入 AGPL 依赖。扑克牌正面采用 [AustinGabriel/Public-Domain-and-CC0-Playing-Cards](https://github.com/AustinGabriel/Public-Domain-and-CC0-Playing-Cards) 的公开领域 / CC0 标准牌面，文件和许可说明在本项目 `public/cards/` 目录；运行时 WebP 由这些 CC0 SVG 导出；牌背和音效是用 SVG/CSS 或 Python 自行生成/制作的；背景音乐由项目使用者提供并压缩为 MP3；地主/农民头像、桌面图标和网页 favicon 由项目使用者用即梦生成并提供，使用授权请按即梦的服务条款确认；固定词语音由 DeepSeek TTS 生成，协议与使用范围请以 DeepSeek 的服务条款为准。
 
 项目自身源码的许可证尚未指定，如需公开发布或商业化请自行选择。

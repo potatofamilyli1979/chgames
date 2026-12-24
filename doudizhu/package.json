@@ -12,6 +12,7 @@
     "e2e": "node scripts/e2e-cdp.mjs",
     "voice:generate": "node scripts/generate-voice.mjs",
     "audio:generate": "python3 scripts/generate-audio.py",
+    "bgm:compress": "bash scripts/compress-bgm.sh",
     "tauri": "tauri"
   },
   "dependencies": {

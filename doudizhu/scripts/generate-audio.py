@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""生成斗地主单机版使用的声音文件。
+"""生成斗地主单机版使用的音效文件。
 
-所有声音都是脚本合成的原创音频，不依赖第三方音乐素材：
+所有音效都是脚本合成的原创音频，不依赖第三方音乐素材：
 
-  public/audio/bgm.wav    背景音乐（D 大调五声音阶的 8 小节循环）
-  public/audio/*.wav      发牌、出牌、特殊牌型、加倍、胜、负等音效
+  public/audio/*.wav      发牌、出牌、特殊牌型、加倍、胜、负等 15 个音效
+
+背景音乐已由使用者提供的 sounds/bg.wav 取代，经压缩后为
+public/audio/bgm.mp3，不再由本脚本生成。
 
 运行需要 Python 3 和 numpy、scipy：
 
@@ -180,7 +182,7 @@ def bass_note(freq: float, duration: float, amplitude: float) -> np.ndarray:
     return fade_edges(wave_shape * env * amplitude, 0.01)
 
 
-# ---------- 背景音乐 ----------
+# ---------- 背景音乐（旧版脚本实现，保留作参考；main 不再生成） ----------
 
 
 CHORDS = [
@@ -560,7 +562,6 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     files: dict[str, np.ndarray] = {
-        "bgm.wav": render_bgm(),
         "deal.wav": make_deal(),
         "play.wav": make_play(),
         "pass.wav": make_pass(),

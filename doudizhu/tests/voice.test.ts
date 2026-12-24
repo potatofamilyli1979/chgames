@@ -95,9 +95,8 @@ describe("固定词语音映射", () => {
 });
 
 describe("音效与背景音乐资源", () => {
-  it("发牌、特殊牌型、加倍、结果音效和背景音乐文件都存在", () => {
+  it("发牌、特殊牌型、加倍和结果音效文件都存在", () => {
     const files = [
-      "bgm.wav",
       "deal.wav",
       "play.wav",
       "pass.wav",
@@ -119,5 +118,14 @@ describe("音效与背景音乐资源", () => {
       expect(existsSync(file), `缺少 public/audio/${name}`).toBe(true);
       expect(readFileSync(file).subarray(0, 4).toString("ascii")).toBe("RIFF");
     }
+  });
+
+  it("背景音乐已压缩为 MP3，不再发布大体积 WAV", () => {
+    const file = resolve(process.cwd(), "public/audio/bgm.mp3");
+    expect(existsSync(file), "缺少 public/audio/bgm.mp3").toBe(true);
+    const bytes = readFileSync(file);
+    expect(bytes.length).toBeLessThan(1024 * 1024);
+    expect(bytes.subarray(0, 3).toString("ascii")).toBe("ID3");
+    expect(existsSync(resolve(process.cwd(), "public/audio/bgm.wav"))).toBe(false);
   });
 });

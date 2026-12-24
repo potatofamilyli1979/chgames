@@ -66,7 +66,8 @@ function assetUrl(path: string): string {
 
 /**
  * 所有声音都由本地文件播放，不依赖网络或 WebAudio 支持：
- *   /audio/*.wav              发牌、音效和背景音乐
+ *   /audio/bgm.mp3            背景音乐（使用者提供的 bg.wav 压缩版）
+ *   /audio/*.wav              发牌、音效
  *   /voice/<voice>/*.wav      固定词语音（DeepSeek TTS 预生成）
  */
 class AudioDirector {
@@ -81,7 +82,7 @@ class AudioDirector {
       this.bgm = null;
       return;
     }
-    const bgm = new Audio(assetUrl("audio/bgm.wav"));
+    const bgm = new Audio(assetUrl("audio/bgm.mp3"));
     bgm.loop = true;
     bgm.preload = "auto";
     bgm.volume = MUSIC_VOLUME;
