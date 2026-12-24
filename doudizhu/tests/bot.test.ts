@@ -88,4 +88,70 @@ describe("机器人出牌", () => {
       expect(action.cards).toEqual(c(3, 3));
     }
   });
+
+  it("队友只剩一张且就在下家时首出单牌送队友", () => {
+    const state = customPlayingState({
+      hands: [c(4, 5, 6, 7, 8), c(0, 3, 3), c(9)],
+      landlord: 0,
+      currentPlayer: 1,
+    });
+    const action = choosePlay(getObservation(state, 1), { search: false });
+    expect(action.type).toBe("play");
+    if (action.type === "play") expect(parsePattern(action.cards)?.type).toBe("single");
+  });
+
+  it("队友出小单、地主报单时，农民可以用 2 接管关键牌权", () => {
+    const lastPlay = parsePattern(c(0))!;
+    const state = customPlayingState({
+      hands: [c(4), c(1), c(9, 12)],
+      landlord: 0,
+      currentPlayer: 2,
+      lastPlay: { player: 1, cards: c(0), pattern: lastPlay },
+      history: [{ player: 1, kind: "play", cards: c(0), pattern: lastPlay }],
+    });
+    const action = choosePlay(getObservation(state, 2), { search: false });
+    expect(action).toEqual({ type: "play", cards: c(12) });
+  });
+
+  it("不能一手走完时不会随便把炸弹打出去", () => {
+    const state = customPlayingState({
+      hands: [
+        c(0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4),
+        c(5, 5, 6, 6, 7, 7),
+        c(8, 8, 9, 9, 10, 10),
+      ],
+      landlord: 0,
+      currentPlayer: 0,
+    });
+    const action = choosePlay(getObservation(state, 0), { search: false });
+    expect(action.type).toBe("play");
+    if (action.type === "play") {
+      const pattern = parsePattern(action.cards);
+      expect(pattern?.type).not.toBe("bomb");
+      expect(pattern?.type).not.toBe("rocket");
+      expect(pattern?.type).not.toBe("four1");
+      expect(pattern?.type).not.toBe("four2");
+    }
+  });
+
+  it("对手剩两张时，按推断优先封住其更可能接的牌型", () => {
+    const state = customPlayingState({
+      hands: [c(6, 6), c(0, 3, 3), c(1, 2, 7, 8, 9)],
+      landlord: 0,
+      currentPlayer: 1,
+    });
+    const action = choosePlay(getObservation(state, 1), { search: false });
+    expect(action.type).toBe("play");
+    if (action.type === "play") expect(parsePattern(action.cards)?.type).toBe("pair");
+  });
+
+  it("能一手走完时，炸弹也可以作为最后一手", () => {
+    const state = customPlayingState({
+      hands: [c(4, 5, 6), c(0, 0, 0, 0), c(7, 8)],
+      landlord: 0,
+      currentPlayer: 1,
+    });
+    const action = choosePlay(getObservation(state, 1), { search: false });
+    expect(action).toEqual({ type: "play", cards: c(0, 0, 0, 0) });
+  });
 });

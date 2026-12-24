@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { countRanks } from "../src/core/cards";
+import { applyAction, createGame, getObservation } from "../src/core/engine";
+import { generatePlays } from "../src/core/generate";
+import { mulberry32 } from "../src/core/rng";
+import { buildContext } from "../src/bot/context";
+import { evaluateCandidate } from "../src/bot/evaluation";
+import { HandPlanSolver } from "../src/bot/handPlan";
+import { buildCardMemory } from "../src/bot/memory";
+import { sampleWorld, searchCandidates } from "../src/bot/search";
+
+function playingState() {
+  let state = applyAction(createGame(7, 0), { type: "bid", score: 3 });
+  state = applyAction(state, { type: "double", doubled: false });
+  return state;
+}
+
+describe("公共信息确定化与轻量搜索", () => {
+  it("采样结果只由 PlayerView 决定，隐藏手牌互换也不影响", () => {
+    const state = playingState();
+    const view = getObservation(state, 0);
+    const swapped = {
+      ...state,
+      hands: [state.hands[0].slice(), state.hands[2].slice(), state.hands[1].slice()] as [
+        number[],
+        number[],
+        number[],
+      ],
+    };
+    const swappedView = getObservation(swapped, 0);
+    expect(swappedView).toEqual(view);
+    const memory = buildCardMemory(view);
+    const a = sampleWorld(view, memory, mulberry32(1234));
+    const b = sampleWorld(swappedView, buildCardMemory(swappedView), mulberry32(1234));
+    expect(a).not.toBeNull();
+    expect(b).not.toBeNull();
+    expect(a!.state.hands).toEqual(b!.state.hands);
+  });
+
+  it("每份采样都满足张数、无重复牌和已知底牌归地主", () => {
+    const state = playingState();
+    for (let player = 0; player < 3; player++) {
+      const view = getObservation(state, player);
+      const memory = buildCardMemory(view);
+      const sampled = sampleWorld(view, memory, mulberry32(7 + player));
+      expect(sampled).not.toBeNull();
+      const hands = sampled!.state.hands;
+      expect(hands[player]).toEqual(view.hand);
+      for (let p = 0; p < 3; p++) expect(hands[p]!.length).toBe(view.handCounts[p]);
+      const all = hands.flat();
+      expect(new Set(all).size).toBe(all.length);
+      const playedCount = view.history
+        .filter((entry) => entry.kind === "play")
+        .reduce((sum, entry) => sum + (entry.cards?.length ?? 0), 0);
+      expect(all.length + playedCount).toBe(54);
+      for (const card of memory.knownCardsByPlayer[view.landlord!] ?? []) {
+        expect(hands[view.landlord!]).toContain(card);
+      }
+    }
+  });
+
+  it("搜索返回前两名候选的合法 rollout 统计", () => {
+    const state = playingState();
+    const view = getObservation(state, state.currentPlayer);
+    const solver = new HandPlanSolver();
+    solver.prime(countRanks(view.hand));
+    const context = buildContext(view, solver);
+    const options = generatePlays(view.hand, null);
+    const pool = options.slice(0, 3).map((option) => evaluateCandidate(context, option, false));
+    const results = searchCandidates(context, pool, {
+      rng: mulberry32(99),
+      rollouts: 4,
+      maxCandidates: 2,
+    });
+    expect(results).toHaveLength(2);
+    expect(results.every((result) => result.rollouts === 2)).toBe(true);
+    for (const result of results) {
+      expect(result.winRate).toBeGreaterThanOrEqual(0);
+      expect(result.winRate).toBeLessThanOrEqual(1);
+    }
+  });
+});

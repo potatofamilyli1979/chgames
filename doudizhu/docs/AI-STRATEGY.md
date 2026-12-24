@@ -1,0 +1,420 @@
+# 斗地主 AI 策略设计
+
+机器人只接收 `PlayerView`。它看不到对手手牌，也看不到叫分阶段尚未公开的底牌；所有推断都来自自己的手牌、公开出牌历史、公开底牌、每家的剩牌数和过牌记录。
+
+## 1. 模块划分
+
+| 文件 | 职责 |
+| --- | --- |
+| `src/core/pattern.ts` | 已有牌型解析 `parsePattern`、大小比较 `beats` |
+| `src/core/generate.ts` | 已有合法动作生成 `generatePlays(hand, previousPattern)`，返回去重后的 `PlayOption[]` |
+| `src/bot/memory.ts` | 公共信息记牌器、未知牌计数、2 张手牌的对子概率 |
+| `src/bot/handPlan.ts` | 最少手数分解；可缓存、可预枚举模板、有状态上限与回退 |
+| `src/bot/context.ts` | 一次出牌决策的角色、座位关系、对手/队友剩牌与残局等级 |
+| `src/bot/strategy.ts` | 角色收益、送牌风险、过牌惩罚、炸弹门槛、农民接管例外 |
+| `src/bot/evaluation.ts` | 对每个合法动作打分的特征、公式、权重和随机抖动 |
+| `src/bot/search.ts` | 公共信息确定化、完整 rollout、快速模拟策略、轻量搜索 |
+| `src/bot/bot.ts` | 叫分/加倍/出牌入口，候选生成、硬规则、搜索选择和结果封装 |
+| `src/bot/heuristic.ts` | 旧的快速手数估计与手牌强度；仍用于叫分、加倍、搜索回退和 rollout |
+
+调用链：
+
+```text
+PlayerView
+  ├─ buildCardMemory(view)            只含公开信息
+  ├─ HandPlanSolver.prime(手牌)        预枚举所有可能牌组
+  ├─ buildContext(view, solver)        角色、位置、剩牌、残局等级
+  ├─ generatePlays(view.hand, previous) 所有合法出牌（不带 Pass）
+  ├─ + Pass（上一手存在时）
+  ├─ evaluateCandidate(...)            对每个动作计算特征和基础分
+  ├─ 硬规则筛选                        走完/不压队友/炸弹门槛/残局封锁
+  └─ 可选 searchCandidates(...)        关键残局时对前二候选 rollout
+```
+
+## 2. 牌型与合法动作接口
+
+规则层接口保持独立，机器人不重写牌型逻辑：
+
+```ts
+export interface Pattern {
+  type: PatternType;
+  mainRank: number;
+  length: number; // 牌的张数
+}
+
+export interface PlayOption {
+  cards: number[];      // 具体牌 ID
+  pattern: Pattern;     // 已解析的牌型
+}
+
+// previousPattern 为 null 表示首出；否则只返回能压过它的牌
+generatePlays(hand: readonly number[], previousPattern: Pattern | null): PlayOption[];
+```
+
+`generatePlays` 按“点数选择”去重，因此同花色的等价出牌不会重复。机器人另外把 Pass 作为候选加入：
+
+```ts
+type Candidate =
+  | { option: PlayOption; pass: false }
+  | { option: null; pass: true };
+
+const candidates = plays.map(option => ({ option, pass: false }));
+if (previous !== null) candidates.push({ option: null, pass: true });
+```
+
+所有合法动作（包括 Pass）都会计算特征和基础分；走完牌型、农民不压队友、炸弹门槛等硬规则在排序前或排序时作为最高优先约束。
+
+## 3. 记牌器结构
+
+```ts
+interface CardMemory {
+  played: number[];                 // 公开打出的牌，按 15 个点数计数
+  playedByPlayer: number[][];       // 每位玩家公开打出的牌
+  handCounts: [number, number, number];
+  outstanding: number[];            // 自己以外仍未打出的所有牌
+  hidden: number[];                 // outstanding 去掉公开底牌中已知归属地主的牌
+  knownCardsByPlayer: number[][];   // 目前只有地主尚未打出的公开底牌
+  bottomCards: number[];            // 已公开的三张底牌
+  bottomRevealed: boolean;
+  passesByPattern: Array<Partial<Record<PatternType, number>>>;
+  lastPlay: PlayerView["lastPlay"];
+  landlord: number | null;
+  player: number;
+  publicCards: Set<number>;
+}
+```
+
+几个定义：
+
+- `outstanding`：`54 张牌 − 自己手牌 − 已公开打出的牌`，包含队友和对手剩余牌，也包含公开底牌里仍在地主手里的牌。
+- `hidden`：从 `outstanding` 再扣除“公开底牌中尚未打出、且确定属于地主”的牌。它才是确定化采样时的未知牌池。
+- 已知底牌：叫地主后，底牌公开给所有玩家。它们只对地主是确定牌；如果己方是农民，它们会进入 `knownCardsByPlayer[landlord]`。
+- `passesByPattern`：某玩家对某牌型过过几次。它是弱信号，不对应“确定没有”；只用于微调牌权估计，不用于硬性判定。
+- `pairProbability(player)`：目标玩家恰剩 2 张时的对子概率。已知 0 张时用 `Σ C(hidden[r], 2) / C(H, 2)`；已知 1 张时用同点数未知牌比例；已知 2 张时直接判断。`hidden` 不包含真实对手手牌。
+
+## 4. 最少手数分解
+
+### 4.1 输入与输出
+
+```ts
+interface PlanGroup {
+  type: PatternType;
+  mainRank: number;
+  length: number;
+  counts: number[]; // 该组在每个点数上使用几张
+}
+
+interface HandPlan {
+  turns: number;    // 最少手数
+  groups: PlanGroup[]; // 一组达到最少手数的分解
+}
+```
+
+### 4.2 算法
+
+使用记忆化 DFS。因为每个完整分组必然有一个组包含“当前点数最小的那张牌”，所以每一步只需要枚举包含该点数的所有合法组：
+
+```text
+solve(counts):
+  if counts 为空: return 0
+  key = join(counts)
+  if memo[key] exists: return memo[key]
+  if states > 20_000: throw HandPlanBudgetError
+
+  r = counts 中第一个大于 0 的点数
+  groups = 所有包含点数 r、且不超过 counts 的合法组
+  best = +∞
+  for group in groups:
+      rem = counts - group
+      next = 1 + solve(rem)
+      if next < best:
+          best = next
+          choice[key] = group
+  memo[key] = best
+  return best
+```
+
+`groups` 覆盖单张、对子、三张、三带一/三带二、顺子、连对、飞机（含带翅膀）、四带二/四带两对、炸弹、王炸。实现中直接使用 `generatePlays` 的牌型模板，避免机器人另写一套牌规则。
+
+### 4.3 缓存与模板预枚举
+
+一次出牌决策内，当前手牌以及打出候选后的剩余手牌都是同一副牌的子集。`HandPlanSolver.prime(fullCounts)` 先把完整手牌的所有可能牌组枚举一次；之后的子集只需要从中筛选“包含当前最小点数且不超过剩余计数”的组。由于任何子集中的合法组在完整手牌中必然合法，这一优化不改变结果，实测可大幅降低开局 100+ 候选的评估成本。
+
+`plan(counts)` 根据 `choice` 表回溯出具体分组。`evaluateCandidate` 使用 `plan.groups` 计算拆牌惩罚。
+
+### 4.4 回退
+
+若极端手牌超过 20,000 个探索状态，抛出 `HandPlanBudgetError`；上下文和候选评估会退回旧的 `estimateTurns` 快速估计，保证机器人不会卡死。正常情况下，这个预算远高于实际需要。
+
+## 5. 评分公式与参数
+
+### 5.1 特征定义
+
+```ts
+interface ScoreFeatures {
+  turnsReduction: number;    // beforeTurns - afterTurns
+  finish: number;            // 剩余 0 张为 1
+  lead: number;              // 0..1，估算对手还能接住的概率
+  controlRetention: number;  // afterControl / beforeControl，0..1
+  teammateBenefit: number;   // 送单/送对/让牌的配合收益
+  suppression: number;       // 对手剩牌威胁 × 压制程度；Pass 通常为负
+  splitPenalty: number;      // 拆炸弹/顺子/对子等惩罚
+  bigCardCost: number;       // 已用牌价值 / 100
+  feedRisk: number;          // 送牌给对手的风险
+  bombRisk: number;          // 非关键炸弹使用风险
+}
+```
+
+**减少手数**：`beforeTurns - afterTurns`。
+
+**牌权**：根据当前未知牌中能压过该牌型的同型牌数量、炸弹/王炸数量估算：
+
+```text
+higher = 对应牌型能压过它的未知牌组数量
+risk = higher × 牌型因子 + 0.35 × 未知炸弹数
+lead = clamp(1 / (1 + risk), 0, 1)
+```
+
+对手曾对同一种牌型过牌时，`higher` 会乘一个很小的折扣（0.97 的 1~3 次方），体现“过牌可能说明没有该牌型”的弱信号。Pass 的 `lead` 为 0。
+
+**控制牌保留**：
+
+```text
+handControlValue(counts) =
+  (王炸 ? 100 : 小王 × 45 + 大王 × 50)
+  + Σ(四张同点数 ? 80 : 数量 × 高牌价值)
+  + 顺子/连对/飞机的潜在长度加成
+controlRetention = min(1, after / max(1, before))
+```
+
+高牌价值表：`3~10 = 0, J = 6, Q = 6, K = 10, A = 20, 2 = 30, 小王 = 45, 大王 = 50`；炸弹 80，王炸 100。顺子/连对/飞机的长度加权用于出牌价值消耗和潜在控制力计算。
+
+潜在控制力里的连续牌段加成：某连续段在 `≥1/≥2/≥3` 张/点上的长度为 `L` 时，分别加 `4×max(0,L-4)`、`5×max(0,L-2)`、`6×max(0,L-1)`。它奖励保留成串的顺子、连对和飞机。
+
+**大牌消耗**：`usedCardsValue / 100`，并加上所出长牌型的长度加成（顺子 `2 × 张数`、连对 `3 × 对子数`、飞机 `4 × 三张数`、飞机带翅膀 5/6 倍机身长度）。
+
+**拆牌惩罚**：从当前手牌的最少手数分解出发。先尝试把动作完整覆盖的牌组标记为“用完”，再对没被完整覆盖的牌组按牌型计分裂权重：炸弹/王炸 1.0，四带二 0.8，顺子/连对/飞机 0.6，三张 0.35，对子 0.2。这个近似能识别“拆王炸/炸弹最伤，拆长牌型次之，拆对子/三张再次”。
+
+### 5.2 基础分
+
+```text
+score =
+  + 40 × turnsReduction
+  + 100 × finish
+  + 20 × lead
+  + 15 × controlRetention
+  + 25 × teammateBenefit
+  + 25 × suppression
+  - 20 × splitPenalty
+  - 10 × bigCardCost
+  - 20 × feedRisk
+  - 15 × bombRisk
+  - passRolePenalty
+```
+
+| 特征 | 权重 |
+| --- | ---: |
+| 减少手数 | 40 |
+| 走完 | 100 |
+| 牌权收益 | 20 |
+| 控制牌保留 | 15 |
+| 队友收益 | 25 |
+| 对手压制 | 25 |
+| 拆牌惩罚 | 20 |
+| 大牌消耗 | 10 |
+| 送牌风险 | 20 |
+| 炸弹风险 | 15 |
+
+角色/残局修正（代码中 `weightsFor`）：
+
+| 条件 | 修正 |
+| --- | --- |
+| 农民 | 队友权重 ×1.25 |
+| 农民上家（下一位是地主） | 牌权 ×1.1、送牌风险 ×1.1 |
+| 农民下家（地主下一位是自己） | 队友权重 ×1.1 |
+| 地主 | 对手压制 ×1.15 |
+| 残局等级 1 | 对手压制 ×1.25、送牌风险 ×1.25、队友 ×1.2 |
+| 残局等级 2 | 对手压制 ×1.6、送牌风险 ×1.6、队友 ×1.2 |
+
+Pass 的角色分：地主 `−10`；地主上家农民在对手出牌后 `−4`。
+
+**同分随机扰动**：最终选最高分时给每个候选基础分加 `rng() × 0.02`；搜索后的最终比较也加同样扰动。它只打破极小分数差，不改变合法性，也不会让明显更差的动作翻盘。
+
+## 6. 角色策略
+
+### 6.1 上下文
+
+```text
+if landlord == player:
+  role = landlord
+  opponents = 两个农民
+  teammate = null
+else:
+  role = farmer
+  opponents = [landlord]
+  teammate = 另一个农民
+  nextIsLandlord ? before-landlord : after-landlord
+
+minOpponentCount = 对手最少剩牌数
+endgameLevel =
+  (minOpponentCount <= 1 || teammateCount == 1) ? 2 :
+  (minOpponentCount <= 2 || teammateCount == 2) ? 1 : 0
+```
+
+农民上家（座位在地主之前）以顶为主：更高的牌权/送牌风险权重，且在地主出牌后 Pass 有额外惩罚。农民下家（座位在地主之后）以送和让为主：更高的队友权重，队友只剩 1/2 张且自己能让牌时有额外收益。
+
+### 6.2 出牌伪代码
+
+```text
+choosePlay(view):
+  plays = generatePlays(view.hand, view.lastPlay?.pattern)
+  candidates = plays + (上一手存在 ? Pass : none)
+  evaluated = 对所有 candidates 计算特征和基础分
+
+  if 存在 finish:
+      return 分数最高的 finish
+
+  if 上一手是队友出的:
+      if 极窄接管条件成立:
+          return 能压过队友且点数 >= 2 的最高单牌
+      return Pass
+
+  if 上一手是单牌，且对手有人剩 1 张:
+      return 自己最高的单牌
+
+  pool = 所有 evaluated
+
+  // 炸弹门槛：不是走完、不是阻止对手报单、不是夺权后一手走完、不是顶对手炸弹
+  // 则删去所有炸弹/王炸/四带二候选
+  pool = pool.filter(不使用炸弹 or 炸弹被允许)
+
+  if 首出:
+      if 农民下家、队友剩 1 张:
+          pool = pool 中只保留单牌
+      else if 农民下家、队友剩 2 张且对子概率 >= 0.6:
+          pool = pool 中只保留对子
+      if 对手有人剩 1 张且不是“送队友单牌”的情况:
+          pool = pool 中删去单牌（如果还有非单牌）
+
+  if 搜索条件成立:
+      return 结果中 max(baseScore + 60 × rolloutWinRate)
+  return max(baseScore + 微小随机)
+```
+
+### 6.3 地主
+
+- 目标是尽快走完，同时压制两个农民。
+- 首出优先考虑长牌型/低牌型：减少手数权重最高，牌权/控制保留次之；不主动交炸弹。
+- Pass 有角色扣分，除非确实没有值得出的牌。
+- 农民报单/报双时，压制和送牌风险权重提升；地主需要主动拿回牌权。
+
+### 6.4 农民
+
+- 不压队友牌：上一手是队友且没有触发特殊接管条件时直接 Pass。
+- 队友报单：自己是下家且能让单牌时，优先出单张（取较低的点数，方便队友接）；手中其它牌型让位于这个配合。
+- 队友报双：对子概率高且自己是下家时，优先送对；否则用评分中的队友收益区分。
+- 对手报单：首出尽量不出单牌（除非同时有“送队友单牌”优先级）；跟单牌时用自己最高的单牌顶。
+- 对手报双：结合 `hidden` 牌池推断对子概率。对手更可能有两张单牌时，单牌送牌风险更高；更可能是一对时，对子送牌风险更高。
+
+## 7. 残局规则表
+
+| 局面 | 行为 |
+| --- | --- |
+| 自己能一手走完 | 立即走完；任何评分和搜索都让路 |
+| 队友刚出牌（自己不是能走完） | 默认 Pass；只有“地主剩 1 张、下一手是地主、队友出小单、自己能出 2/王”时，用最高单牌接管 |
+| 对手剩 1 张，自己跟单牌 | 直接出自己最高的单牌 |
+| 对手剩 1 张，自己首出 | 有非单牌时不出单牌；没有其它选择时才出单牌 |
+| 队友剩 1 张且下家是队友 | 首出只考虑单牌 |
+| 队友剩 2 张且下家是队友 | 对子概率 ≥ 0.6 时首出只考虑对子；否则用队友收益评分 |
+| 对手剩 2 张 | 对子概率进入送牌风险；小单/小对风险升高；优先封锁对手更可能接的牌型 |
+| 对手刚出炸弹/王炸 | 炸弹门槛允许顶炸；但仍需保证有实际收益 |
+| 炸弹/王炸/四带二 | 只有走完、阻止对手报单、夺权后一手走完、或对手炸后顶住时才允许；否则从候选中排除 |
+
+## 8. 搜索流程
+
+`generatePlays` 已经按点数选择去重。本实现不采用“只保留最小压/最大压”的硬剪枝，而是先给全部合法动作评分，再取基础分前二进入搜索；这样不会人为漏掉拆牌、送单、送对或保留控制牌的最优候选。
+
+### 8.1 何时搜索
+
+为了保持实际对局和整局模拟的响应速度，搜索按需启用：
+
+- 残局等级 2（对手最少剩 1 张，或农民队友剩 1 张）：必搜；
+- 残局等级 1 且前两名基础分差 ≤ 4：搜；
+- 其它中盘局面直接用规则与评分。
+
+搜索启用时，总 rollout 预算为 **50 次**；取基础分前二名候选，每个候选 25 次确定化采样。
+
+### 8.2 确定化
+
+```text
+samples = []
+for i in 0..24:
+    world = sampleWorld(view, memory, rng)
+    if world valid: samples.push(world)
+
+sampleWorld:
+  // 只看 PlayerView 和 CardMemory
+  known = knownCardsByPlayer（目前是公开底牌中尚未打出、确定在地主手里的牌）
+  从全副牌中删除自己手牌、所有历史出牌，以及 known
+  把 known 固定放进对应玩家手牌
+  剩余未知牌随机无放回地填满各家，使张数等于 view.handCounts
+  校验所有牌唯一、玩家手牌张数正确、固定底牌在正确位置
+```
+
+采样不使用真实对手手牌；测试中互换真实隐藏手牌后，采样结果保持一致。
+
+### 8.3 Rollout
+
+```text
+for candidate in 前二候选:
+    wins = 0
+    for sample in samples:
+        after = applyAction(sample, candidate.action)
+        wins += rollout(after, candidate)
+    winRate = wins / samples.length
+
+rollout(state):
+    while state.phase != finished:
+        view = getObservation(state, state.currentPlayer)
+        action = fastChoosePlay(view)   // 只读 PlayerView 的轻量贪心
+        state = applyAction(state, action)
+    return state.winner 是否属于自己一方
+```
+
+`fastChoosePlay` 使用轻量手数估计 `estimateTurns`、高牌消耗、炸弹成本、队友送牌和残局顶牌规则；不调用精确手数求解器，因此 rollout 比完整决策轻。它接受的同样只是 `PlayerView`。
+
+### 8.4 合成
+
+```text
+finalScore(candidate) =
+    baseScore(candidate) + 60 × winRate(candidate) + rng() × 0.02
+```
+
+只在前二候选里比较。若采样失败或候选只有一个，回退到基础评分。搜索不读取真实隐藏手牌，也不改变动作合法性；实际动作仍由 `generatePlays` 生成并在真实引擎中校验。
+
+## 9. 不偷看约束
+
+以下路径均不接受 `GameState` 或对手手牌：
+
+- `buildCardMemory` 只接收 `PlayerView`；
+- 评分上下文 `TacticalContext` 由 `PlayerView` 构建；
+- `evaluateCandidate` 只使用上下文中的公开计数与自己的手牌；
+- 搜索采样只从 `PlayerView` 推断公共信息；
+- rollout 的每位玩家只接收 `getObservation(state, player)`，不直接读取 `state.hands`。
+
+测试 `tests/memory.test.ts` 与 `tests/search.test.ts` 会验证：在公开信息相同、真实隐藏手牌不同的两个局面中，记牌器和确定化采样结果一致。
+
+## 10. 测试与限制
+
+- 最少手数：已知牌型、分解覆盖校验、普通搜索与预枚举模板结果一致。
+- 记牌器：公开牌/已知底牌扣除、2 张对子概率、隐藏手牌互换不影响结果。
+- 搜索：采样张数、无重复牌、固定底牌、rollout 统计与真实隐藏手牌无关。
+- 机器人：走完优先、不压队友、队友报单送单、农民接管例外、炸弹门槛、对手报双封锁。
+- 整局模拟：200 局合法性、结束性与分数守恒。
+
+已知限制：
+
+- 搜索是确定化 rollout 采样，不是完整 UCT/MCTS 树；它的质量受快速策略限制，只在关键残局启用。
+- `estimateTurns` 仍是快速贪心估计；精确最少手数在极端手牌超过 20,000 状态时也会回退。
+- 对子概率只按随机未知牌池计算；过牌信号只做很小的牌权折扣，没有做完整的贝叶斯玩家建模。
+- 叫分与加倍仍使用原有 `handStrength` 阈值，本次重点在出牌决策。

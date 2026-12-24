@@ -1,0 +1,184 @@
+import { RANK_2 } from "../core/cards";
+import type { PlayOption } from "../core/generate";
+import type { TacticalContext } from "./context";
+import { nextPlayer } from "./context";
+
+/** 对“对手快走完”的紧张程度，0..1。 */
+export function opponentThreat(context: TacticalContext): number {
+  const remaining = context.minOpponentCount;
+  if (remaining <= 1) return 1;
+  if (remaining === 2) return 0.8;
+  if (remaining === 3) return 0.55;
+  if (remaining <= 5) return 0.3;
+  if (remaining <= 7) return 0.15;
+  return 0;
+}
+
+/** 农民出牌时，对队友的配合收益；地主恒为 0。 */
+export function teammateBenefit(
+  context: TacticalContext,
+  option: PlayOption | null,
+  pass: boolean,
+): number {
+  if (context.role !== "farmer" || context.teammate === null) return 0;
+  const teammateCount = context.teammateCount ?? 0;
+
+  if (pass) {
+    if (context.memory.lastPlayer === context.teammate) return 1;
+    // 自己在“地主下家”位置时，让队友先处理地主的小牌，是一种轻微配合。
+    if (
+      context.farmerPosition === "after-landlord" &&
+      context.teammateNext &&
+      context.memory.lastPlayer === context.landlord &&
+      teammateCount <= 2
+    ) {
+      return teammateCount === 1 ? 0.25 : 0.15;
+    }
+    return 0;
+  }
+
+  if (!option) return 0;
+  const type = option.pattern.type;
+  const nextBonus = context.teammateNext ? 1 : 0.55;
+
+  if (teammateCount === 1) {
+    if (type !== "single") return 0;
+    // 给只剩一张的队友送单：牌越小，队友越可能接得上。
+    const lowCardBonus = 0.15 * (1 - option.pattern.mainRank / 14);
+    return (0.65 + lowCardBonus) * nextBonus;
+  }
+
+  if (teammateCount === 2) {
+    const pairLikeliness = context.teammatePairProbability;
+    if (type === "pair") return (0.25 + 0.55 * pairLikeliness) * nextBonus;
+    if (type === "single") return (0.15 + 0.45 * (1 - pairLikeliness)) * nextBonus;
+    return 0;
+  }
+
+  return 0;
+}
+
+/** 对对手的压制收益；Pass 通常代表放弃压制，因此取负值。 */
+export function suppression(
+  context: TacticalContext,
+  option: PlayOption | null,
+  leadScore: number,
+  pass: boolean,
+): number {
+  const threat = opponentThreat(context);
+  if (pass) return -threat * (context.role === "landlord" ? 1.15 : 0.85);
+  if (!option) return 0;
+  return threat * (0.25 + 0.75 * leadScore);
+}
+
+/**
+ * 送牌 / 放跑对手的风险。
+ * 特别处理对手剩 1 张时的单牌，以及对手剩 2 张时按对子概率判断
+ * “送小单 / 小对”的风险。
+ */
+export function feedRisk(
+  context: TacticalContext,
+  option: PlayOption | null,
+  leadScore: number,
+  pass: boolean,
+): number {
+  if (pass || !option) return 0;
+  const remaining = context.minOpponentCount;
+  const threat = opponentThreat(context);
+  const type = option.pattern.type;
+  if (remaining <= 1) {
+    return type === "single" ? Math.min(1, 0.25 + 0.75 * (1 - leadScore)) : 0;
+  }
+  if (remaining === 2) {
+    const pairProb = context.minOpponentPairProbability;
+    const shapeRisk =
+      type === "pair"
+        ? 0.25 + 0.55 * pairProb
+        : type === "single"
+          ? 0.25 + 0.55 * (1 - pairProb)
+          : 0;
+    return Math.min(1, shapeRisk * threat * (1 - 0.5 * leadScore));
+  }
+  if (remaining === 3) {
+    return type === "single" || type === "pair"
+      ? 0.25 * threat * (1 - leadScore)
+      : 0;
+  }
+  return 0;
+}
+
+/**
+ * 地主 Pass 通常意味着放弃压制；地主上家（座位在地主之前）的农民
+ * 在对手出牌后 Pass 也会让地主更容易继续领跑。
+ */
+export function passRolePenalty(context: TacticalContext): number {
+  let penalty = 0;
+  if (context.role === "landlord") penalty = 10;
+  else if (
+    context.farmerPosition === "before-landlord" &&
+    context.memory.lastPlayer !== null &&
+    context.memory.lastPlayer !== context.teammate
+  ) {
+    penalty = 4;
+  }
+  return penalty;
+}
+
+export function usesBomb(option: PlayOption | null): boolean {
+  if (!option) return false;
+  return (
+    option.pattern.type === "bomb" ||
+    option.pattern.type === "rocket" ||
+    option.pattern.type === "four1" ||
+    option.pattern.type === "four2"
+  );
+}
+
+/**
+ * 炸弹/四条的使用门槛：
+ * - 能直接走完；
+ * - 能压住即将走完的对手（残局封锁）；
+ * - 夺权后只剩一手即可走完；
+ * - 对手刚刚打出炸弹/王炸，必须顶住。
+ * 首出炸弹除非能走完，否则不鼓励；真正的随机炸是弱智行为。
+ */
+export function bombUseJustified(
+  context: TacticalContext,
+  _option: PlayOption,
+  afterTurns: number,
+  finish: boolean,
+): boolean {
+  if (finish) return true;
+  const last = context.memory.lastPlay;
+  if (!last) return false;
+  if (last.player === context.teammate) return false;
+  if (context.minOpponentCount <= 2) return true;
+  if (afterTurns <= 1) return true;
+  return last.pattern.type === "bomb" || last.pattern.type === "rocket";
+}
+
+/**
+ * 农民队友出牌时的狭窄让牌例外：
+ * 地主只剩 1 张、下一手就是地主、队友出一张较小的单牌，
+ * 而我们能用 2 或王顶住时，才接管。其它情况默认不压队友。
+ */
+export function emergencyTeammateOvertake(
+  context: TacticalContext,
+  options: readonly PlayOption[],
+): PlayOption | null {
+  if (context.role !== "farmer" || context.teammate === null) return null;
+  const last = context.memory.lastPlay;
+  if (!last || last.player !== context.teammate) return null;
+  if (nextPlayer(context.view.player) !== context.landlord) return null;
+  if (context.view.handCounts[context.landlord] !== 1) return null;
+  if (last.pattern.type !== "single" || last.pattern.mainRank >= RANK_2) return null;
+  const candidates = options.filter(
+    (option) =>
+      option.pattern.type === "single" &&
+      option.pattern.mainRank > last.pattern.mainRank &&
+      option.pattern.mainRank >= RANK_2,
+  );
+  if (candidates.length === 0) return null;
+  const maxRank = Math.max(...candidates.map((option) => option.pattern.mainRank));
+  return candidates.find((option) => option.pattern.mainRank === maxRank) ?? null;
+}

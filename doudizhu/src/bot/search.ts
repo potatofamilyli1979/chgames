@@ -1,0 +1,367 @@
+import { countRanks, createDeck, sortCards } from "../core/cards";
+import type { Action, GameState, PlayerView } from "../core/engine";
+import { applyAction, getObservation } from "../core/engine";
+import { generatePlays, type PlayOption } from "../core/generate";
+import type { TacticalContext } from "./context";
+import type { EvaluatedCandidate } from "./evaluation";
+import {
+  countCardsAbove,
+  estimateTurns,
+  highCardPenalty,
+  unseenCounts,
+} from "./heuristic";
+import type { CardMemory } from "./memory";
+
+/** 与主决策相同的狭窄农民接管例外，保证 rollout 内部不故意放过地主报单。 */
+function nextPlayer(player: number): number {
+  return (player + 1) % 3;
+}
+
+function roleOf(view: PlayerView): "landlord" | "farmer" {
+  return view.landlord === view.player ? "landlord" : "farmer";
+}
+
+function teammateOf(view: PlayerView): number | null {
+  if (view.landlord === null || roleOf(view) === "landlord") return null;
+  for (let player = 0; player < 3; player++) {
+    if (player !== view.player && player !== view.landlord) return player;
+  }
+  return null;
+}
+
+function opponentMinCards(view: PlayerView): number {
+  if (view.landlord === null) return 0;
+  if (roleOf(view) === "landlord") {
+    let min = Number.POSITIVE_INFINITY;
+    for (let player = 0; player < 3; player++) {
+      if (player !== view.landlord) min = Math.min(min, view.handCounts[player]!);
+    }
+    return min;
+  }
+  return view.handCounts[view.landlord]!;
+}
+
+const BOMB_COST = 220;
+const ROCKET_COST = 300;
+const TEAMMATE_FEED_COST = -60;
+
+/** rollout 用的快速策略：只做轻量贪心，不调用精确手数求解器。 */
+function fastPriceOf(
+  option: PlayOption,
+  view: PlayerView,
+  handCounts: readonly number[],
+  unseen: readonly number[],
+): number {
+  const used = countRanks(option.cards);
+  const remaining = handCounts.map((count, rank) => count - used[rank]!);
+  let cost = estimateTurns(remaining) * 10;
+  cost += option.pattern.mainRank;
+  cost += highCardPenalty(option.cards);
+  if (option.pattern.type === "bomb" || option.pattern.type === "four1" || option.pattern.type === "four2") {
+    cost += BOMB_COST;
+  }
+  if (option.pattern.type === "rocket") cost += ROCKET_COST;
+  if (opponentMinCards(view) <= 1 && option.pattern.type === "single") {
+    if (countCardsAbove(unseen, option.pattern.mainRank) > 0) {
+      cost += 80;
+    }
+    // 对手报单时，单牌需要尽量高。
+    cost -= option.pattern.mainRank * 6;
+  }
+  if (
+    roleOf(view) === "farmer" &&
+    teammateOf(view) !== null &&
+    nextPlayer(view.player) === teammateOf(view) &&
+    view.handCounts[teammateOf(view)!] === 1 &&
+    option.pattern.type === "single"
+  ) {
+    cost += TEAMMATE_FEED_COST - option.pattern.mainRank;
+  }
+  return cost;
+}
+
+function fastPassCost(view: PlayerView): number {
+  const remaining = opponentMinCards(view);
+  if (remaining <= 1) return 1000;
+  if (remaining === 2) return 45;
+  if (remaining === 3) return 15;
+  if (remaining === 4) return 8;
+  return 4;
+}
+
+function cheapestFast(
+  options: readonly PlayOption[],
+  view: PlayerView,
+  handCounts: readonly number[],
+  unseen: readonly number[],
+): PlayOption {
+  let best = options[0]!;
+  let bestCost = fastPriceOf(best, view, handCounts, unseen);
+  for (const option of options.slice(1)) {
+    const cost = fastPriceOf(option, view, handCounts, unseen);
+    if (cost < bestCost) {
+      best = option;
+      bestCost = cost;
+    }
+  }
+  return best;
+}
+
+/** rollout 内的快速出牌策略；只读 PlayerView。 */
+export function fastChoosePlay(view: PlayerView): Action {
+  const previous = view.lastPlay?.pattern ?? null;
+  const options = generatePlays(view.hand, previous);
+  const unseen = unseenCounts(view);
+  const handCounts = countRanks(view.hand);
+
+  const finishing = options.filter((option) => option.cards.length === view.hand.length);
+  if (finishing.length > 0) {
+    return { type: "play", cards: cheapestFast(finishing, view, handCounts, unseen).cards };
+  }
+
+  if (previous === null) {
+    if (options.length === 0) throw new Error("首出时没有任何合法牌型");
+    const teammate = teammateOf(view);
+    if (
+      roleOf(view) === "farmer" &&
+      teammate !== null &&
+      nextPlayer(view.player) === teammate &&
+      view.handCounts[teammate] === 1
+    ) {
+      const singles = options.filter((option) => option.pattern.type === "single");
+      if (singles.length > 0) {
+        return { type: "play", cards: cheapestFast(singles, view, handCounts, unseen).cards };
+      }
+    }
+    if (opponentMinCards(view) <= 1) {
+      const safe = options.filter((option) => option.pattern.type !== "single");
+      if (safe.length > 0) {
+        return { type: "play", cards: cheapestFast(safe, view, handCounts, unseen).cards };
+      }
+    }
+    return { type: "play", cards: cheapestFast(options, view, handCounts, unseen).cards };
+  }
+
+  const lastPlayer = view.lastPlay!.player;
+  if (teammateOf(view) === lastPlayer) {
+    const landlord = view.landlord!;
+    if (
+      roleOf(view) === "farmer" &&
+      nextPlayer(view.player) === landlord &&
+      view.handCounts[landlord] === 1 &&
+      previous.type === "single" &&
+      previous.mainRank < 12
+    ) {
+      const lethal = options.filter(
+        (option) => option.pattern.type === "single" && option.pattern.mainRank >= 12,
+      );
+      if (lethal.length > 0) {
+        const highest = lethal.reduce((a, b) => (b.pattern.mainRank > a.pattern.mainRank ? b : a));
+        return { type: "play", cards: highest.cards };
+      }
+    }
+    return { type: "pass" };
+  }
+
+  if (options.length === 0) return { type: "pass" };
+
+  // 跟对手报单的单牌时，快速策略也用最高单牌。
+  if (previous.type === "single" && opponentMinCards(view) <= 1) {
+    const singles = options.filter((option) => option.pattern.type === "single");
+    if (singles.length > 0) {
+      const highest = singles.reduce((a, b) => (b.pattern.mainRank > a.pattern.mainRank ? b : a));
+      return { type: "play", cards: highest.cards };
+    }
+  }
+
+  const best = cheapestFast(options, view, handCounts, unseen);
+  const baseline = estimateTurns(handCounts) * 10 + fastPassCost(view);
+  if (fastPriceOf(best, view, handCounts, unseen) < baseline) {
+    return { type: "play", cards: best.cards };
+  }
+  return { type: "pass" };
+}
+
+function shuffleInPlace<T>(items: T[], rng: () => number): void {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.floor(rng() * (i + 1)));
+    [items[i], items[j]] = [items[j]!, items[i]!];
+  }
+}
+
+export interface SampledWorld {
+  state: GameState;
+  plantedKnownCards: number;
+}
+
+/**
+ * 根据公共信息确定化一副可能的世界：
+ * - 自己手牌固定；
+ * - 公开底牌中确定的牌固定归地主；
+ * - 其它未知牌在对手/队友之间无放回随机填充，且每家张数等于公开的 handCounts。
+ */
+export function sampleWorld(
+  view: PlayerView,
+  memory: CardMemory,
+  rng: () => number,
+): SampledWorld | null {
+  if (view.landlord === null || view.phase !== "playing") return null;
+  const owned = new Set(view.hand);
+  const played = new Set<number>();
+  for (const entry of view.history) {
+    if (entry.kind === "play" && entry.cards) for (const card of entry.cards) played.add(card);
+  }
+  const pool: number[] = [];
+  for (const card of createDeck()) {
+    if (!owned.has(card) && !played.has(card)) pool.push(card);
+  }
+  const hands: [number[], number[], number[]] = [[], [], []];
+  hands[view.player] = view.hand.slice();
+  let plantedKnownCards = 0;
+  for (let player = 0; player < 3; player++) {
+    if (player === view.player) continue;
+    for (const card of memory.knownCardsByPlayer[player] ?? []) {
+      if (owned.has(card) || played.has(card)) return null;
+      const index = pool.indexOf(card);
+      if (index < 0) return null;
+      pool.splice(index, 1);
+      hands[player]!.push(card);
+      plantedKnownCards++;
+    }
+    if (hands[player]!.length > view.handCounts[player]!) return null;
+  }
+  shuffleInPlace(pool, rng);
+  for (let player = 0; player < 3; player++) {
+    if (player === view.player) continue;
+    let need = view.handCounts[player]! - hands[player]!.length;
+    while (need > 0) {
+      const card = pool.pop();
+      if (card === undefined) return null;
+      hands[player]!.push(card);
+      need--;
+    }
+  }
+  if (pool.length !== 0) return null;
+  for (let player = 0; player < 3; player++) hands[player] = sortCards(hands[player]!);
+
+  let bombCount = 0;
+  let rocketCount = 0;
+  for (const entry of view.history) {
+    if (entry.kind !== "play" || !entry.pattern) continue;
+    if (entry.pattern.type === "bomb") bombCount++;
+    if (entry.pattern.type === "rocket") rocketCount++;
+  }
+
+  const state: GameState = {
+    seed: 0,
+    redeals: view.redeals,
+    phase: "playing",
+    hands,
+    bottom: view.bottom.slice(),
+    bidOrder: [...view.bidOrder] as [number, number, number],
+    bidIndex: view.bidIndex,
+    bids: view.bids.slice(),
+    highestBid: view.highestBid,
+    highestBidder: view.highestBidder,
+    landlord: view.landlord,
+    doubled: view.doubled,
+    currentPlayer: view.currentPlayer,
+    lastPlay: view.lastPlay
+      ? {
+          player: view.lastPlay.player,
+          cards: view.lastPlay.cards.slice(),
+          pattern: { ...view.lastPlay.pattern },
+        }
+      : null,
+    passCount: view.passCount,
+    playCounts: [...view.playCounts] as [number, number, number],
+    bombCount,
+    rocketCount,
+    winner: null,
+    settlement: null,
+    history: view.history.map((entry) => ({
+      ...entry,
+      cards: entry.cards?.slice(),
+    })),
+  };
+  return { state, plantedKnownCards };
+}
+
+function candidateAction(candidate: EvaluatedCandidate): Action {
+  if (candidate.pass || !candidate.option) return { type: "pass" };
+  return { type: "play", cards: candidate.option.cards };
+}
+
+function rolloutOutcome(
+  state: GameState,
+  rootPlayer: number,
+  maxSteps = 300,
+): number {
+  const rootTeam = rootPlayer === state.landlord ? "landlord" : "farmers";
+  let current = state;
+  let steps = 0;
+  while (current.phase !== "finished") {
+    if (steps++ > maxSteps) return 0.5;
+    const view = getObservation(current, current.currentPlayer);
+    const action = fastChoosePlay(view);
+    current = applyAction(current, action);
+  }
+  return current.winner === rootTeam ? 1 : 0;
+}
+
+export interface SearchOptions {
+  rng?: () => number;
+  /** 总 rollout 次数，预算会在候选之间分配。 */
+  rollouts?: number;
+  /** 参与搜索的前几名候选。 */
+  maxCandidates?: number;
+}
+
+export interface SearchResult {
+  candidate: EvaluatedCandidate;
+  winRate: number;
+  rollouts: number;
+}
+
+/**
+ * 将隐藏牌按公共信息确定化后，对前几名候选做完整 rollout。
+ * 搜索候选之外的候选不参与搜索；结果由调用方与基础分合成。
+ */
+export function searchCandidates(
+  context: TacticalContext,
+  pool: readonly EvaluatedCandidate[],
+  options: SearchOptions = {},
+): SearchResult[] {
+  const rng = options.rng ?? Math.random;
+  const top = [...pool].sort((a, b) => b.baseScore - a.baseScore).slice(0, options.maxCandidates ?? 2);
+  if (top.length <= 1) return top.map((candidate) => ({ candidate, winRate: 0.5, rollouts: 0 }));
+  const total = options.rollouts ?? 50;
+  const samplesPerCandidate = Math.max(1, Math.floor(total / top.length));
+  const samples: GameState[] = [];
+  let attempts = 0;
+  while (samples.length < samplesPerCandidate && attempts++ < samplesPerCandidate * 20) {
+    const sampled = sampleWorld(context.view, context.memory, rng);
+    if (sampled) samples.push(sampled.state);
+  }
+  if (samples.length === 0) {
+    return top.map((candidate) => ({ candidate, winRate: 0.5, rollouts: 0 }));
+  }
+
+  return top.map((candidate) => {
+    const action = candidateAction(candidate);
+    let wins = 0;
+    for (const sample of samples) {
+      try {
+        const after = applyAction(sample, action);
+        wins += rolloutOutcome(after, context.view.player);
+      } catch {
+        // 采样世界必须与公开局面一致；若出现异常就不把这一次算作胜利。
+      }
+    }
+    return {
+      candidate,
+      winRate: wins / samples.length,
+      rollouts: samples.length,
+    };
+  });
+}
