@@ -40,7 +40,7 @@ import { PlayAnimation, type PlayFlight, type PlaySource } from "./ui/PlayAnimat
 import { RestorePrompt } from "./ui/RestorePrompt";
 import { ResultOverlay } from "./ui/ResultOverlay";
 import { SpecialEffect } from "./ui/SpecialEffect";
-import { VictoryEffect } from "./ui/VictoryEffect";
+import { WinFireworksEffect } from "./ui/WinFireworksEffect";
 import "./styles.css";
 
 const HUMAN = 0;
@@ -942,7 +942,14 @@ export default function App() {
         />
       )}
 
-      {showVictory && <VictoryEffect />}
+      {showVictory && (
+        <WinFireworksEffect
+          active={showVictory}
+          playKey={`${deckKey}:${game.history.length}:victory`}
+          scale={0.9}
+          zIndex={40}
+        />
+      )}
 
       {restorePrompt && (
         <RestorePrompt

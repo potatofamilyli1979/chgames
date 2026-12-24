@@ -15,13 +15,15 @@ describe("炸弹特效集成", () => {
     expect(html).not.toContain("fx-overlay--bomb");
   });
 
-  it("王炸仍使用原来的火箭特效", () => {
+  it("王炸使用新的 RocketEffect，而不是普通炸弹或旧火箭", () => {
     const html = renderToStaticMarkup(
       createElement(SpecialEffect, {
         effect: { kind: "rocket", label: "王炸", id: "test-rocket" },
       }),
     );
-    expect(html).toContain("fx-overlay--rocket");
+    expect(html).toContain("ddz-rocket-overlay");
+    expect(html).toContain("王炸!");
     expect(html).not.toContain("ddz-bomb-overlay");
+    expect(html).not.toContain("fx-overlay--rocket");
   });
 });

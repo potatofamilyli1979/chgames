@@ -42,7 +42,15 @@ describe("特殊牌型特效映射", () => {
     }
   });
 
-  it("炸弹特效使用 3 秒版本", () => {
-    expect(SPECIAL_EFFECT_DURATION.bomb).toBe(3000);
+  it("特效时长与即梦规范一致", () => {
+    expect(SPECIAL_EFFECT_DURATION).toMatchObject({
+      straight: 900,
+      chain: 1100,
+      plane: 1600,
+      triple: 900,
+      four: 1100,
+      bomb: 3000,
+      rocket: 1800,
+    });
   });
 });

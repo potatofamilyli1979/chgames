@@ -89,20 +89,22 @@ export function teammateBenefit(
     }
     return 0;
   }
+  // 队友不是下一家时，地主会先于队友行动，单牌/对子送牌容易被地主截走；
+  // 此时农民应优先顶地主，而不是给队友“喂牌”。
+  if (!context.teammateNext) return 0;
   const type = option.pattern.type;
-  const nextBonus = context.teammateNext ? 1 : 0.55;
 
   if (teammateCount === 1) {
     if (type !== "single") return 0;
     // 给只剩一张的队友送单：牌越小，队友越可能接得上。
     const lowCardBonus = 0.15 * (1 - option.pattern.mainRank / 14);
-    return (0.65 + lowCardBonus) * nextBonus;
+    return 0.65 + lowCardBonus;
   }
 
   if (teammateCount === 2) {
     const pairLikeliness = context.teammatePairProbability;
-    if (type === "pair") return (0.25 + 0.55 * pairLikeliness) * nextBonus;
-    if (type === "single") return (0.15 + 0.45 * (1 - pairLikeliness)) * nextBonus;
+    if (type === "pair") return 0.25 + 0.55 * pairLikeliness;
+    if (type === "single") return 0.15 + 0.45 * (1 - pairLikeliness);
     return 0;
   }
 

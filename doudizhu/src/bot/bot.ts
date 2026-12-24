@@ -145,7 +145,27 @@ export function choosePlay(
       !teammateFeedActive &&
       context.opponents.some((player) => view.handCounts[player] === 1)
     ) {
-      pool = restrict(pool, (candidate) => candidate.option?.pattern.type !== "single");
+      const nonSingles = pool.filter(
+        (candidate) => candidate.option?.pattern.type !== "single",
+      );
+      if (nonSingles.length > 0) {
+        pool = nonSingles;
+      } else {
+        // 手里只剩单牌时，必须出最大的单牌；地主只有一张，不能把 5 这类
+        // 小单牌交出去让他顺手走完。即使队友也只剩一张，只要队友在
+        // 地主后面，地主仍然先行动，所以不能套用“给队友送小牌”的逻辑。
+        const singles = pool.filter(
+          (candidate) => candidate.option?.pattern.type === "single",
+        );
+        if (singles.length > 0) {
+          const highestRank = Math.max(
+            ...singles.map((candidate) => candidate.option!.pattern.mainRank),
+          );
+          pool = singles.filter(
+            (candidate) => candidate.option!.pattern.mainRank === highestRank,
+          );
+        }
+      }
     }
   }
 

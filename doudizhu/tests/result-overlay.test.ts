@@ -47,6 +47,12 @@ describe("结算弹窗", () => {
     expect(html).not.toContain("牌局结束");
     expect(html).toContain("result-medal");
     expect(html).toContain("春天 ×2");
+    expect(html).toContain("result-remaining--left");
+    expect(html).toContain("result-remaining--right");
+    expect(html).toContain("扈三娘 的剩余手牌");
+    expect(html).toContain("宋江 的剩余手牌");
+    expect(html).toContain("剩 2 张");
+    expect(html).toContain("card-face");
   });
 
   it("有人输光后显示牌局结束和重新开局，不显示下一局", () => {
@@ -85,5 +91,9 @@ describe("结算弹窗", () => {
     );
     expect(html).toContain("你输了");
     expect(html).not.toContain("result-medal");
+    expect(html).toContain("result-remaining--left");
+    expect(html).toContain("result-remaining--right");
+    expect(html).toContain("已出完");
+    expect(html).toContain("剩 1 张");
   });
 });

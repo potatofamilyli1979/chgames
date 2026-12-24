@@ -226,4 +226,14 @@ describe("机器人出牌", () => {
       if (pattern.type === "single") expect(pattern.mainRank).toBeLessThan(12);
     }
   });
+
+  it("地主报单时，农民上家只剩单牌必须用最大单牌封锁", () => {
+    const state = customPlayingState({
+      hands: [c(8), c(3), c(2, 6, 10)],
+      landlord: 0,
+      currentPlayer: 2,
+    });
+    const action = choosePlay(getObservation(state, 2), { search: false });
+    expect(action).toEqual({ type: "play", cards: c(10) });
+  });
 });

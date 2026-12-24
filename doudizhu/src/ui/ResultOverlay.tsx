@@ -1,5 +1,7 @@
+import { sortCards } from "../core/cards";
 import type { GameState } from "../core/engine";
 import type { SessionState } from "../core/session";
+import { PlayingCard } from "./CardView";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { VictoryMedal } from "./VictoryMedal";
 
@@ -14,6 +16,44 @@ interface ResultOverlayProps {
 
 function formatDelta(delta: number): string {
   return delta > 0 ? `+${delta}` : String(delta);
+}
+
+interface RemainingCardsPanelProps {
+  side: "left" | "right";
+  name: string;
+  role: "landlord" | "farmer" | null;
+  cards: readonly number[];
+}
+
+function RemainingCardsPanel({ side, name, role, cards }: RemainingCardsPanelProps) {
+  const sorted = sortCards([...cards]);
+  const roleText = role === "landlord" ? "地主" : role === "farmer" ? "农民" : "玩家";
+  return (
+    <aside
+      className={`result-remaining result-remaining--${side}`}
+      aria-label={`${name} 的剩余手牌`}
+    >
+      <div className="result-remaining-head">
+        <PlayerAvatar role={role} size="sm" />
+        <div className="result-remaining-info">
+          <span className="result-remaining-name">{name}</span>
+          <span className="result-remaining-meta">
+            {roleText}
+            {sorted.length > 0 ? ` · 剩 ${sorted.length} 张` : ""}
+          </span>
+        </div>
+      </div>
+      {sorted.length > 0 ? (
+        <div className="result-remaining-cards">
+          {sorted.map((card) => (
+            <PlayingCard key={card} card={card} size="xs" />
+          ))}
+        </div>
+      ) : (
+        <div className="result-remaining-empty">已出完</div>
+      )}
+    </aside>
+  );
 }
 
 export function ResultOverlay({
@@ -32,6 +72,8 @@ export function ResultOverlay({
   const ended = session.ended;
   const busted = names.filter((_, player) => (session.balances[player] ?? 0) <= 0);
   const winnerText = settlement.winner === "landlord" ? "地主获胜" : "农民获胜";
+  const leftPlayer = (human + 2) % 3;
+  const rightPlayer = (human + 1) % 3;
   const extras = [
     settlement.doubled ? "地主加倍 ×2" : null,
     settlement.bombCount > 0 ? `炸弹 ×${settlement.bombCount}` : null,
@@ -41,8 +83,20 @@ export function ResultOverlay({
   ].filter((item): item is string => item !== null);
 
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="result-title">
-      <div className={`result-modal ${humanWon ? "is-win" : "is-lose"} ${ended ? "is-ended" : ""}`}>
+    <div
+      className="overlay result-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="result-title"
+    >
+      <div className="result-stage">
+        <RemainingCardsPanel
+          side="left"
+          name={names[leftPlayer]!}
+          role={leftPlayer === game.landlord ? "landlord" : "farmer"}
+          cards={game.hands[leftPlayer]!}
+        />
+        <div className={`result-modal ${humanWon ? "is-win" : "is-lose"} ${ended ? "is-ended" : ""}`}>
         {humanWon && (
           <div className="result-medal">
             <VictoryMedal />
@@ -138,6 +192,13 @@ export function ResultOverlay({
             {ended ? "重新开局" : "下一局"}
           </button>
         </div>
+      </div>
+        <RemainingCardsPanel
+          side="right"
+          name={names[rightPlayer]!}
+          role={rightPlayer === game.landlord ? "landlord" : "farmer"}
+          cards={game.hands[rightPlayer]!}
+        />
       </div>
     </div>
   );

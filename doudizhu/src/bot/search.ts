@@ -155,9 +155,18 @@ export function fastChoosePlay(view: PlayerView): Action {
       }
     }
     if (opponentMinCards(view) <= 1) {
-      const safe = options.filter((option) => option.pattern.type !== "single");
+      const safe = options.filter(
+        (option) => option.pattern.type !== "single" && nonBombOption(option),
+      );
       if (safe.length > 0) {
         return { type: "play", cards: cheapestFast(safe, view, handCounts, unseen).cards };
+      }
+      const singles = options.filter((option) => option.pattern.type === "single");
+      if (singles.length > 0) {
+        const highest = singles.reduce((a, b) =>
+          b.pattern.mainRank > a.pattern.mainRank ? b : a,
+        );
+        return { type: "play", cards: highest.cards };
       }
     }
     return { type: "play", cards: cheapestFast(options, view, handCounts, unseen).cards };
