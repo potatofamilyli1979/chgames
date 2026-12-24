@@ -105,8 +105,12 @@ export function autoCandidateLabel(pattern: Pattern, cards: readonly number[]): 
       return `三${main}`;
     case "straight":
       return runLabel(cards, "顺子");
-    case "pairStraight":
-      return runLabel(cards, "连对");
+    case "pairStraight": {
+      const paired = uniqueRanks(cards)
+        .map((rank) => `${rankLabel(rank)}${rankLabel(rank)}`)
+        .join("");
+      return `连对${paired}`;
+    }
     case "plane":
       return runLabel(cards, "飞机");
     case "triple1":
@@ -138,6 +142,11 @@ function isLongType(type: PatternType): boolean {
 
 function isAttachmentType(type: PatternType): boolean {
   return ATTACHMENT_TYPES.has(type);
+}
+
+/** 单张/对子/三张（不含炸弹、王炸）的普通简单牌型。 */
+export function isPlainSimpleCandidate(candidate: AutoPlayCandidate): boolean {
+  return candidate.isSimple && !candidate.isBomb;
 }
 
 interface PlaySeed {
@@ -343,21 +352,45 @@ export function candidatesForAnchor(
   }
   const deduped = [...unique.values()];
 
-  // 同一锚点的顺子/连对/飞机只保留最长的一种：更短的序列可以通过
-  // 选中后逐张删减得到，避免候选条被大量长度变体淹没。
-  const sequenceBestLength = new Map<PatternType, number>();
-  for (const candidate of deduped) {
-    if (!LONG_TYPES.has(candidate.pattern.type)) continue;
-    sequenceBestLength.set(
+  // 同点数二张/三张按鼠标在组内的位置只保留对应张数：第一张整组、
+  // 第二张少一张、第三张再少一张。其他单张/对子/三张改由悬停另一张牌得到，
+  // 候选条只负责展示顺子、连对、飞机、炸弹等“其他牌型”。
+  const positionalPlainType: PatternType | null =
+    k === 1 ? "single" : k === 2 ? "pair" : k === 3 ? "triple" : null;
+  const plainSimpleTypes: ReadonlySet<PatternType> = new Set(["single", "pair", "triple"]);
+  const positioned = deduped.filter(
+    (candidate) =>
+      !plainSimpleTypes.has(candidate.pattern.type) ||
+      candidate.pattern.type === positionalPlainType,
+  );
+
+  // 顺子保留最长的两种（例如 3445566778899 的 3456789、456789），
+  // 连对/飞机只保留最长的一种。更短序列可通过选中后逐张删减得到，
+  // 避免候选条被大量长度变体淹没。
+  const straightCandidates = positioned
+    .filter((candidate) => candidate.pattern.type === "straight")
+    .sort(
+      (left, right) =>
+        right.pattern.length - left.pattern.length ||
+        right.pattern.mainRank - left.pattern.mainRank,
+    )
+    .slice(0, 2);
+  const keptStraights = new Set(straightCandidates);
+  const longestByType = new Map<PatternType, number>();
+  for (const candidate of positioned) {
+    if (!LONG_TYPES.has(candidate.pattern.type) || candidate.pattern.type === "straight") {
+      continue;
+    }
+    longestByType.set(
       candidate.pattern.type,
-      Math.max(sequenceBestLength.get(candidate.pattern.type) ?? 0, candidate.pattern.length),
+      Math.max(longestByType.get(candidate.pattern.type) ?? 0, candidate.pattern.length),
     );
   }
-  const collapsed = deduped.filter(
-    (candidate) =>
-      !LONG_TYPES.has(candidate.pattern.type) ||
-      candidate.pattern.length === sequenceBestLength.get(candidate.pattern.type),
-  );
+  const collapsed = positioned.filter((candidate) => {
+    if (candidate.pattern.type === "straight") return keptStraights.has(candidate);
+    if (!LONG_TYPES.has(candidate.pattern.type)) return true;
+    return candidate.pattern.length === longestByType.get(candidate.pattern.type);
+  });
 
   const compareCandidates = (
     left: AutoPlayCandidate,
@@ -413,19 +446,20 @@ export function candidatesForAnchor(
     result = [...required, ...optional.slice(0, slots)].sort(compareCandidates);
   }
 
-  // 同点数二张/三张默认预选整组（对子/三张），不依赖鼠标压在组内第几张；
-  // 拆单、对子、顺子等仍保留在候选条里。Shift/Alt 等显式偏好优先。
-  const groupType: PatternType | null = n === 2 ? "pair" : n === 3 ? "triple" : null;
-  if (groupType && preference !== "long") {
-    const group = result.find(
-      (candidate) => candidate.pattern.type === groupType && candidate.anchorUse === n,
+  // 同点数牌按鼠标位置预选：第一张整组、第二张拆一张……；
+  // 顺子等其他牌型仍在候选条里作为可切换项。显式 Shift 长牌型优先。
+  // 四张同点数时 k=4 的“整组”是炸弹，仍不默认预选，交由玩家自己选择。
+  if (positionalPlainType && preference !== "long") {
+    const positional = result.find(
+      (candidate) =>
+        candidate.pattern.type === positionalPlainType && candidate.anchorUse === k,
     );
     if (
-      group &&
-      result[0] !== group &&
-      !result.some((candidate) => candidate !== group && candidate.finish)
+      positional &&
+      result[0] !== positional &&
+      !result.some((candidate) => candidate !== positional && candidate.finish)
     ) {
-      result = [group, ...result.filter((candidate) => candidate !== group)];
+      result = [positional, ...result.filter((candidate) => candidate !== positional)];
     }
   }
   return result;

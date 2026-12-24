@@ -48,6 +48,7 @@ import { SpecialEffect } from "./ui/SpecialEffect";
 import { WinFireworksEffect } from "./ui/WinFireworksEffect";
 import {
   candidatesForAnchor,
+  isPlainSimpleCandidate,
   type AnchorPreference,
   type AutoPlayCandidate,
 } from "./ui/autoPlay";
@@ -425,9 +426,20 @@ export default function App() {
   const activeCandidateSession = locked ?? preview;
   const activeCandidates = activeCandidateSession?.candidates ?? [];
   const activeCandidateIndex = activeCandidateSession?.index ?? 0;
+  const activeAutoCandidate = activeCandidates[activeCandidateIndex] ?? null;
   const activeAnchor = activeCandidateSession?.anchor ?? null;
   const previewCards =
     !locked && preview ? (preview.candidates[preview.index]?.cards ?? []) : [];
+  const hidePreviewSimple =
+    !locked &&
+    activeAutoCandidate !== null &&
+    isPlainSimpleCandidate(activeAutoCandidate);
+  const activeBarEntries = activeCandidates
+    .map((candidate, index) => ({ candidate, index }))
+    .filter(({ candidate }) => !(hidePreviewSimple && candidate === activeAutoCandidate));
+  const activeBarOrdinal = activeBarEntries.findIndex(
+    (entry) => entry.index === activeCandidateIndex,
+  );
 
   // 两家都不出后 lastPlay 会被清空；此时把上一手从历史里取出来做提示
   const previousPlay = useMemo(() => {
@@ -484,17 +496,25 @@ export default function App() {
       }
       const candidate = preview.candidates[preview.index];
       if (candidate) {
+        if (activeBarOrdinal < 0) {
+          return candidate.pendingAttachment
+            ? `预选 ${candidate.label}（待带牌；点击锁定）`
+            : activeBarEntries.length > 0
+              ? `预选 ${candidate.label}（点击锁定；Tab/滚轮切换其他牌型）`
+              : `预选 ${candidate.label}（点击锁定）`;
+        }
         return candidate.pendingAttachment
-          ? `候选 ${preview.index + 1}/${preview.candidates.length}：${candidate.label}（待带牌；点击锁定）`
-          : `候选 ${preview.index + 1}/${preview.candidates.length}：${candidate.label}（点击锁定，滚轮/右键/Tab 切换）`;
+          ? `候选 ${activeBarOrdinal + 1}/${activeBarEntries.length}：${candidate.label}（待带牌；点击锁定）`
+          : `候选 ${activeBarOrdinal + 1}/${activeBarEntries.length}：${candidate.label}（点击锁定，滚轮/右键/Tab 切换）`;
       }
     }
     if (locked) {
       const candidate = locked.candidates[locked.index];
       if (candidate) {
+        const ordinal = activeBarOrdinal >= 0 ? activeBarOrdinal : locked.index;
         return candidate.pendingAttachment
-          ? `已锁定 ${locked.index + 1}/${locked.candidates.length}：${candidate.label}（待带牌，点击手牌补带；Esc 取消）`
-          : `已锁定 ${locked.index + 1}/${locked.candidates.length}：${candidate.label}（点击牌面可增减，Esc 取消）`;
+          ? `已锁定 ${ordinal + 1}/${activeBarEntries.length}：${candidate.label}（待带牌，点击手牌补带；Esc 取消）`
+          : `已锁定 ${ordinal + 1}/${activeBarEntries.length}：${candidate.label}（点击牌面可增减，Esc 取消）`;
       }
     }
     if (selected.length === 0) return "悬停手牌查看候选，点击牌面锁定";
@@ -573,6 +593,17 @@ export default function App() {
     );
   }
 
+  function visibleBarEntries(
+    session: CandidateSession,
+    isLocked: boolean,
+  ): { candidate: AutoPlayCandidate; index: number }[] {
+    const current = session.candidates[session.index] ?? null;
+    const hide = !isLocked && current !== null && isPlainSimpleCandidate(current);
+    return session.candidates
+      .map((candidate, index) => ({ candidate, index }))
+      .filter(({ candidate }) => !(hide && candidate === current));
+  }
+
   function switchPreviewCandidate(index: number): void {
     const current = preview;
     if (!current?.candidates[index]) return;
@@ -593,18 +624,28 @@ export default function App() {
 
   function moveCandidate(delta: number): void {
     const session = locked ?? preview;
-    if (!session || session.candidates.length <= 1) return;
-    const next =
-      (session.index + delta + session.candidates.length) % session.candidates.length;
-    if (locked) switchLockedCandidate(next);
-    else if (preview) switchPreviewCandidate(next);
+    if (!session) return;
+    const entries = visibleBarEntries(session, Boolean(locked));
+    if (entries.length === 0) return;
+    const currentPosition = entries.findIndex((entry) => entry.index === session.index);
+    const nextPosition =
+      currentPosition < 0
+        ? delta > 0
+          ? 0
+          : entries.length - 1
+        : (currentPosition + delta + entries.length) % entries.length;
+    const nextIndex = entries[nextPosition]!.index;
+    if (locked) switchLockedCandidate(nextIndex);
+    else if (preview) switchPreviewCandidate(nextIndex);
   }
 
-  function chooseCandidateIndex(index: number): void {
+  function chooseBarCandidate(ordinal: number): void {
     const session = locked ?? preview;
-    if (!session?.candidates[index]) return;
-    if (locked) switchLockedCandidate(index);
-    else if (preview) switchPreviewCandidate(index);
+    if (!session) return;
+    const entry = visibleBarEntries(session, Boolean(locked))[ordinal];
+    if (!entry) return;
+    if (locked) switchLockedCandidate(entry.index);
+    else if (preview) switchPreviewCandidate(entry.index);
   }
 
   function lockPreviewCandidate(index: number): void {
@@ -804,7 +845,7 @@ export default function App() {
         const index = Number(event.key) - 1;
         if (index < session.candidates.length) {
           event.preventDefault();
-          chooseCandidateIndex(index);
+          chooseBarCandidate(index);
         }
       }
     };
@@ -1102,11 +1143,11 @@ export default function App() {
             onWheel={handleHandWheel}
             onContextMenu={handleHandContextMenu}
           >
-            {canSelect && activeCandidates.length > 0 && (
+            {canSelect && activeBarEntries.length > 0 && (
               <div className="candidate-bar" role="group" aria-label="可选出牌候选">
-                {activeCandidates.map((candidate, index) => (
+                {activeBarEntries.map(({ candidate, index }, ordinal) => (
                   <button
-                    key={`${index}:${candidate.pattern.type}:${candidate.pattern.mainRank}:${candidate.cards.join(".")}`}
+                    key={`${ordinal}:${candidate.pattern.type}:${candidate.pattern.mainRank}:${candidate.cards.join(".")}`}
                     type="button"
                     className={[
                       "candidate",
@@ -1118,7 +1159,7 @@ export default function App() {
                     aria-pressed={index === activeCandidateIndex}
                     onClick={() => handleCandidateClick(index)}
                   >
-                    <span className="candidate-index">{index + 1}</span>
+                    <span className="candidate-index">{ordinal + 1}</span>
                     <span>{candidate.label}</span>
                   </button>
                 ))}

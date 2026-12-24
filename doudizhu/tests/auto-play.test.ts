@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cardsOfRanks } from "./helpers";
-import { candidatesForAnchor } from "../src/ui/autoPlay";
+import { candidatesForAnchor, isPlainSimpleCandidate } from "../src/ui/autoPlay";
 
 describe("悬停自动选牌候选", () => {
   it("单张锚点默认优先单牌，顺子作为后续候选", () => {
@@ -10,11 +10,13 @@ describe("悬停自动选牌候选", () => {
     expect(candidates[0]?.label).toBe("单3");
     expect(candidates[0]?.cards).toEqual([anchor]);
     const straights = candidates.filter((candidate) => candidate.pattern.type === "straight");
-    expect(straights).toHaveLength(1);
-    expect(straights[0]?.label).toBe("顺子3456789");
+    expect(straights).toHaveLength(2);
+    expect(straights.map((candidate) => candidate.label)).toEqual(
+      expect.arrayContaining(["顺子3456789", "顺子345678"]),
+    );
   });
 
-  it("3334566789 悬停任何一张3都默认三张3，同时保留拆单/对子/顺子候选", () => {
+  it("3334566789 按组内位置预选三张/对子/单张，顺子仍作为其他牌型", () => {
     const hand = cardsOfRanks(0, 0, 0, 1, 2, 3, 3, 4, 5, 6);
     const threes = hand.filter((card) => card >> 2 === 0);
 
@@ -24,26 +26,47 @@ describe("悬停自动选牌候选", () => {
 
     expect(first[0]?.label).toBe("三3");
     expect(first[0]?.cards.filter((card) => card >> 2 === 0)).toHaveLength(3);
-    expect(second[0]?.label).toBe("三3");
+    expect(second[0]?.label).toBe("对3");
     expect(second[0]?.cards).toContain(threes[1]);
-    expect(third[0]?.label).toBe("三3");
+    expect(second[0]?.cards.filter((card) => card >> 2 === 0)).toHaveLength(2);
+    expect(third[0]?.label).toBe("单3");
     expect(third[0]?.cards).toContain(threes[2]);
+    expect(third[0]?.cards).toHaveLength(1);
 
+    expect(first.filter(isPlainSimpleCandidate).map((candidate) => candidate.label)).toEqual(["三3"]);
+    expect(second.filter(isPlainSimpleCandidate).map((candidate) => candidate.label)).toEqual(["对3"]);
+    expect(third.filter(isPlainSimpleCandidate).map((candidate) => candidate.label)).toEqual(["单3"]);
     for (const candidates of [first, second, third]) {
-      expect(candidates.some((candidate) => candidate.label === "单3")).toBe(true);
-      expect(candidates.some((candidate) => candidate.label === "对3")).toBe(true);
-      expect(candidates.some((candidate) => candidate.label === "三3")).toBe(true);
+      expect(candidates.some((candidate) => candidate.label.startsWith("顺子"))).toBe(true);
     }
   });
 
-  it("两张同点数也默认整组对子，拆单仍可切换", () => {
+  it("两张同点数按组内位置预选对子/单张，其他牌型仍在候选条", () => {
     const hand = cardsOfRanks(0, 0, 1, 2, 3, 4, 5, 6);
-    const fours = hand.filter((card) => card >> 2 === 0);
-    for (const anchor of fours) {
-      const candidates = candidatesForAnchor(hand, null, anchor);
-      expect(candidates[0]?.label).toBe("对3");
-      expect(candidates.some((candidate) => candidate.label === "单3")).toBe(true);
-    }
+    const threes = hand.filter((card) => card >> 2 === 0);
+    const first = candidatesForAnchor(hand, null, threes[0]!);
+    const second = candidatesForAnchor(hand, null, threes[1]!);
+
+    expect(first[0]?.label).toBe("对3");
+    expect(first.filter(isPlainSimpleCandidate).map((candidate) => candidate.label)).toEqual(["对3"]);
+    expect(first.some((candidate) => candidate.label.startsWith("顺子"))).toBe(true);
+    expect(second[0]?.label).toBe("单3");
+    expect(second.filter(isPlainSimpleCandidate).map((candidate) => candidate.label)).toEqual(["单3"]);
+    expect(second.some((candidate) => candidate.label.startsWith("顺子"))).toBe(true);
+  });
+
+  it("3445566778899 只提示两套顺子和一套连对", () => {
+    const hand = cardsOfRanks(0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6);
+    const fours = hand.filter((card) => card >> 2 === 1);
+    const candidates = candidatesForAnchor(hand, null, fours[0]!);
+    expect(candidates[0]?.label).toBe("对4");
+
+    const hints = candidates.filter((candidate) => !isPlainSimpleCandidate(candidate));
+    expect(hints).toHaveLength(3);
+    expect(hints.map((candidate) => candidate.label)).toEqual(
+      expect.arrayContaining(["顺子3456789", "顺子456789", "连对445566778899"]),
+    );
+    expect(hints.filter((candidate) => candidate.pattern.type === "pairStraight")).toHaveLength(1);
   });
 
   it("连对和飞机默认只保留最长序列，便于选中后删减", () => {
@@ -111,14 +134,13 @@ describe("悬停自动选牌候选", () => {
     expect(candidates.some((candidate) => candidate.pattern.type === "bomb")).toBe(true);
   });
 
-  it("带牌组合不再进入候选条，只保留主体，且简单牌型仍可见", () => {
+  it("带牌组合不再进入候选条，只保留当前主体和其他牌型", () => {
     const hand = cardsOfRanks(0, 0, 0, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12);
     const anchor = hand.find((card) => card >> 2 === 0)!;
     const candidates = candidatesForAnchor(hand, null, anchor);
 
     expect(candidates.length).toBeLessThanOrEqual(12);
-    const labels = candidates.map((candidate) => candidate.label);
-    expect(labels).toEqual(expect.arrayContaining(["单3", "对3", "三3"]));
+    expect(candidates.filter(isPlainSimpleCandidate).map((candidate) => candidate.label)).toEqual(["三3"]);
     expect(candidates.some((candidate) => candidate.isAttachment)).toBe(false);
     expect(candidates.some((candidate) => candidate.label.includes("带"))).toBe(false);
   });
