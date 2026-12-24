@@ -16,7 +16,7 @@
         "width": 1280,
         "height": 840,
         "minWidth": 1024,
-        "minHeight": 720,
+        "minHeight": 780,
         "center": true,
         "resizable": true
       }

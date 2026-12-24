@@ -22,22 +22,35 @@ function renderCard(card: number): string {
 
 describe("标准牌面素材", () => {
   it("牌号映射到标准牌面的文件名", () => {
-    expect(cardFaceFile(0)).toBe("spades-3.svg");
-    expect(cardFaceFile(CARD_10_HEARTS)).toBe("hearts-10.svg");
-    expect(cardFaceFile(CARD_A_SPADES)).toBe("spades-a.svg");
-    expect(cardFaceFile(CARD_J_HEARTS)).toBe("hearts-j.svg");
-    expect(cardFaceFile(CARD_Q_SPADES)).toBe("spades-q.svg");
-    expect(cardFaceFile(CARD_K_DIAMONDS)).toBe("diamonds-k.svg");
-    expect(cardFaceFile(CARD_2_DIAMONDS)).toBe("diamonds-2.svg");
-    expect(cardFaceFile(CARD_SMALL_JOKER)).toBe("joker-small.svg");
-    expect(cardFaceFile(CARD_BIG_JOKER)).toBe("joker-big.svg");
+    expect(cardFaceFile(0)).toBe("spades-3.webp");
+    expect(cardFaceFile(CARD_10_HEARTS)).toBe("hearts-10.webp");
+    expect(cardFaceFile(CARD_A_SPADES)).toBe("spades-a.webp");
+    expect(cardFaceFile(CARD_J_HEARTS)).toBe("hearts-j.webp");
+    expect(cardFaceFile(CARD_Q_SPADES)).toBe("spades-q.webp");
+    expect(cardFaceFile(CARD_K_DIAMONDS)).toBe("diamonds-k.webp");
+    expect(cardFaceFile(CARD_2_DIAMONDS)).toBe("diamonds-2.webp");
+    expect(cardFaceFile(CARD_SMALL_JOKER)).toBe("joker-small.webp");
+    expect(cardFaceFile(CARD_BIG_JOKER)).toBe("joker-big.webp");
   });
 
-  it("54 张牌面文件都存在，包含四色 A–K 和大小王", () => {
+  it("54 张运行时 WebP 牌面都存在，包含四色 A–K 和大小王", () => {
     for (let card = 0; card < 54; card++) {
       const file = resolve(process.cwd(), "public/cards", cardFaceFile(card));
       expect(existsSync(file), `缺少 ${cardFaceFile(card)}`).toBe(true);
-      expect(readFileSync(file, "utf8"), `${cardFaceFile(card)} 不是 SVG`).toContain("<svg");
+      const bytes = readFileSync(file);
+      expect(bytes.subarray(0, 4).toString("ascii"), `${cardFaceFile(card)} 不是 RIFF`).toBe("RIFF");
+      expect(bytes.subarray(8, 12).toString("ascii"), `${cardFaceFile(card)} 不是 WebP`).toBe("WEBP");
+    }
+  });
+
+  it("原始 CC0 SVG 源文件仍保留，供重新导出不同尺寸使用", () => {
+    for (let card = 0; card < 54; card++) {
+      const source = resolve(
+        process.cwd(),
+        "public/cards",
+        cardFaceFile(card).replace(/\.webp$/, ".svg"),
+      );
+      expect(existsSync(source), `缺少原始 SVG ${source}`).toBe(true);
     }
   });
 
@@ -47,8 +60,8 @@ describe("标准牌面素材", () => {
   });
 
   it("牌面 URL 使用当前 BASE_URL", () => {
-    expect(cardFaceUrl(CARD_10_HEARTS, "/")).toBe("/cards/hearts-10.svg");
-    expect(cardFaceUrl(CARD_10_HEARTS, "/app/")).toBe("/app/cards/hearts-10.svg");
+    expect(cardFaceUrl(CARD_10_HEARTS, "/")).toBe("/cards/hearts-10.webp");
+    expect(cardFaceUrl(CARD_10_HEARTS, "/app/")).toBe("/app/cards/hearts-10.webp");
   });
 });
 
@@ -56,17 +69,18 @@ describe("标准牌面渲染", () => {
   it("10 和其他点数的牌面使用整张标准牌图，不再由代码拼点数", () => {
     const html = renderCard(CARD_10_HEARTS);
     expect(html).toContain('class="card-face"');
-    expect(html).toContain("hearts-10.svg");
+    expect(html).toContain("hearts-10.webp");
+    expect(html).toContain('decoding="sync"');
     expect(html).toContain('aria-label="♥10"');
     expect(html).not.toContain("card-pip");
   });
 
   it("J/Q/K 分别是标准人物牌，大小王是 JOKER 牌", () => {
-    expect(renderCard(CARD_J_HEARTS)).toContain("hearts-j.svg");
-    expect(renderCard(CARD_Q_SPADES)).toContain("spades-q.svg");
-    expect(renderCard(CARD_K_DIAMONDS)).toContain("diamonds-k.svg");
-    expect(renderCard(CARD_SMALL_JOKER)).toContain("joker-small.svg");
-    expect(renderCard(CARD_BIG_JOKER)).toContain("joker-big.svg");
+    expect(renderCard(CARD_J_HEARTS)).toContain("hearts-j.webp");
+    expect(renderCard(CARD_Q_SPADES)).toContain("spades-q.webp");
+    expect(renderCard(CARD_K_DIAMONDS)).toContain("diamonds-k.webp");
+    expect(renderCard(CARD_SMALL_JOKER)).toContain("joker-small.webp");
+    expect(renderCard(CARD_BIG_JOKER)).toContain("joker-big.webp");
   });
 
   it("牌背保留项目自己的蓝色菱格和“斗”标记", () => {

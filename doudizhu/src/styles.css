@@ -15,6 +15,7 @@
   --panel: rgba(4, 28, 20, 0.55);
   --panel-border: rgba(232, 193, 90, 0.22);
   --danger: #ff9a8a;
+  --card-scale: 1.5;
 }
 
 *,
@@ -57,7 +58,7 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 14px 28px;
+  padding: 10px 28px;
   border-bottom: 1px solid rgba(232, 193, 90, 0.14);
   background: linear-gradient(180deg, rgba(2, 18, 13, 0.55), transparent);
   z-index: 10;
@@ -285,8 +286,8 @@ button {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 32px 20px;
+  gap: 8px;
+  padding: 8px 32px 10px;
   z-index: 1;
 }
 
@@ -302,8 +303,8 @@ button {
   max-width: 264px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
+  gap: 6px;
+  padding: 10px 14px;
   border-radius: 18px;
   background: var(--panel);
   border: 1px solid var(--panel-border);
@@ -451,11 +452,11 @@ button {
 .card-back-stack {
   display: flex;
   align-items: center;
-  min-height: 48px;
+  min-height: calc(50px * var(--card-scale));
 }
 
 .card-back-stack .card + .card {
-  margin-left: -16px;
+  margin-left: calc(-16px * var(--card-scale));
 }
 
 .card-back-stack .card {
@@ -531,8 +532,8 @@ button {
 .bottom-card-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 82px;
+  gap: calc(6px * var(--card-scale));
+  min-height: calc(82px * var(--card-scale));
 }
 
 /* ---------- 桌面中央 ---------- */
@@ -606,8 +607,9 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 10px 20px 12px;
+  max-width: 100%;
+  gap: 6px;
+  padding: 6px 20px 8px;
   border-radius: 18px;
   background: rgba(2, 18, 13, 0.28);
   border: 1px solid rgba(255, 255, 255, 0.06);
@@ -640,8 +642,8 @@ button {
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 6px;
-  max-width: 780px;
+  gap: calc(6px * var(--card-scale));
+  max-width: calc(780px * var(--card-scale));
 }
 
 .round-start {
@@ -692,11 +694,11 @@ button {
 }
 
 .human-info {
-  min-height: 56px;
+  min-height: 52px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 16px;
+  padding: 5px 16px;
   border-radius: 20px;
   background: rgba(3, 22, 16, 0.35);
   border: 1px solid transparent;
@@ -725,13 +727,13 @@ button {
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  min-height: 118px;
+  min-height: 164px;
   max-width: 100%;
   padding: 22px 0 2px;
 }
 
 .hand .card + .card {
-  margin-left: -26px;
+  margin-left: calc(-26px * var(--card-scale));
 }
 
 .hand .card {
@@ -787,8 +789,8 @@ button {
 /* ---------- 扑克牌 ---------- */
 
 .card {
-  --card-w: 66px;
-  --card-h: 93px;
+  --card-w: calc(66px * var(--card-scale));
+  --card-h: calc(93px * var(--card-scale));
   position: relative;
   width: var(--card-w);
   height: var(--card-h);
@@ -810,13 +812,13 @@ button {
 }
 
 .card--sm {
-  --card-w: 58px;
-  --card-h: 82px;
+  --card-w: calc(58px * var(--card-scale));
+  --card-h: calc(82px * var(--card-scale));
 }
 
 .card--xs {
-  --card-w: 36px;
-  --card-h: 50px;
+  --card-w: calc(36px * var(--card-scale));
+  --card-h: calc(50px * var(--card-scale));
 }
 
 .card-face {
@@ -864,7 +866,7 @@ button {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-/* ---------- 结算弹窗 ---------- */
+/* ---------- 全屏遮罩 ---------- */
 
 .overlay {
   position: fixed;
@@ -878,6 +880,137 @@ button {
   backdrop-filter: blur(5px);
   animation: fadeIn 0.2s ease;
 }
+
+/* ---------- 启动资源加载 ---------- */
+
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(1100px 560px at 50% 14%, rgba(82, 176, 126, 0.32), transparent 62%),
+    radial-gradient(900px 700px at 50% 118%, rgba(5, 42, 29, 0.85), transparent 70%),
+    linear-gradient(160deg, #0d3a2b 0%, #0a2c21 46%, #061c15 100%);
+}
+
+.loading-panel {
+  width: min(420px, 92vw);
+  padding: 32px 30px 28px;
+  border-radius: 24px;
+  text-align: center;
+  background: linear-gradient(165deg, #164a37 0%, #0a2a1e 70%);
+  border: 1px solid rgba(232, 193, 90, 0.45);
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: riseIn 0.25s ease;
+}
+
+.loading-logo-wrap {
+  position: relative;
+  width: 86px;
+  height: 86px;
+  margin: 0 auto 16px;
+  border-radius: 20px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #164a37 0%, #0a2a1e 100%);
+  border: 2px solid rgba(232, 193, 90, 0.32);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+.loading-logo-fallback {
+  font-family: "Songti SC", "STSong", "SimSun", serif;
+  font-size: 50px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--gold-bright);
+}
+
+.loading-logo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.loading-eyebrow {
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: var(--muted);
+}
+
+.loading-panel h1 {
+  margin: 8px 0 22px;
+  font-family: "Songti SC", "STSong", "SimSun", serif;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 5px;
+  color: var(--gold-bright);
+}
+
+.loading-bar {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 193, 90, 0.2);
+  background: rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.loading-bar span {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #c9972f, #f7dc8f);
+  box-shadow: 0 0 14px rgba(247, 220, 143, 0.35);
+  transition: width 0.16s ease;
+}
+
+.loading-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: rgba(244, 234, 214, 0.7);
+}
+
+.loading-meta strong {
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.loading-tip {
+  margin: 16px 0 0;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--muted);
+}
+
+.loading-error {
+  margin: 16px 0 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--danger);
+}
+
+.loading-panel .btn {
+  margin-top: 18px;
+  min-width: 128px;
+}
+
+/* ---------- 结算弹窗 ---------- */
 
 .result-modal {
   width: min(500px, 92vw);
@@ -1170,9 +1303,9 @@ button {
 
 .deal-pile {
   position: absolute;
-  width: 38px;
-  height: 54px;
-  border-radius: 5px;
+  width: calc(38px * var(--card-scale));
+  height: calc(54px * var(--card-scale));
+  border-radius: calc(5px * var(--card-scale));
   border: 2px solid rgba(244, 234, 214, 0.85);
   background:
     repeating-linear-gradient(45deg, rgba(244, 234, 214, 0.16) 0 1px, transparent 1px 6px),
@@ -1206,8 +1339,8 @@ button {
 
 .play-flight-card {
   position: absolute;
-  width: 58px;
-  height: 82px;
+  width: calc(58px * var(--card-scale));
+  height: calc(82px * var(--card-scale));
   animation: play-flight 380ms cubic-bezier(0.16, 0.78, 0.26, 1) both;
   will-change: left, top, opacity, transform;
 }
@@ -2078,11 +2211,15 @@ button {
   }
 
   .hand .card {
-    --card-w: 60px;
-    --card-h: 84px;
+    --card-w: calc(60px * var(--card-scale));
+    --card-h: calc(84px * var(--card-scale));
   }
 
   .hand .card + .card {
-    margin-left: -25px;
+    margin-left: calc(-25px * var(--card-scale));
+  }
+
+  .hand {
+    min-height: 150px;
   }
 }

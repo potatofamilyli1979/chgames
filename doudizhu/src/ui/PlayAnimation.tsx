@@ -43,10 +43,10 @@ function fallbackTargets(count: number): Point[] {
   const centerX = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
   const centerY = rect ? rect.top + rect.height / 2 + 13 : window.innerHeight / 2;
   return Array.from({ length: count }, (_, index) => ({
-    x: centerX + (index - (count - 1) / 2) * 64,
+    x: centerX + (index - (count - 1) / 2) * 96,
     y: centerY,
-    width: 58,
-    height: 82,
+    width: 87,
+    height: 123,
   }));
 }
 
@@ -105,7 +105,7 @@ export function PlayAnimation({
                 "--x1": `${target.x}px`,
                 "--y1": `${target.y}px`,
                 "--rot": `${((index * 31) % 15) - 7}deg`,
-                "--from-scale": Math.max(0.45, Math.min(1.4, source.width / 58)),
+                "--from-scale": Math.max(0.45, Math.min(1.4, source.width / 87)),
                 animationDelay: `${delays[index]}ms`,
                 zIndex: index + 1,
               } as CSSProperties

@@ -25,9 +25,15 @@ import {
   loadSavedGame,
   saveGameState,
 } from "./persistence";
+import {
+  ASSET_TOTAL,
+  preloadGameAssets,
+  type AssetLoadProgress,
+} from "./preloadAssets";
 import { BrandMark } from "./ui/BrandMark";
 import { CardBack, PlayingCard } from "./ui/CardView";
 import { DealAnimation } from "./ui/DealAnimation";
+import { LoadingScreen } from "./ui/LoadingScreen";
 import { PlayerAvatar } from "./ui/PlayerAvatar";
 import { PlayerPanel } from "./ui/PlayerPanel";
 import { PlayAnimation, type PlayFlight, type PlaySource } from "./ui/PlayAnimation";
@@ -55,8 +61,8 @@ function fallbackPlaySource(): PlaySource {
   return {
     x: window.innerWidth / 2,
     y: window.innerHeight / 2,
-    width: 58,
-    height: 82,
+    width: 87,
+    height: 123,
   };
 }
 
@@ -84,15 +90,15 @@ function botPlaySources(player: number, count: number): PlaySource[] {
   const base = playSourceOf(stack, fallbackPlaySource());
   const card = playSourceOf(stack?.querySelector(".card") ?? null, {
     ...base,
-    width: 36,
-    height: 50,
+    width: 54,
+    height: 75,
   });
-  const step = count > 1 ? Math.min(6, 80 / (count - 1)) : 0;
+  const step = count > 1 ? Math.min(9, 120 / (count - 1)) : 0;
   return Array.from({ length: count }, (_, index) => ({
     x: base.x + (index - (count - 1) / 2) * step,
     y: base.y,
-    width: card.width || 36,
-    height: card.height || 50,
+    width: card.width || 54,
+    height: card.height || 75,
   }));
 }
 
@@ -143,6 +149,13 @@ export default function App() {
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(loadAudioSettings);
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [restorePrompt, setRestorePrompt] = useState(boot.restorePrompt);
+  const [assetsReady, setAssetsReady] = useState(false);
+  const [assetProgress, setAssetProgress] = useState<AssetLoadProgress>({
+    done: 0,
+    total: ASSET_TOTAL,
+    group: "准备牌局",
+  });
+  const [assetError, setAssetError] = useState<string | null>(null);
 
   const humanTurn = game.phase !== "finished" && game.currentPlayer === HUMAN;
   const deckKey = `${dealId}:${game.seed}:${game.redeals}`;
@@ -150,17 +163,23 @@ export default function App() {
   const isBotTurn = game.phase !== "finished" && game.currentPlayer !== HUMAN;
   const playerNames: readonly string[] = players.map((player) => player.name);
 
-  const [dealAnimationKey, setDealAnimationKey] = useState<string | null>(() =>
-    boot.restored ? null : deckKey,
-  );
+  const [dealAnimationKey, setDealAnimationKey] = useState<string | null>(null);
   const [playEffect, setPlayEffect] = useState<PlayEffect | null>(null);
   const [playFlight, setPlayFlight] = useState<PlayFlight | null>(null);
   const [showVictory, setShowVictory] = useState(false);
   const dealing = dealAnimationKey !== null;
   const canSelect =
-    humanTurn && game.phase === "playing" && !dealing && !restorePrompt && !playFlight;
+    assetsReady &&
+    humanTurn &&
+    game.phase === "playing" &&
+    !dealing &&
+    !restorePrompt &&
+    !playFlight;
 
   const audioMenuRef = useRef<HTMLDivElement>(null);
+  const assetLoadStarted = useRef(false);
+  const assetLoading = useRef(false);
+  const initialDealPending = useRef(!boot.restored);
   const lastDealKey = useRef(deckKey);
   const lastDealSoundKey = useRef<string | null>(null);
   const lastHistoryKey = useRef<string | null>(
@@ -169,6 +188,33 @@ export default function App() {
   const lastFinishKey = useRef<string | null>(
     boot.restored ? `${deckKey}:${game.history.length}` : null,
   );
+
+  function runAssetPreload(): void {
+    if (assetLoading.current) return;
+    assetLoading.current = true;
+    setAssetError(null);
+    setAssetProgress({ done: 0, total: ASSET_TOTAL, group: "准备牌局" });
+    void preloadGameAssets((progress) => setAssetProgress(progress))
+      .then(() => {
+        if (initialDealPending.current) {
+          initialDealPending.current = false;
+          setDealAnimationKey(deckKey);
+        }
+        setAssetsReady(true);
+      })
+      .catch((caught) => {
+        setAssetError(errorMessage(caught));
+      })
+      .finally(() => {
+        assetLoading.current = false;
+      });
+  }
+
+  useEffect(() => {
+    if (assetLoadStarted.current) return;
+    assetLoadStarted.current = true;
+    runAssetPreload();
+  }, []);
 
   // 每次轮次、阶段或牌局变化时清空选择与错误提示
   useEffect(() => {
@@ -205,8 +251,9 @@ export default function App() {
 
   // 自动保存当前牌局；下一次启动时再决定是继续还是重新开始。
   useEffect(() => {
+    if (!assetsReady) return;
     saveGameState(app);
-  }, [app]);
+  }, [app, assetsReady]);
 
   // 新的一局 / 重新发牌 / 重新开局：触发约 2 秒的发牌动画。
   useLayoutEffect(() => {
@@ -301,7 +348,7 @@ export default function App() {
 
   // 机器人自动行动；它们只能拿到自己的 PlayerView
   useEffect(() => {
-    if (!isBotTurn || restorePrompt || dealing || playEffect || playFlight) return;
+    if (!assetsReady || !isBotTurn || restorePrompt || dealing || playEffect || playFlight) return;
     const timer = window.setTimeout(() => {
       const player = game.currentPlayer;
       const action = chooseBotAction(getObservation(game, player));
@@ -317,7 +364,7 @@ export default function App() {
       dispatch({ type: "game", dealId, game: nextGame });
     }, BOT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [game, isBotTurn, dealId, restorePrompt, dealing, playEffect, playFlight]);
+  }, [game, isBotTurn, dealId, restorePrompt, dealing, playEffect, playFlight, assetsReady]);
 
   const hints = useMemo<PlayOption[]>(() => {
     if (game.phase !== "playing" || game.currentPlayer !== HUMAN) return [];
@@ -418,7 +465,7 @@ export default function App() {
   }
 
   function act(action: Action): void {
-    if (dealing || restorePrompt || playFlight) return;
+    if (!assetsReady || dealing || restorePrompt || playFlight) return;
     try {
       const nextGame = applyAction(game, action);
       if (action.type === "play") {
@@ -490,6 +537,16 @@ export default function App() {
     setShowVictory(false);
     dispatch({ type: "restart-session" });
     resetRoundUi();
+  }
+
+  if (!assetsReady) {
+    return (
+      <LoadingScreen
+        progress={assetProgress}
+        error={assetError}
+        onRetry={runAssetPreload}
+      />
+    );
   }
 
   return (

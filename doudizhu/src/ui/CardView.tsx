@@ -34,6 +34,7 @@ export function PlayingCard({
       alt=""
       aria-hidden="true"
       draggable={false}
+      decoding="sync"
     />
   );
 

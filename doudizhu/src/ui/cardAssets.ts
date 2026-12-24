@@ -21,12 +21,12 @@ const RANK_FILE_NAMES = [
 /**
  * 标准 54 张牌面的文件名。
  * 正面图案来自公开领域 / CC0 的 AustinGabriel 标准扑克牌项目，
- * 见 public/cards/CREDITS.md。
+ * 运行时使用由原始 SVG 导出的 320×448 WebP；来源和导出说明见 public/cards/CREDITS.md。
  */
 export function cardFaceFile(card: number): string {
-  if (card === 52) return "joker-small.svg";
-  if (card === 53) return "joker-big.svg";
-  return `${SUIT_FILE_NAMES[suitOf(card)]}-${RANK_FILE_NAMES[rankOf(card)]}.svg`;
+  if (card === 52) return "joker-small.webp";
+  if (card === 53) return "joker-big.webp";
+  return `${SUIT_FILE_NAMES[suitOf(card)]}-${RANK_FILE_NAMES[rankOf(card)]}.webp`;
 }
 
 export function cardFaceUrl(

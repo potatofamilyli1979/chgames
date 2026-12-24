@@ -67,6 +67,16 @@ async function evaluate(expression) {
 await send("Runtime.enable");
 await send("Log.enable");
 
+// 启动时会先加载全部牌面和界面图片；等加载界面消失、牌桌出现后再开始。
+for (let attempt = 0; attempt < 600; attempt++) {
+  const bootState = await evaluate(`(() => ({
+    loading: Boolean(document.querySelector('.loading-overlay')),
+    app: Boolean(document.querySelector('.app')),
+  }))()`);
+  if (!bootState.loading && bootState.app) break;
+  await sleep(100);
+}
+
 // 如果上次留下了进度，先处理「继续上一局 / 重新开局」提示；然后保证从干净的一局开始。
 const bootAction = await evaluate(`(() => {
   const restore = document.querySelector('.restore-modal');

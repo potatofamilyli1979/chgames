@@ -34,7 +34,7 @@ const CARD_COUNT = 54;
 const PLAYER_CARD_COUNT = 51;
 const OPPONENT_CARD_COUNT = 17;
 const CARD_DELAY_MS = 28;
-const FLIGHT_START_WIDTH = 34;
+const FLIGHT_START_WIDTH = 51;
 
 function rectCenter(element: Element): Slot {
   const rect = element.getBoundingClientRect();
@@ -98,11 +98,11 @@ function fallbackTargets(): Targets {
   const width = window.innerWidth;
   const height = window.innerHeight;
   return {
-    origin: { x: width / 2, y: height * 0.48, width: 38, height: 54 },
-    left: rowSlots(17, width * 0.09, height * 0.22, 76, 36, 50),
-    right: rowSlots(17, width * 0.91, height * 0.22, 76, 36, 50),
-    human: rowSlots(17, width / 2, height * 0.82, width * 0.55, 66, 93),
-    bottom: rowSlots(3, width / 2, height * 0.16, 180, 58, 82),
+    origin: { x: width / 2, y: height * 0.48, width: 57, height: 81 },
+    left: rowSlots(17, width * 0.09, height * 0.22, 114, 54, 75),
+    right: rowSlots(17, width * 0.91, height * 0.22, 114, 54, 75),
+    human: rowSlots(17, width / 2, height * 0.82, width * 0.825, 99, 139.5),
+    bottom: rowSlots(3, width / 2, height * 0.16, 270, 87, 123),
   };
 }
 
