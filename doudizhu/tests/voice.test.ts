@@ -10,6 +10,7 @@ import {
 } from "../src/audio/voice";
 import { parsePattern } from "../src/core/pattern";
 import { cardsOfRanks as c } from "./helpers";
+import { wavSilenceStats } from "../scripts/wav-trim.mjs";
 
 const lines = JSON.parse(
   readFileSync(resolve(process.cwd(), "src/audio/voice-lines.json"), "utf8"),
@@ -79,6 +80,35 @@ describe("固定词语音映射", () => {
     ];
     for (const cards of samples) {
       for (const clip of clipFor(cards)) expect(MANIFEST_IDS.has(clip)).toBe(true);
+    }
+  });
+
+  it("语音片段已裁掉首尾静音，拼接时不会出现长停顿", () => {
+    for (const voice of ["tide", "stella"] as const) {
+      for (const line of lines) {
+        const file = resolve(process.cwd(), "public/voice", voice, `${line.id}.wav`);
+        const stats = wavSilenceStats(readFileSync(file));
+        expect(stats.hasSpeech, `${voice}/${line.id} 没有检测到语音`).toBe(true);
+        expect(stats.leadingMs, `${voice}/${line.id} 首部静音过长`).toBeLessThan(60);
+        expect(stats.trailingMs, `${voice}/${line.id} 尾部静音过长`).toBeLessThan(60);
+      }
+    }
+  });
+
+  it("“对”前缀后接点数时没有明显停顿", () => {
+    for (const voice of ["tide", "stella"] as const) {
+      const prefix = wavSilenceStats(
+        readFileSync(resolve(process.cwd(), "public/voice", voice, "prefix_pair.wav")),
+      );
+      for (const rankId of RANK_VOICE_IDS) {
+        const rank = wavSilenceStats(
+          readFileSync(resolve(process.cwd(), "public/voice", voice, `${rankId}.wav`)),
+        );
+        expect(
+          prefix.trailingMs + rank.leadingMs,
+          `${voice}: “对” + ${rankId} 的静音间隔`,
+        ).toBeLessThan(80);
+      }
     }
   });
 

@@ -17,6 +17,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { trimWavSilence } from "./wav-trim.mjs";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const PROJECT_DIR = resolve(SCRIPT_DIR, "..");
@@ -165,7 +166,7 @@ async function main() {
         continue;
       }
 
-      const bytes = await requestTts(line.text, voice, apiKey);
+      const bytes = trimWavSilence(await requestTts(line.text, voice, apiKey));
       writeFileSync(output, bytes);
       generated++;
       console.log(

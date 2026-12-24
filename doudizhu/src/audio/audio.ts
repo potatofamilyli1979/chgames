@@ -58,6 +58,8 @@ const SFX_BY_PATTERN: Partial<Record<Pattern["type"], SfxName>> = {
 
 const MUSIC_VOLUME = 0.3;
 const VOICE_VOLUME = 0.95;
+// 语音文件会被重新裁剪；加版本参数避免旧的 7 天浏览器缓存继续播放长停顿版本。
+const VOICE_ASSET_VERSION = "2";
 
 function assetUrl(path: string): string {
   const base = import.meta.env.BASE_URL || "/";
@@ -175,11 +177,21 @@ class AudioDirector {
     const run = ++this.voiceRun;
     this.stopCurrentVoice();
 
-    const playNext = (index: number): void => {
-      const clipId = clipIds[index];
-      if (run !== this.voiceRun || clipId === undefined || !this.settings.voice) return;
-      const audio = new Audio(assetUrl(`voice/${voiceId}/${clipId}.wav`));
+    // 先把整段播报的所有片段一起加载，避免“对”播放完后才去请求点数文件，
+    // 在片段之间产生网络/解码延迟。
+    const tracks = clipIds.map((clipId) => {
+      const audio = new Audio(
+        assetUrl(`voice/${voiceId}/${clipId}.wav?v=${VOICE_ASSET_VERSION}`),
+      );
+      audio.preload = "auto";
       audio.volume = VOICE_VOLUME;
+      audio.load();
+      return audio;
+    });
+
+    const playNext = (index: number): void => {
+      const audio = tracks[index];
+      if (run !== this.voiceRun || audio === undefined || !this.settings.voice) return;
       this.voiceAudio = audio;
 
       const goNext = (): void => {

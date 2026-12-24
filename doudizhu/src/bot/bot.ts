@@ -1,4 +1,4 @@
-import { countRanks } from "../core/cards";
+import { countRanks, RANK_2 } from "../core/cards";
 import type { Action, BidScore, PlayerView } from "../core/engine";
 import { generatePlays } from "../core/generate";
 import { buildContext } from "./context";
@@ -107,6 +107,39 @@ export function choosePlay(
   }
 
   let pool: readonly EvaluatedCandidate[] = evaluated;
+
+  // 三家都还有较多牌时，2/王是战略控制牌。跟单牌时如果手里有更小、
+  // 且不必拆炸弹/王炸的单牌，就不要用 2/王去“顺”小牌；地主上家用
+  // A/K 等略大的牌顶住仍不受影响。地主报单的最高单牌封堵在上方已提前返回。
+  if (
+    previous !== null &&
+    previous.type === "single" &&
+    context.endgameLevel === 0 &&
+    context.view.hand.length > 5
+  ) {
+    const lowerSingles = evaluated.filter(
+      (candidate) =>
+        candidate.option?.pattern.type === "single" &&
+        candidate.option.pattern.mainRank < RANK_2 &&
+        candidate.features.splitPenalty < 1,
+    );
+    if (lowerSingles.length > 0) {
+      if (
+        context.role === "farmer" &&
+        context.farmerPosition === "after-landlord" &&
+        context.memory.lastPlayer === context.landlord
+      ) {
+        // 地主下家先顺小单牌出门，不为了保对子/顺子选择 Pass，也不动用 2/王。
+        pool = lowerSingles;
+      } else {
+        pool = pool.filter(
+          (candidate) =>
+            candidate.option?.pattern.type !== "single" ||
+            candidate.option.pattern.mainRank < RANK_2,
+        );
+      }
+    }
+  }
 
   // 炸弹、四条只在能走完、阻止对手报单、夺权后一手走完或对手炸后顶住时使用。
   pool = restrict(

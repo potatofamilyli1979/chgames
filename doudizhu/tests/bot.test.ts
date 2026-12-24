@@ -46,6 +46,28 @@ describe("机器人出牌", () => {
     expect(choosePlay(getObservation(state, 2))).toEqual({ type: "pass" });
   });
 
+  it("三家牌都多时，地主下家不会用大王顺小单牌", () => {
+    const lastPlay = parsePattern(c(0))!;
+    const state = customPlayingState({
+      hands: [
+        c(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14),
+        c(0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 14),
+        c(0, 0, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9),
+      ],
+      landlord: 0,
+      currentPlayer: 1,
+      lastPlay: { player: 0, cards: c(0), pattern: lastPlay },
+      history: [{ player: 0, kind: "play", cards: c(0), pattern: lastPlay }],
+    });
+    const action = choosePlay(getObservation(state, 1), { search: false });
+    expect(action.type).toBe("play");
+    if (action.type === "play") {
+      const pattern = parsePattern(action.cards)!;
+      expect(pattern.type).toBe("single");
+      expect(pattern.mainRank).toBeLessThan(12);
+    }
+  });
+
   it("能一手走完就出完", () => {
     const lastPlay = parsePattern(c(0))!;
     const state = customPlayingState({
