@@ -116,8 +116,10 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
   let pool: readonly EvaluatedCandidate[] = evaluated;
 
   // 三家都还有较多牌时，2/王是战略控制牌。跟单牌时如果手里有更小、
-  // 且不必拆炸弹/王炸的单牌，就不要用 2/王去“顺”小牌；地主上家用
-  // A/K 等略大的牌顶住仍不受影响。地主报单的最高单牌封堵在上方已提前返回。
+  // 且不必拆炸弹/王炸的单牌，就不要用 2/王去“顺”小牌。农民面对地主
+  // 的小单牌时，即使要拆三张/对子/飞机，也要用安全单牌顶住，不能直接
+  // Pass；下家先顺小牌，上家用 A/K 等略大的牌顶。地主报单的最高单牌
+  // 封堵在上方已提前返回。
   if (
     previous !== null &&
     previous.type === "single" &&
@@ -133,10 +135,10 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
     if (lowerSingles.length > 0) {
       if (
         context.role === "farmer" &&
-        context.farmerPosition === "after-landlord" &&
         context.memory.lastPlayer === context.landlord
       ) {
-        // 地主下家先顺小单牌出门，不为了保对子/顺子选择 Pass，也不动用 2/王。
+        // 农民用安全单牌顶住：下家顺小牌出门，上家也承担封堵责任；
+        // 都不为了保三张/对子/飞机选择 Pass，也不动用 2/王。
         pool = lowerSingles;
       } else {
         pool = pool.filter(

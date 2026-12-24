@@ -288,6 +288,32 @@ describe("机器人出牌", () => {
     }
   });
 
+  it("地主上家会拆三张10顶住小单，不会和队友一起不管", () => {
+    const lastPlay = parsePattern(c(6))!; // 地主出 9
+    const state = customPlayingState({
+      hands: [
+        c(0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 0, 1),
+        c(11, 11, 11, 0), // 下家：三个 A 带 3，先过
+        c(6, 6, 6, 7, 7, 7, 12, 12, 1, 3, 5), // 上家：三个 9、三个 10、两个 2、三张别的
+      ],
+      landlord: 0,
+      currentPlayer: 2,
+      lastPlay: { player: 0, cards: c(6), pattern: lastPlay },
+      history: [
+        { player: 0, kind: "play", cards: c(6), pattern: lastPlay },
+        { player: 1, kind: "pass" },
+      ],
+      passCount: 1,
+    });
+    const action = choosePlay(getObservation(state, 2), { search: false });
+    expect(action.type).toBe("play");
+    if (action.type === "play") {
+      const pattern = parsePattern(action.cards)!;
+      expect(pattern.type).toBe("single");
+      expect(pattern.mainRank).toBeLessThan(12);
+    }
+  });
+
   it("地主首出不会把 2/王当作单牌试探", () => {
     for (let seed = 1; seed <= 40; seed++) {
       let state = applyAction(createGame(seed, 0), { type: "bid", score: 3 });
