@@ -1,3 +1,4 @@
+import type { MouseEvent, PointerEvent } from "react";
 import { cardLabel } from "../core/cards";
 import { cardFaceUrl } from "./cardAssets";
 
@@ -7,21 +8,31 @@ interface PlayingCardProps {
   card: number;
   size?: CardSize;
   selected?: boolean;
+  preview?: boolean;
+  anchor?: boolean;
   interactive?: boolean;
-  onClick?: (card: number) => void;
+  onClick?: (card: number, event: MouseEvent<HTMLButtonElement>) => void;
+  onPointerEnter?: (card: number, event: PointerEvent<HTMLButtonElement>) => void;
+  onContextMenu?: (card: number, event: MouseEvent<HTMLButtonElement>) => void;
 }
 
 export function PlayingCard({
   card,
   size = "md",
   selected = false,
+  preview = false,
+  anchor = false,
   interactive = false,
   onClick,
+  onPointerEnter,
+  onContextMenu,
 }: PlayingCardProps) {
   const classes = [
     "card",
     size === "md" ? "" : `card--${size}`,
     selected ? "is-selected" : "",
+    preview ? "is-preview" : "",
+    anchor ? "is-anchor" : "",
     interactive ? "is-interactive" : "",
   ]
     .filter(Boolean)
@@ -43,7 +54,9 @@ export function PlayingCard({
       <button
         type="button"
         className={classes}
-        onClick={() => onClick?.(card)}
+        onClick={(event) => onClick?.(card, event)}
+        onPointerEnter={(event) => onPointerEnter?.(card, event)}
+        onContextMenu={(event) => onContextMenu?.(card, event)}
         aria-label={cardLabel(card)}
         aria-pressed={selected}
         data-card={card}

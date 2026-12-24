@@ -723,6 +723,108 @@ button {
   margin-left: 4px;
 }
 
+.hand-picker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+}
+
+.candidate-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 2px);
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(940px, calc(100vw - 48px));
+  padding: 5px 8px;
+  overflow-x: auto;
+  border-radius: 14px;
+  border: 1px solid rgba(232, 193, 90, 0.28);
+  background: rgba(2, 21, 14, 0.94);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(10px);
+  scrollbar-color: rgba(232, 193, 90, 0.35) transparent;
+  scrollbar-width: thin;
+  transform: translateX(-50%);
+}
+
+.candidate-bar::-webkit-scrollbar {
+  height: 6px;
+}
+
+.candidate-bar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.candidate-bar::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(232, 193, 90, 0.32);
+}
+
+.candidate {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 193, 90, 0.2);
+  background: rgba(8, 44, 29, 0.85);
+  color: rgba(247, 232, 192, 0.9);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.candidate:hover {
+  border-color: rgba(232, 193, 90, 0.75);
+  background: rgba(18, 65, 43, 0.95);
+}
+
+.candidate.is-current {
+  border-color: var(--gold);
+  background: rgba(232, 193, 90, 0.92);
+  color: #122016;
+  box-shadow: 0 0 16px rgba(232, 193, 90, 0.28);
+}
+
+.candidate.is-bomb {
+  color: #ff9b86;
+}
+
+.candidate.is-bomb.is-current {
+  border-color: #ff9b86;
+  background: rgba(103, 30, 22, 0.9);
+  color: #ffe1d7;
+}
+
+.candidate-index {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.2);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.candidate.is-current .candidate-index {
+  background: rgba(18, 32, 22, 0.18);
+}
+
 .hand {
   display: flex;
   justify-content: center;
@@ -747,6 +849,20 @@ button {
 .hand .card.is-interactive:hover {
   /* 只上移：不要加 z-index 或 scale，否则会挡住邻牌，多选时很乱。 */
   transform: translateY(-7px);
+}
+
+.hand .card.is-preview {
+  transform: translateY(-10px);
+  border-color: rgba(232, 193, 90, 0.6);
+}
+
+.hand .card.is-preview:hover {
+  transform: translateY(-10px);
+}
+
+.hand .card.is-anchor {
+  outline: 2px solid rgba(246, 219, 140, 0.95);
+  outline-offset: -2px;
 }
 
 .hand .card.is-selected {
@@ -1026,9 +1142,9 @@ button {
 }
 
 .result-remaining {
-  flex: 0 1 220px;
+  flex: 0 1 300px;
   min-width: 0;
-  max-width: 220px;
+  max-width: 300px;
   padding: 14px 14px 16px;
   border-radius: 20px;
   text-align: left;
@@ -1069,7 +1185,7 @@ button {
 }
 
 .result-remaining-cards {
-  --card-scale: 0.78;
+  --card-scale: 1.56;
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;

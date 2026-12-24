@@ -83,6 +83,21 @@ describe("标准牌面渲染", () => {
     expect(renderCard(CARD_BIG_JOKER)).toContain("joker-big.webp");
   });
 
+  it("悬停预选、锚点标记和待出牌状态使用独立样式", () => {
+    const html = renderToStaticMarkup(
+      createElement(PlayingCard, {
+        card: CARD_10_HEARTS,
+        interactive: true,
+        preview: true,
+        anchor: true,
+      }),
+    );
+    expect(html).toContain("is-preview");
+    expect(html).toContain("is-anchor");
+    expect(html).not.toContain("is-selected");
+    expect(html).toContain('aria-pressed="false"');
+  });
+
   it("牌背保留项目自己的蓝色菱格和“斗”标记", () => {
     const html = renderToStaticMarkup(createElement(CardBack, { size: "xs" }));
     expect(html).toContain("card--back");

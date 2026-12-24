@@ -1,4 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import type {
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  WheelEvent as ReactWheelEvent,
+} from "react";
 import { audio } from "./audio/audio";
 import {
   loadAudioSettings,
@@ -41,12 +46,24 @@ import { RestorePrompt } from "./ui/RestorePrompt";
 import { ResultOverlay } from "./ui/ResultOverlay";
 import { SpecialEffect } from "./ui/SpecialEffect";
 import { WinFireworksEffect } from "./ui/WinFireworksEffect";
+import {
+  candidatesForAnchor,
+  type AnchorPreference,
+  type AutoPlayCandidate,
+} from "./ui/autoPlay";
 import "./styles.css";
 
 const HUMAN = 0;
 const BOT_DELAY_MS = 780;
 const DEAL_ANIMATION_MS = 2100;
 const VICTORY_EFFECT_MS = 2800;
+const HOVER_DELAY_MS = 120;
+
+interface CandidateSession {
+  anchor: number;
+  candidates: AutoPlayCandidate[];
+  index: number;
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -144,6 +161,8 @@ export default function App() {
   const [app, dispatch] = useReducer(appReducer, boot.app);
   const { game, session, players, dealId } = app;
   const [selected, setSelected] = useState<number[]>([]);
+  const [preview, setPreview] = useState<CandidateSession | null>(null);
+  const [locked, setLocked] = useState<CandidateSession | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hintCursor, setHintCursor] = useState(0);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(loadAudioSettings);
@@ -188,6 +207,15 @@ export default function App() {
   const lastFinishKey = useRef<string | null>(
     boot.restored ? `${deckKey}:${game.history.length}` : null,
   );
+  const hoverTimerRef = useRef<number | null>(null);
+  const hoverCardRef = useRef<number | null>(null);
+
+  function clearHoverTimer(): void {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  }
 
   function runAssetPreload(): void {
     if (assetLoading.current) return;
@@ -216,12 +244,29 @@ export default function App() {
     runAssetPreload();
   }, []);
 
-  // 每次轮次、阶段或牌局变化时清空选择与错误提示
+  // 每次轮次、阶段或牌局变化时清空选择、候选与错误提示
   useEffect(() => {
+    clearHoverTimer();
+    hoverCardRef.current = null;
     setSelected([]);
+    setPreview(null);
+    setLocked(null);
     setError(null);
     setHintCursor(0);
   }, [turnKey]);
+
+  // 离开手牌区或不能操作时，取消未锁定的悬停候选。
+  useEffect(() => {
+    if (canSelect) return;
+    clearHoverTimer();
+    hoverCardRef.current = null;
+    setPreview(null);
+    setLocked(null);
+  }, [canSelect]);
+
+  useEffect(() => {
+    return () => clearHoverTimer();
+  }, []);
 
   // 首次点击/按键后才允许播放动态音频；之后的点击也用于恢复被浏览器暂停的 BGM
   useEffect(() => {
@@ -373,6 +418,16 @@ export default function App() {
   }, [game]);
 
   const selectedPattern = useMemo(() => parsePattern(selected), [selected]);
+  const canPlaySelected =
+    selected.length > 0 &&
+    selectedPattern !== null &&
+    (!game.lastPlay || beats(selectedPattern, game.lastPlay.pattern));
+  const activeCandidateSession = locked ?? preview;
+  const activeCandidates = activeCandidateSession?.candidates ?? [];
+  const activeCandidateIndex = activeCandidateSession?.index ?? 0;
+  const activeAnchor = activeCandidateSession?.anchor ?? null;
+  const previewCards =
+    !locked && preview ? (preview.candidates[preview.index]?.cards ?? []) : [];
 
   // 两家都不出后 lastPlay 会被清空；此时把上一手从历史里取出来做提示
   const previousPlay = useMemo(() => {
@@ -421,7 +476,28 @@ export default function App() {
                   : `${playerNames[game.currentPlayer]} 正在出牌…`;
 
   const selectionText = (() => {
-    if (selected.length === 0) return "点击手牌选择要出的牌";
+    if (preview && !locked) {
+      if (preview.candidates.length === 0) {
+        return game.lastPlay
+          ? "要不起：没有能压过上一手的合法牌型"
+          : "没有合法的出牌候选";
+      }
+      const candidate = preview.candidates[preview.index];
+      if (candidate) {
+        return candidate.pendingAttachment
+          ? `候选 ${preview.index + 1}/${preview.candidates.length}：${candidate.label}（待带牌；点击锁定）`
+          : `候选 ${preview.index + 1}/${preview.candidates.length}：${candidate.label}（点击锁定，滚轮/右键/Tab 切换）`;
+      }
+    }
+    if (locked) {
+      const candidate = locked.candidates[locked.index];
+      if (candidate) {
+        return candidate.pendingAttachment
+          ? `已锁定 ${locked.index + 1}/${locked.candidates.length}：${candidate.label}（待带牌，点击手牌补带；Esc 取消）`
+          : `已锁定 ${locked.index + 1}/${locked.candidates.length}：${candidate.label}（点击牌面可增减，Esc 取消）`;
+      }
+    }
+    if (selected.length === 0) return "悬停手牌查看候选，点击牌面锁定";
     if (!selectedPattern) return "所选牌不构成合法牌型";
     if (game.lastPlay && !beats(selectedPattern, game.lastPlay.pattern)) {
       return `这手${patternLabel(selectedPattern)}压不过上一手`;
@@ -458,7 +534,15 @@ export default function App() {
     }
   }
 
+  function resetAutoSelection(): void {
+    clearHoverTimer();
+    hoverCardRef.current = null;
+    setPreview(null);
+    setLocked(null);
+  }
+
   function resetRoundUi(): void {
+    resetAutoSelection();
     setSelected([]);
     setError(null);
     setHintCursor(0);
@@ -483,17 +567,174 @@ export default function App() {
     }
   }
 
-  function toggleCard(card: number): void {
-    if (!canSelect) return;
-    setError(null);
-    setHintCursor(0);
+  function toggleManualCard(card: number): void {
     setSelected((previous) =>
       previous.includes(card) ? previous.filter((item) => item !== card) : [...previous, card],
     );
   }
 
+  function switchPreviewCandidate(index: number): void {
+    const current = preview;
+    if (!current?.candidates[index]) return;
+    setPreview({ ...current, index });
+    setError(null);
+    setHintCursor(0);
+  }
+
+  function switchLockedCandidate(index: number): void {
+    const current = locked;
+    const candidate = current?.candidates[index];
+    if (!current || !candidate) return;
+    setSelected(candidate.cards);
+    setLocked({ ...current, index });
+    setError(null);
+    setHintCursor(0);
+  }
+
+  function moveCandidate(delta: number): void {
+    const session = locked ?? preview;
+    if (!session || session.candidates.length <= 1) return;
+    const next =
+      (session.index + delta + session.candidates.length) % session.candidates.length;
+    if (locked) switchLockedCandidate(next);
+    else if (preview) switchPreviewCandidate(next);
+  }
+
+  function chooseCandidateIndex(index: number): void {
+    const session = locked ?? preview;
+    if (!session?.candidates[index]) return;
+    if (locked) switchLockedCandidate(index);
+    else if (preview) switchPreviewCandidate(index);
+  }
+
+  function lockPreviewCandidate(index: number): void {
+    const current = preview;
+    const candidate = current?.candidates[index];
+    if (!current || !candidate) return;
+    clearHoverTimer();
+    setSelected(candidate.cards);
+    setLocked({ ...current, index });
+    setPreview(null);
+    setError(null);
+    setHintCursor(0);
+  }
+
+  function handleCandidateClick(index: number): void {
+    if (!canSelect) return;
+    if (locked) {
+      if (index === locked.index) {
+        // 再点当前候选解除锁定，保留候选条与预选状态。
+        setSelected([]);
+        setLocked(null);
+        setPreview(locked);
+        setError(null);
+        setHintCursor(0);
+        return;
+      }
+      switchLockedCandidate(index);
+      return;
+    }
+    if (preview) lockPreviewCandidate(index);
+  }
+
+  function candidatePlaysFor(
+    card: number,
+    preference: AnchorPreference,
+  ): AutoPlayCandidate[] {
+    return candidatesForAnchor(
+      game.hands[HUMAN],
+      game.lastPlay?.pattern ?? null,
+      card,
+      { allPlays: hints, preference },
+    );
+  }
+
+  function handleCardHover(
+    card: number,
+    event: ReactPointerEvent<HTMLButtonElement>,
+  ): void {
+    if (!canSelect || selected.length > 0 || locked) return;
+    clearHoverTimer();
+    hoverCardRef.current = card;
+    const preference: AnchorPreference = event.altKey
+      ? "simple"
+      : event.shiftKey
+        ? "long"
+        : null;
+    hoverTimerRef.current = window.setTimeout(() => {
+      hoverTimerRef.current = null;
+      setPreview({ anchor: card, candidates: candidatePlaysFor(card, preference), index: 0 });
+    }, HOVER_DELAY_MS);
+  }
+
+  function handleCardClick(
+    card: number,
+    event: ReactMouseEvent<HTMLButtonElement>,
+  ): void {
+    if (!canSelect) return;
+    setError(null);
+    if (event.ctrlKey || event.metaKey) {
+      const base = preview?.candidates[preview.index]?.cards ?? selected;
+      resetAutoSelection();
+      setHintCursor(0);
+      setSelected(
+        base.includes(card)
+          ? base.filter((item) => item !== card)
+          : [...base, card],
+      );
+      return;
+    }
+    if (locked) {
+      // 锁定后仍可逐张增减：单击任意牌面即进入手动调整。
+      clearHoverTimer();
+      hoverCardRef.current = null;
+      setLocked(null);
+      setPreview(null);
+      setHintCursor(0);
+      toggleManualCard(card);
+      return;
+    }
+    if (preview) {
+      if (preview.candidates.length === 0) {
+        clearHoverTimer();
+        setPreview(null);
+        setHintCursor(0);
+        toggleManualCard(card);
+        return;
+      }
+      lockPreviewCandidate(preview.index);
+      return;
+    }
+    clearHoverTimer();
+    hoverCardRef.current = null;
+    setHintCursor(0);
+    toggleManualCard(card);
+  }
+
+  function handleHandPointerLeave(): void {
+    clearHoverTimer();
+    hoverCardRef.current = null;
+    if (!locked) setPreview(null);
+  }
+
+  function handleHandWheel(event: ReactWheelEvent<HTMLDivElement>): void {
+    if (!canSelect) return;
+    const session = locked ?? preview;
+    if (!session || session.candidates.length <= 1 || event.deltaY === 0) return;
+    moveCandidate(event.deltaY > 0 ? 1 : -1);
+  }
+
+  function handleHandContextMenu(event: ReactMouseEvent<HTMLDivElement>): void {
+    if (!canSelect) return;
+    const session = locked ?? preview;
+    if (!session || session.candidates.length === 0) return;
+    event.preventDefault();
+    if (session.candidates.length > 1) moveCandidate(1);
+  }
+
   function handleHint(): void {
     if (!canSelect) return;
+    resetAutoSelection();
     if (hints.length === 0) {
       setSelected([]);
       setError("没有能压过上一手的牌");
@@ -538,6 +779,62 @@ export default function App() {
     dispatch({ type: "restart-session" });
     resetRoundUi();
   }
+
+  // 候选条开启时，用键盘快速切换；Esc 取消锁定或清空选择。
+  useEffect(() => {
+    if (!canSelect) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        if (!preview && !locked && selected.length === 0) return;
+        event.preventDefault();
+        resetAutoSelection();
+        setSelected([]);
+        setError(null);
+        setHintCursor(0);
+        return;
+      }
+      const session = locked ?? preview;
+      if (!session || session.candidates.length === 0) return;
+      if (event.key === "Tab") {
+        event.preventDefault();
+        moveCandidate(event.shiftKey ? -1 : 1);
+        return;
+      }
+      if (/^[1-9]$/.test(event.key)) {
+        const index = Number(event.key) - 1;
+        if (index < session.candidates.length) {
+          event.preventDefault();
+          chooseCandidateIndex(index);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canSelect, preview, locked, selected]);
+
+  // Alt/Shift 松开或按下时，让当前悬停候选立即切换“简单牌型/长牌型”偏好。
+  useEffect(() => {
+    if (!canSelect) return;
+    const onModifier = (event: KeyboardEvent): void => {
+      if (event.key !== "Alt" && event.key !== "Shift") return;
+      if (event.repeat || locked || selected.length > 0) return;
+      const card = hoverCardRef.current;
+      if (card === null) return;
+      const preference: AnchorPreference = event.altKey
+        ? "simple"
+        : event.shiftKey
+          ? "long"
+          : null;
+      clearHoverTimer();
+      setPreview({ anchor: card, candidates: candidatePlaysFor(card, preference), index: 0 });
+    };
+    window.addEventListener("keydown", onModifier);
+    window.addEventListener("keyup", onModifier);
+    return () => {
+      window.removeEventListener("keydown", onModifier);
+      window.removeEventListener("keyup", onModifier);
+    };
+  }, [canSelect, locked, selected, game, hints]);
 
   if (!assetsReady) {
     return (
@@ -799,57 +1096,89 @@ export default function App() {
         </section>
 
         <section className="human-zone">
-          <div className={`human-info ${humanTurn ? "is-current" : ""}`}>
-            <PlayerAvatar role={humanRole} />
-            <div className="player-identity">
-              <div className="player-name-row">
-                <span className="player-name">{playerNames[HUMAN]}</span>
-                {humanRole && (
-                  <span className={`role-tag role-tag--${humanRole}`}>
-                    {humanRole === "landlord" ? "地主" : "农民"}
+          <div
+            className="hand-picker"
+            onPointerLeave={handleHandPointerLeave}
+            onWheel={handleHandWheel}
+            onContextMenu={handleHandContextMenu}
+          >
+            {canSelect && activeCandidates.length > 0 && (
+              <div className="candidate-bar" role="group" aria-label="可选出牌候选">
+                {activeCandidates.map((candidate, index) => (
+                  <button
+                    key={`${index}:${candidate.pattern.type}:${candidate.pattern.mainRank}:${candidate.cards.join(".")}`}
+                    type="button"
+                    className={[
+                      "candidate",
+                      index === activeCandidateIndex ? "is-current" : "",
+                      candidate.isBomb ? "is-bomb" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    aria-pressed={index === activeCandidateIndex}
+                    onClick={() => handleCandidateClick(index)}
+                  >
+                    <span className="candidate-index">{index + 1}</span>
+                    <span>{candidate.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className={`human-info ${humanTurn ? "is-current" : ""}`}>
+              <PlayerAvatar role={humanRole} />
+              <div className="player-identity">
+                <div className="player-name-row">
+                  <span className="player-name">{playerNames[HUMAN]}</span>
+                  {humanRole && (
+                    <span className={`role-tag role-tag--${humanRole}`}>
+                      {humanRole === "landlord" ? "地主" : "农民"}
+                    </span>
+                  )}
+                </div>
+                <div className="player-meta">
+                  <span className="player-score">积分 {session.balances[HUMAN]}</span>
+                  <span className="player-record">
+                    胜 {session.wins[HUMAN]} 负 {session.losses[HUMAN]}
+                  </span>
+                </div>
+              </div>
+              <div className="human-status">
+                <span className="count-badge">{game.hands[HUMAN].length} 张</span>
+                {game.phase === "bidding" && (
+                  <span className="bid-status">
+                    {game.bids[HUMAN] !== null && game.bids[HUMAN] !== undefined
+                      ? game.bids[HUMAN] === 0
+                        ? "不叫"
+                        : `叫 ${game.bids[HUMAN]} 分`
+                      : humanTurn
+                        ? "叫分中…"
+                        : "等待叫分"}
                   </span>
                 )}
+                {game.phase === "doubling" && (
+                  <span className="bid-status">{humanTurn ? "选择加倍…" : "等待加倍"}</span>
+                )}
+                {game.phase === "playing" && passedPlayers.has(HUMAN) && (
+                  <span className="pass-badge">不出</span>
+                )}
               </div>
-              <div className="player-meta">
-                <span className="player-score">积分 {session.balances[HUMAN]}</span>
-                <span className="player-record">
-                  胜 {session.wins[HUMAN]} 负 {session.losses[HUMAN]}
-                </span>
-              </div>
+              {humanTurn && <span className="turn-dot" aria-hidden="true" />}
             </div>
-            <div className="human-status">
-              <span className="count-badge">{game.hands[HUMAN].length} 张</span>
-              {game.phase === "bidding" && (
-                <span className="bid-status">
-                  {game.bids[HUMAN] !== null && game.bids[HUMAN] !== undefined
-                    ? game.bids[HUMAN] === 0
-                      ? "不叫"
-                      : `叫 ${game.bids[HUMAN]} 分`
-                    : humanTurn
-                      ? "叫分中…"
-                      : "等待叫分"}
-                </span>
-              )}
-              {game.phase === "doubling" && (
-                <span className="bid-status">{humanTurn ? "选择加倍…" : "等待加倍"}</span>
-              )}
-              {game.phase === "playing" && passedPlayers.has(HUMAN) && (
-                <span className="pass-badge">不出</span>
-              )}
-            </div>
-            {humanTurn && <span className="turn-dot" aria-hidden="true" />}
-          </div>
 
-          <div className="hand" role="group" aria-label="你的手牌">
-            {game.hands[HUMAN].map((card) => (
-              <PlayingCard
-                key={card}
-                card={card}
-                interactive={canSelect}
-                selected={selected.includes(card)}
-                onClick={toggleCard}
-              />
-            ))}
+              <div className="hand" role="group" aria-label="你的手牌">
+                {game.hands[HUMAN].map((card) => (
+                  <PlayingCard
+                    key={card}
+                    card={card}
+                    interactive={canSelect}
+                    selected={selected.includes(card)}
+                    preview={previewCards.includes(card)}
+                    anchor={activeAnchor === card}
+                    onClick={handleCardClick}
+                    onPointerEnter={handleCardHover}
+                  />
+                ))}
+              </div>
           </div>
 
           <div className={`feedback ${error ? "is-error" : ""}`} role="status">
@@ -909,7 +1238,7 @@ export default function App() {
                   type="button"
                   className="btn btn--primary"
                   onClick={() => act({ type: "play", cards: selected })}
-                  disabled={selected.length === 0}
+                  disabled={!canPlaySelected}
                 >
                   出牌
                 </button>

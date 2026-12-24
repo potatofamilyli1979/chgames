@@ -9,7 +9,7 @@ import {
 import type { Pattern } from "../core/pattern";
 import type { PlayOption } from "../core/generate";
 import type { TacticalContext } from "./context";
-import { HandPlanBudgetError } from "./handPlan";
+import { HandPlanBudgetError, type HandPlan } from "./handPlan";
 import { estimateTurns } from "./heuristic";
 import {
   bombUseJustified,
@@ -285,12 +285,12 @@ export function leadScore(
   return clamp01(1 / (1 + factor * units * passDiscount + 0.35 * bombs));
 }
 
-function splitPenaltyForPlan(beforePlan: TacticalContext["beforePlan"], used: readonly number[]): number {
+export function splitPenaltyForPlan(beforePlan: HandPlan, used: readonly number[]): number {
   const remainingAction = used.slice();
   const groups = beforePlan.groups.filter(
     (group) => group.type !== "single" && group.counts.reduce((sum, count) => sum + count, 0) > 0,
   );
-  const sizeOf = (group: TacticalContext["beforePlan"]["groups"][number]): number =>
+  const sizeOf = (group: HandPlan["groups"][number]): number =>
     group.counts.reduce((sum, count) => sum + count, 0);
   const sorted = groups
     .map((group, index) => ({ group, index }))
