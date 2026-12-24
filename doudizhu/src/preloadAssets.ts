@@ -1,4 +1,5 @@
 import { cardFaceUrl } from "./ui/cardAssets";
+import { CHARACTER_AVATAR_URLS } from "./ui/characterAvatars";
 
 export interface AssetLoadProgress {
   done: number;
@@ -39,13 +40,18 @@ export const ASSET_GROUPS: readonly AssetGroup[] = [
   },
   {
     id: "interface",
-    label: "头像与图标",
+    label: "界面图标",
     urls: [
       assetUrl("avatars/landlord.png"),
       assetUrl("avatars/farmer.png"),
       assetUrl("favicon.png"),
       assetUrl("apple-touch-icon.png"),
     ],
+  },
+  {
+    id: "characters",
+    label: "角色头像",
+    urls: CHARACTER_AVATAR_URLS,
   },
 ];
 

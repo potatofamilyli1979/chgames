@@ -29,4 +29,12 @@ describe("对手牌背", () => {
     expect(renderPanel("farmer")).not.toContain(" card--xs red");
     expect(renderPanel(null)).not.toContain("card--xs red");
   });
+
+  it("对手卡片使用角色大头像，而不是地主/农民小头像", () => {
+    const html = renderPanel("landlord");
+    expect(html).toContain("avatars/characters/songjiang.webp");
+    expect(html).toContain("avatar--lg");
+    expect(html).toContain("avatar--character");
+    expect(html).not.toContain("avatars/landlord.png");
+  });
 });

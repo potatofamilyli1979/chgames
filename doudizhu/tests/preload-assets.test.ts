@@ -11,17 +11,18 @@ function fileForUrl(url: string): string {
 }
 
 describe("启动资源预加载", () => {
-  it("预加载应用图标、54 张 WebP 牌面和 4 张界面图片", () => {
+  it("预加载应用图标、54 张 WebP 牌面、4 张界面图片和 15 张角色头像", () => {
     expect(ASSET_GROUPS.map((group) => [group.id, group.urls.length])).toEqual([
       ["brand", 1],
       ["cards", 54],
       ["interface", 4],
+      ["characters", 15],
     ]);
-    expect(ASSET_TOTAL).toBe(59);
+    expect(ASSET_TOTAL).toBe(74);
     for (const group of ASSET_GROUPS) {
       for (const url of group.urls) {
         expect(existsSync(fileForUrl(url)), `缺少 ${url}`).toBe(true);
-        if (group.id === "cards") {
+        if (group.id === "cards" || group.id === "characters") {
           const bytes = readFileSync(fileForUrl(url));
           expect(bytes.subarray(8, 12).toString("ascii")).toBe("WEBP");
         }

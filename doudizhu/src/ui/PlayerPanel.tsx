@@ -50,35 +50,40 @@ export function PlayerPanel({
         .join(" ")}
       aria-label={`${name}，积分 ${balance}，${cardCount} 张手牌`}
     >
-      <div className="opponent-head">
-        <PlayerAvatar role={role} />
-        <div className="player-identity">
-          <div className="player-name-row">
-            <span className="opponent-name">{name}</span>
-            {role && (
-              <span className={`role-tag role-tag--${role}`}>
-                {role === "landlord" ? "地主" : "农民"}
+      <div className="opponent-main">
+        <PlayerAvatar role={role} name={name} size="lg" />
+        <div className="opponent-body">
+          <div className="player-identity">
+            <div className="player-name-row">
+              <span className="opponent-name">{name}</span>
+              {role && (
+                <span className={`role-tag role-tag--${role}`}>
+                  {role === "landlord" ? "地主" : "农民"}
+                </span>
+              )}
+              {isCurrent && <span className="turn-dot" aria-hidden="true" />}
+            </div>
+            <div className="player-meta">
+              <span className="player-score">积分 {balance}</span>
+              <span className="player-record">
+                胜 {wins} 负 {losses}
               </span>
-            )}
+            </div>
           </div>
-          <div className="player-meta">
-            <span className="player-score">积分 {balance}</span>
-            <span className="player-record">
-              胜 {wins} 负 {losses}
-            </span>
+          <div className="opponent-cards">
+            <div className="card-back-stack">
+              {Array.from({ length: backs }, (_, index) => (
+                <CardBack
+                  key={index}
+                  size="xs"
+                  tone={role === "landlord" ? "red" : "blue"}
+                />
+              ))}
+              {cardCount === 0 && <span className="empty-hand">出完了</span>}
+            </div>
+            <span className="count-badge">{cardCount} 张</span>
           </div>
         </div>
-        {isCurrent && <span className="turn-dot" aria-hidden="true" />}
-      </div>
-
-      <div className="opponent-cards">
-        <div className="card-back-stack">
-          {Array.from({ length: backs }, (_, index) => (
-            <CardBack key={index} size="xs" tone={role === "landlord" ? "red" : "blue"} />
-          ))}
-          {cardCount === 0 && <span className="empty-hand">出完了</span>}
-        </div>
-        <span className="count-badge">{cardCount} 张</span>
       </div>
 
       <div className="opponent-status">

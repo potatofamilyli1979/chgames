@@ -98,10 +98,11 @@ describe("标准牌面渲染", () => {
     expect(html).toContain('aria-pressed="false"');
   });
 
-  it("牌背使用 CSS 菱格与中央菱形徽章，并支持红蓝两色", () => {
+  it("牌背使用 CSS 菱格，支持红蓝两色且不再保留文字标记", () => {
     const blue = renderToStaticMarkup(createElement(CardBack, { size: "xs" }));
     expect(blue).toContain("card--back");
     expect(blue).not.toContain("red");
+    expect(blue).not.toContain("card-back-emblem");
     const red = renderToStaticMarkup(createElement(CardBack, { size: "xs", tone: "red" }));
     expect(red).toContain("card--back");
     expect(red).toContain("red");

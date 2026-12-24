@@ -53,7 +53,7 @@ export function LoadingScreen({ progress, error, onRetry }: LoadingScreenProps) 
               <strong>{percent}%</strong>
             </div>
             <p className="loading-tip">
-              首次加载会准备 54 张牌面和界面图片，完成后进入牌局。
+              首次加载会准备 54 张牌面、15 张角色头像和界面图片，完成后进入牌局。
             </p>
           </>
         )}

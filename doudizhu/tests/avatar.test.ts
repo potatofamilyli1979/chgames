@@ -32,4 +32,14 @@ describe("地主/农民头像", () => {
     expect(html).toContain("avatars/farmer.png");
     expect(html).toContain("玩家头像");
   });
+
+  it("AI 角色优先显示自己的角色大头像", () => {
+    const html = renderToStaticMarkup(
+      createElement(PlayerAvatar, { role: "farmer", name: "宋江", size: "lg" }),
+    );
+    expect(html).toContain("avatars/characters/songjiang.webp");
+    expect(html).toContain("avatar--lg");
+    expect(html).toContain("avatar--character");
+    expect(html).toContain("宋江头像");
+  });
 });
