@@ -6,6 +6,7 @@ import {
   getObservation,
   legalActions,
 } from "../src/core/engine";
+import { createDeck } from "../src/core/cards";
 import { parsePattern } from "../src/core/pattern";
 import { mulberry32 } from "../src/core/rng";
 import { cardsOfRanks as c, customPlayingState } from "./helpers";
@@ -250,6 +251,40 @@ describe("机器人出牌", () => {
       const pattern = parsePattern(action.cards)!;
       expect(pattern.type).toBe("single");
       expect(pattern.mainRank).toBe(10);
+    }
+  });
+
+  it("残局地主有 2 对和低牌时先出低牌，不会先出对2", () => {
+    const landlordCards = [4, 16, 48, 49]; // 4、7、2、2
+    const humanCards = [32, 36]; // 只剩两张
+    const otherCards = [5, 6, 7, 9, 10, 11, 12, 13, 14, 17, 18, 20];
+    const special = new Set([0, 1, 2, 3, 52]); // 地主的炸弹 3333 和已打出的小王
+    const hands: [number[], number[], number[]] = [landlordCards, humanCards, otherCards];
+    const extras = createDeck().filter((card) => !hands.flat().includes(card) && !special.has(card));
+    const single = (card: number) => parsePattern([card])!;
+    const history: any[] = extras.map((card, index) => ({
+      player: index % 3,
+      kind: "play" as const,
+      cards: [card],
+      pattern: single(card),
+    }));
+    history.push({ player: 1, kind: "play", cards: [52], pattern: single(52) });
+    history.push({ player: 0, kind: "play", cards: [0, 1, 2, 3], pattern: parsePattern([0, 1, 2, 3])! });
+    history.push({ player: 2, kind: "pass" });
+    history.push({ player: 1, kind: "pass" });
+    const state = customPlayingState({
+      hands,
+      landlord: 0,
+      currentPlayer: 0,
+      history,
+      bombCount: 1,
+    });
+    const action = choosePlay(getObservation(state, 0), { search: false });
+    expect(action.type).toBe("play");
+    if (action.type === "play") {
+      const pattern = parsePattern(action.cards)!;
+      expect(pattern.type).toBe("single");
+      expect(pattern.mainRank).toBeLessThan(12);
     }
   });
 

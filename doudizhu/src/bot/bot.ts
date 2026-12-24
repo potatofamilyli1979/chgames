@@ -141,6 +141,27 @@ export function choosePlay(
     }
   }
 
+  // 首出时手里还有安全小牌，就不要先把 2/王领出去；它们要留给后续收回牌权。
+  // 例如地主 4、7、2、2 对剩两张的农民，应先出 4 或 7，而不是对2。
+  // 对手只剩一张时例外，避免直接把最后一张送走。
+  if (previous === null && context.minOpponentCount >= 2) {
+    const safeLowLeads = evaluated.filter(
+      (candidate) =>
+        candidate.option !== null &&
+        !candidate.usesBomb &&
+        candidate.option.pattern.mainRank < RANK_2 &&
+        candidate.features.splitPenalty < 1,
+    );
+    if (safeLowLeads.length > 0) {
+      pool = pool.filter(
+        (candidate) =>
+          candidate.option === null ||
+          candidate.usesBomb ||
+          candidate.option.pattern.mainRank < RANK_2,
+      );
+    }
+  }
+
   // 炸弹、四条只在能走完、阻止对手报单、夺权后一手走完或对手炸后顶住时使用。
   pool = restrict(
     pool,
