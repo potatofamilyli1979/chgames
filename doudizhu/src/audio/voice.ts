@@ -19,6 +19,23 @@ export const RANK_VOICE_IDS = [
   "rank_big_joker",
 ] as const;
 
+/** 对子使用整词录音（对三到对二），不再拼接“对”和点数。 */
+export const PAIR_VOICE_IDS = [
+  "pair_3",
+  "pair_4",
+  "pair_5",
+  "pair_6",
+  "pair_7",
+  "pair_8",
+  "pair_9",
+  "pair_10",
+  "pair_j",
+  "pair_q",
+  "pair_k",
+  "pair_a",
+  "pair_2",
+] as const;
+
 export const PASS_VOICE_ID = "pass";
 export const DOUBLE_VOICE_ID = "double";
 export const NO_DOUBLE_VOICE_ID = "no_double";
@@ -26,7 +43,7 @@ export const NO_DOUBLE_VOICE_ID = "no_double";
 /**
  * 一手牌对应的语音片段顺序。
  *
- * 例如：单张 3 -> ["rank_3"]；对 4 -> ["prefix_pair", "rank_4"]；
+ * 例如：单张 3 -> ["rank_3"]；对 4 -> ["pair_4"]；
  * 炸弹 -> ["pattern_bomb"]。调用方按顺序播放即可。
  */
 export function voiceClipsForPattern(pattern: Pattern): string[] {
@@ -34,7 +51,7 @@ export function voiceClipsForPattern(pattern: Pattern): string[] {
     case "single":
       return [RANK_VOICE_IDS[pattern.mainRank]!];
     case "pair":
-      return ["prefix_pair", RANK_VOICE_IDS[pattern.mainRank]!];
+      return [PAIR_VOICE_IDS[pattern.mainRank]!];
     case "triple":
       return ["prefix_triple", RANK_VOICE_IDS[pattern.mainRank]!];
     case "triple1":

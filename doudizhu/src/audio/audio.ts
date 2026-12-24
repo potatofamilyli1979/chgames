@@ -59,7 +59,7 @@ const SFX_BY_PATTERN: Partial<Record<Pattern["type"], SfxName>> = {
 const MUSIC_VOLUME = 0.3;
 const VOICE_VOLUME = 0.95;
 // 语音文件会被重新裁剪；加版本参数避免旧的 7 天浏览器缓存继续播放长停顿版本。
-const VOICE_ASSET_VERSION = "2";
+const VOICE_ASSET_VERSION = "3";
 
 function assetUrl(path: string): string {
   const base = import.meta.env.BASE_URL || "/";

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   DOUBLE_VOICE_ID,
   NO_DOUBLE_VOICE_ID,
+  PAIR_VOICE_IDS,
   PASS_VOICE_ID,
   RANK_VOICE_IDS,
   voiceClipsForPattern,
@@ -32,6 +33,11 @@ describe("固定词语音映射", () => {
     }
   });
 
+  it("A 读作“尖”，对 A 读作“对尖”", () => {
+    expect(lines.find((line) => line.id === "rank_a")?.text).toBe("尖");
+    expect(lines.find((line) => line.id === "pair_a")?.text).toBe("对尖");
+  });
+
   it("所有点数都有对应的语音片段", () => {
     for (const id of RANK_VOICE_IDS) expect(MANIFEST_IDS.has(id)).toBe(true);
     expect(MANIFEST_IDS.has(PASS_VOICE_ID)).toBe(true);
@@ -39,9 +45,11 @@ describe("固定词语音映射", () => {
     expect(MANIFEST_IDS.has(NO_DOUBLE_VOICE_ID)).toBe(true);
   });
 
-  it("单词、对子、三张会按点数拼接", () => {
+  it("单词使用整词，对子使用对子整词，三张按前缀拼接", () => {
     expect(clipFor(c(0))).toEqual(["rank_3"]);
-    expect(clipFor(c(4, 4))).toEqual(["prefix_pair", "rank_7"]);
+    expect(clipFor(c(4, 4))).toEqual(["pair_7"]);
+    expect(clipFor(c(11))).toEqual(["rank_a"]);
+    expect(clipFor(c(11, 11))).toEqual(["pair_a"]);
     expect(clipFor(c(5, 5, 5))).toEqual(["prefix_triple", "rank_8"]);
     expect(clipFor(c(12))).toEqual(["rank_2"]);
     expect(clipFor(c(13))).toEqual(["rank_small_joker"]);
@@ -60,6 +68,11 @@ describe("固定词语音映射", () => {
     expect(clipFor(c(2, 2, 2, 2, 3, 3, 4, 4))).toEqual(["pattern_four2"]);
     expect(clipFor(c(3, 3, 3, 3))).toEqual(["pattern_bomb"]);
     expect(clipFor(c(13, 14))).toEqual(["pattern_rocket"]);
+  });
+
+  it("所有点数对子都有整词语音", () => {
+    for (const id of PAIR_VOICE_IDS) expect(MANIFEST_IDS.has(id)).toBe(true);
+    expect(MANIFEST_IDS.has("prefix_pair")).toBe(false);
   });
 
   it("映射出的所有语音 id 都在清单中", () => {
@@ -91,23 +104,6 @@ describe("固定词语音映射", () => {
         expect(stats.hasSpeech, `${voice}/${line.id} 没有检测到语音`).toBe(true);
         expect(stats.leadingMs, `${voice}/${line.id} 首部静音过长`).toBeLessThan(60);
         expect(stats.trailingMs, `${voice}/${line.id} 尾部静音过长`).toBeLessThan(60);
-      }
-    }
-  });
-
-  it("“对”前缀后接点数时没有明显停顿", () => {
-    for (const voice of ["tide", "stella"] as const) {
-      const prefix = wavSilenceStats(
-        readFileSync(resolve(process.cwd(), "public/voice", voice, "prefix_pair.wav")),
-      );
-      for (const rankId of RANK_VOICE_IDS) {
-        const rank = wavSilenceStats(
-          readFileSync(resolve(process.cwd(), "public/voice", voice, `${rankId}.wav`)),
-        );
-        expect(
-          prefix.trailingMs + rank.leadingMs,
-          `${voice}: “对” + ${rankId} 的静音间隔`,
-        ).toBeLessThan(80);
       }
     }
   });
