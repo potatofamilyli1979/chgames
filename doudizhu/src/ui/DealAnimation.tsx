@@ -190,9 +190,7 @@ export function DealAnimation() {
               zIndex: card.zoom,
             } as CSSProperties
           }
-        >
-          <span className="card-back-emblem">斗</span>
-        </div>
+        />
       ))}
     </div>
   );

@@ -98,10 +98,12 @@ describe("标准牌面渲染", () => {
     expect(html).toContain('aria-pressed="false"');
   });
 
-  it("牌背保留项目自己的蓝色菱格和“斗”标记", () => {
-    const html = renderToStaticMarkup(createElement(CardBack, { size: "xs" }));
-    expect(html).toContain("card--back");
-    expect(html).toContain("card-back-emblem");
-    expect(html).toContain("斗");
+  it("牌背使用 CSS 菱格与中央菱形徽章，并支持红蓝两色", () => {
+    const blue = renderToStaticMarkup(createElement(CardBack, { size: "xs" }));
+    expect(blue).toContain("card--back");
+    expect(blue).not.toContain("red");
+    const red = renderToStaticMarkup(createElement(CardBack, { size: "xs", tone: "red" }));
+    expect(red).toContain("card--back");
+    expect(red).toContain("red");
   });
 });

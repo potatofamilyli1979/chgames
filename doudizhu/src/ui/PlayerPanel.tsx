@@ -74,7 +74,7 @@ export function PlayerPanel({
       <div className="opponent-cards">
         <div className="card-back-stack">
           {Array.from({ length: backs }, (_, index) => (
-            <CardBack key={index} size="xs" />
+            <CardBack key={index} size="xs" tone={role === "landlord" ? "red" : "blue"} />
           ))}
           {cardCount === 0 && <span className="empty-hand">出完了</span>}
         </div>

@@ -946,40 +946,65 @@ button {
 }
 
 .card--back {
-  display: grid;
-  place-items: center;
-  color: rgba(244, 234, 214, 0.8);
-  background-color: #12345a;
-  background-image:
-    repeating-linear-gradient(45deg, rgba(244, 234, 214, 0.14) 0 1px, transparent 1px 7px),
-    repeating-linear-gradient(-45deg, rgba(244, 234, 214, 0.14) 0 1px, transparent 1px 7px),
-    radial-gradient(circle at 50% 45%, rgba(232, 193, 90, 0.22), transparent 58%),
-    linear-gradient(145deg, #1c4a7a 0%, #12345a 55%, #0d2745 100%);
-  border: 2px solid rgba(244, 234, 214, 0.8);
+  background: #f7f2e7;
+  border: none;
   box-shadow:
-    inset 0 0 0 2px rgba(10, 26, 46, 0.8),
-    0 3px 10px rgba(0, 0, 0, 0.3);
+    0 3px 8px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 
 .card--back::before {
   content: "";
   position: absolute;
-  inset: 5px;
-  border-radius: 4px;
-  border: 1px solid rgba(244, 234, 214, 0.35);
+  inset: calc(var(--card-w) * 0.06);
+  border-radius: calc(var(--card-w) * 0.05);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 40%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.32) 0 calc(var(--card-w) * 0.02),
+      transparent calc(var(--card-w) * 0.02) calc(var(--card-w) * 0.11)
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.32) 0 calc(var(--card-w) * 0.02),
+      transparent calc(var(--card-w) * 0.02) calc(var(--card-w) * 0.11)
+    ),
+    linear-gradient(135deg, #2f6fd6, #1a4ba0);
+  box-shadow: inset 0 0 0 calc(var(--card-w) * 0.02) #f7f2e7;
 }
 
-.card--back.card--xs::before {
-  inset: 3px;
+.card--back::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--card-w) * 0.26);
+  height: calc(var(--card-w) * 0.26);
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #f7f2e7;
+  border: calc(var(--card-w) * 0.03) solid #1a4ba0;
+  border-radius: calc(var(--card-w) * 0.045);
 }
 
-.card-back-emblem {
-  position: relative;
-  color: rgba(247, 220, 143, 0.85);
-  font-family: "Songti SC", "STSong", "SimSun", serif;
-  font-size: calc(var(--card-w) * 0.42);
-  font-weight: 700;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+.card--back.red::before {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 40%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.32) 0 calc(var(--card-w) * 0.02),
+      transparent calc(var(--card-w) * 0.02) calc(var(--card-w) * 0.11)
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.32) 0 calc(var(--card-w) * 0.02),
+      transparent calc(var(--card-w) * 0.02) calc(var(--card-w) * 0.11)
+    ),
+    linear-gradient(135deg, #d64545, #a02020);
+}
+
+.card--back.red::after {
+  border-color: #a02020;
 }
 
 /* ---------- 全屏遮罩 ---------- */

@@ -73,13 +73,26 @@ export function PlayingCard({
   );
 }
 
-export function CardBack({ size = "xs" }: { size?: CardSize }) {
+export type CardBackTone = "blue" | "red";
+
+export function CardBack({
+  size = "xs",
+  tone = "blue",
+}: {
+  size?: CardSize;
+  tone?: CardBackTone;
+}) {
   return (
     <div
-      className={["card", "card--back", size === "md" ? "" : `card--${size}`].filter(Boolean).join(" ")}
+      className={[
+        "card",
+        "card--back",
+        size === "md" ? "" : `card--${size}`,
+        tone === "red" ? "red" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       aria-hidden="true"
-    >
-      <span className="card-back-emblem">斗</span>
-    </div>
+    />
   );
 }
