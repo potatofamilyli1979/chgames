@@ -7,6 +7,7 @@ import {
   legalActions,
 } from "../src/core/engine";
 import { parsePattern } from "../src/core/pattern";
+import { mulberry32 } from "../src/core/rng";
 import { cardsOfRanks as c, customPlayingState } from "./helpers";
 
 describe("机器人叫分", () => {
@@ -153,5 +154,76 @@ describe("机器人出牌", () => {
     });
     const action = choosePlay(getObservation(state, 1), { search: false });
     expect(action).toEqual({ type: "play", cards: c(0, 0, 0, 0) });
+  });
+
+  it("队友出小牌且地主就在下家时，下家农民会顶牌", () => {
+    const lastPlay = parsePattern(c(2))!;
+    const state = customPlayingState({
+      hands: [
+        c(0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+        c(0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11),
+        c(6, 10, 11, 12),
+      ],
+      landlord: 0,
+      currentPlayer: 2,
+      lastPlay: { player: 1, cards: c(2), pattern: lastPlay },
+      history: [{ player: 1, kind: "play", cards: c(2), pattern: lastPlay }],
+    });
+    const action = choosePlay(getObservation(state, 2), { search: false });
+    expect(action.type).toBe("play");
+    if (action.type === "play") {
+      const pattern = parsePattern(action.cards)!;
+      expect(pattern.type).toBe("single");
+      // 不抢队友的牌，也不拿 2/王去顶；用 Q~A 这种中等偏大的牌挡住地主。
+      expect(pattern.mainRank).toBeGreaterThanOrEqual(8);
+      expect(pattern.mainRank).toBeLessThan(12);
+    }
+  });
+
+  it("队友出小牌且自己只有小牌时，也会低水平顺牌而不是直接不要", () => {
+    const lastPlay = parsePattern(c(2))!;
+    const state = customPlayingState({
+      hands: [
+        c(0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+        c(0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11),
+        c(3, 4),
+      ],
+      landlord: 0,
+      currentPlayer: 2,
+      lastPlay: { player: 1, cards: c(2), pattern: lastPlay },
+      history: [{ player: 1, kind: "play", cards: c(2), pattern: lastPlay }],
+    });
+    const action = choosePlay(getObservation(state, 2), { search: false });
+    expect(action.type).toBe("play");
+  });
+
+  it("队友只剩两张时仍然让牌，不抢队友出完的机会", () => {
+    const lastPlay = parsePattern(c(2))!;
+    const state = customPlayingState({
+      hands: [
+        c(0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+        c(0, 1),
+        c(10, 11),
+      ],
+      landlord: 0,
+      currentPlayer: 2,
+      lastPlay: { player: 1, cards: c(2), pattern: lastPlay },
+      history: [{ player: 1, kind: "play", cards: c(2), pattern: lastPlay }],
+    });
+    expect(choosePlay(getObservation(state, 2), { search: false })).toEqual({ type: "pass" });
+  });
+
+  it("地主首出不会把 2/王当作单牌试探", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      let state = applyAction(createGame(seed, 0), { type: "bid", score: 3 });
+      state = applyAction(state, { type: "double", doubled: false });
+      const action = choosePlay(getObservation(state, 0), {
+        search: false,
+        rng: mulberry32(seed),
+      });
+      if (action.type !== "play") continue;
+      const pattern = parsePattern(action.cards)!;
+      if (pattern.type === "single") expect(pattern.mainRank).toBeLessThan(12);
+    }
   });
 });

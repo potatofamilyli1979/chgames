@@ -14,6 +14,47 @@ export function opponentThreat(context: TacticalContext): number {
   return 0;
 }
 
+const LOW_TEAMMATE_LEAD_MAX_RANK = 7; // 10 及以下算“小牌”；Q/K/A 是中大牌
+const MEDIUM_BLOCK_MIN_RANK = 9; // Q
+const GOOD_BLOCK_MIN_RANK = 7; // 10
+
+/** 队友刚刚出的牌是不是适合让下家顶的小牌。 */
+export function teammateLeadIsLow(context: TacticalContext): boolean {
+  const last = context.memory.lastPlay;
+  if (!last) return false;
+  const type = last.pattern.type;
+  if (type === "bomb" || type === "rocket" || type === "four1" || type === "four2") return false;
+  return last.pattern.mainRank <= LOW_TEAMMATE_LEAD_MAX_RANK;
+}
+
+/**
+ * 农民下家是否应该直接让牌：
+ * - 队友只剩 1~2 张，马上可能走完；
+ * - 自己在地主下家，地主已经对队友的牌表示过不要；
+ * - 队友出的不是小牌，没有“让地主顺小牌”的明显危险。
+ */
+export function shouldYieldToTeammate(context: TacticalContext): boolean {
+  if (context.role !== "farmer" || context.teammate === null) return false;
+  const last = context.memory.lastPlay;
+  if (!last || last.player !== context.teammate) return false;
+  if ((context.teammateCount ?? 0) <= 2) return true;
+  if (context.farmerPosition !== "before-landlord") return true;
+  return !teammateLeadIsLow(context);
+}
+
+/** 顶队友小牌的收益：鼓励中等偏大的牌，不鼓励随手用 2/王去顶。 */
+function teammateBlockValue(option: PlayOption, context: TacticalContext): number {
+  const last = context.memory.lastPlay;
+  if (!last || option.pattern.type !== last.pattern.type) return 0;
+  const type = option.pattern.type;
+  if (type === "bomb" || type === "rocket" || type === "four1" || type === "four2") return 0;
+  const rank = option.pattern.mainRank;
+  if (rank >= RANK_2) return -0.2;
+  if (rank >= MEDIUM_BLOCK_MIN_RANK) return 1;
+  if (rank >= GOOD_BLOCK_MIN_RANK) return 0.8;
+  return 0.6;
+}
+
 /** 农民出牌时，对队友的配合收益；地主恒为 0。 */
 export function teammateBenefit(
   context: TacticalContext,
@@ -38,6 +79,16 @@ export function teammateBenefit(
   }
 
   if (!option) return 0;
+  if (context.memory.lastPlayer === context.teammate) {
+    if (
+      context.farmerPosition === "before-landlord" &&
+      teammateCount > 2 &&
+      teammateLeadIsLow(context)
+    ) {
+      return teammateBlockValue(option, context);
+    }
+    return 0;
+  }
   const type = option.pattern.type;
   const nextBonus = context.teammateNext ? 1 : 0.55;
 

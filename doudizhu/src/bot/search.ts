@@ -107,6 +107,27 @@ function cheapestFast(
   return best;
 }
 
+function lowTeammateLead(pattern: { type: string; mainRank: number }): boolean {
+  if (
+    pattern.type === "bomb" ||
+    pattern.type === "rocket" ||
+    pattern.type === "four1" ||
+    pattern.type === "four2"
+  ) {
+    return false;
+  }
+  return pattern.mainRank <= 7;
+}
+
+function nonBombOption(option: PlayOption): boolean {
+  return (
+    option.pattern.type !== "bomb" &&
+    option.pattern.type !== "rocket" &&
+    option.pattern.type !== "four1" &&
+    option.pattern.type !== "four2"
+  );
+}
+
 /** rollout 内的快速出牌策略；只读 PlayerView。 */
 export function fastChoosePlay(view: PlayerView): Action {
   const previous = view.lastPlay?.pattern ?? null;
@@ -144,6 +165,7 @@ export function fastChoosePlay(view: PlayerView): Action {
 
   const lastPlayer = view.lastPlay!.player;
   if (teammateOf(view) === lastPlayer) {
+    const teammate = teammateOf(view)!;
     const landlord = view.landlord!;
     if (
       roleOf(view) === "farmer" &&
@@ -160,7 +182,29 @@ export function fastChoosePlay(view: PlayerView): Action {
         return { type: "play", cards: highest.cards };
       }
     }
-    return { type: "pass" };
+
+    const shouldYield =
+      view.handCounts[teammate]! <= 2 ||
+      nextPlayer(view.player) !== landlord ||
+      !lowTeammateLead(previous);
+    if (shouldYield) return { type: "pass" };
+
+    // 简化版顶牌：优先同牌型、Q~A 的中大牌；没有时退到小牌，不用 2/王硬顶。
+    const blocking = options.filter(
+      (option) =>
+        option.pattern.type === previous.type &&
+        option.pattern.mainRank < 12 &&
+        nonBombOption(option),
+    );
+    if (blocking.length === 0) return { type: "pass" };
+    const medium = blocking.filter(
+      (option) => option.pattern.mainRank >= 9 && option.pattern.mainRank <= 11,
+    );
+    const moderate = blocking.filter(
+      (option) => option.pattern.mainRank >= 7 && option.pattern.mainRank <= 11,
+    );
+    const pool = medium.length > 0 ? medium : moderate.length > 0 ? moderate : blocking;
+    return { type: "play", cards: cheapestFast(pool, view, handCounts, unseen).cards };
   }
 
   if (options.length === 0) return { type: "pass" };

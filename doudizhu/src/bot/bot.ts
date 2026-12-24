@@ -9,7 +9,7 @@ import {
 } from "./evaluation";
 import { HandPlanSolver } from "./handPlan";
 import { handStrength } from "./heuristic";
-import { emergencyTeammateOvertake } from "./strategy";
+import { emergencyTeammateOvertake, shouldYieldToTeammate } from "./strategy";
 import { searchCandidates } from "./search";
 
 /** 叫分决策。只用自己手里的 17 张牌。 */
@@ -82,11 +82,13 @@ export function choosePlay(
   const finishing = evaluated.filter((candidate) => candidate.finish);
   if (finishing.length > 0) return actionOf(pickBest(finishing, rng));
 
-  // 农民默认不压队友；只有极窄的地主报单封锁例外才接管。
+  // 农民默认不压队友：队友 1~2 张、自己在地主下家、或队友出的不是小牌时让牌。
+  // 但“地主上家”的农民面对队友的小牌、且队友还没进入残局时，可以按评分顶住，
+  // 防止下位地主顺手接走小牌。
   if (previous !== null && context.memory.lastPlayer === context.teammate) {
     const overtake = emergencyTeammateOvertake(context, plays);
     if (overtake) return { type: "play", cards: overtake.cards };
-    return { type: "pass" };
+    if (shouldYieldToTeammate(context)) return { type: "pass" };
   }
 
   // 对手报单时跟单牌，必须用自己最高的单牌去顶，不能为省牌而放过。

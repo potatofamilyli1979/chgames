@@ -1,4 +1,11 @@
-import { RANK_A, RANK_COUNT, countRanks } from "../core/cards";
+import {
+  RANK_2,
+  RANK_A,
+  RANK_BIG_JOKER,
+  RANK_COUNT,
+  RANK_SMALL_JOKER,
+  countRanks,
+} from "../core/cards";
 import type { Pattern } from "../core/pattern";
 import type { PlayOption } from "../core/generate";
 import type { TacticalContext } from "./context";
@@ -324,6 +331,37 @@ function splitPenaltyForPlan(beforePlan: TacticalContext["beforePlan"], used: re
   return penalty;
 }
 
+/**
+ * 领出阶段把 2/王/大对子当试探牌打，通常是在浪费控制牌。
+ * 自己手牌还多、对手也还没进入残局时，给高张领出一个额外的“大牌消耗”；
+ * 进入残局或自己只剩几手牌后，这个限制自然解除。顺子/连对/飞机按长度
+ * 计算价值，不在这里额外惩罚。
+ */
+function earlyLeadHighCardCost(context: TacticalContext, option: PlayOption | null, pass: boolean): number {
+  if (pass || !option) return 0;
+  if (context.memory.lastPlay !== null) return 0;
+  if (context.endgameLevel !== 0) return 0;
+  if (context.view.hand.length <= 5) return 0;
+  const type = option.pattern.type;
+  if (
+    type !== "single" &&
+    type !== "pair" &&
+    type !== "triple" &&
+    type !== "triple1" &&
+    type !== "triple2"
+  ) {
+    return 0;
+  }
+  const rank = option.pattern.mainRank;
+  if (rank >= RANK_BIG_JOKER) return 2.5;
+  if (rank === RANK_SMALL_JOKER) return 2.3;
+  if (rank === RANK_2) return 2;
+  if (rank === 11) return 0.8; // A
+  if (rank === 10) return 0.3; // K
+  if (rank >= 7) return 0.15; // 10/J/Q
+  return 0;
+}
+
 function weightsFor(context: TacticalContext): ScoreWeights {
   const weights: ScoreWeights = { ...DEFAULT_WEIGHTS };
   if (context.role === "farmer") {
@@ -375,7 +413,8 @@ export function evaluateCandidate(
   const bombRisk = option && usesBomb(option) ? (bombUseJustified(context, option, afterTurns, finish) ? 0.15 : 1) : 0;
   const bigCardCost =
     option && !pass
-      ? (usedCardsValue(used) + sequencePatternBonus(option.pattern)) / 100
+      ? (usedCardsValue(used) + sequencePatternBonus(option.pattern)) / 100 +
+        earlyLeadHighCardCost(context, option, pass)
       : 0;
   const splitPenalty = option && !pass ? splitPenaltyForPlan(context.beforePlan, used) : 0;
 
