@@ -56,6 +56,8 @@ import "./styles.css";
 
 const HUMAN = 0;
 const BOT_DELAY_MS = 780;
+const BOT_PLAY_DELAY_MS = 1000;
+const AUTO_PASS_DELAY_MS = 1000;
 const DEAL_ANIMATION_MS = 2100;
 const VICTORY_EFFECT_MS = 2800;
 const HOVER_DELAY_MS = 120;
@@ -408,7 +410,7 @@ export default function App() {
         });
       }
       dispatch({ type: "game", dealId, game: nextGame });
-    }, BOT_DELAY_MS);
+    }, game.phase === "playing" ? BOT_PLAY_DELAY_MS : BOT_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [game, isBotTurn, dealId, restorePrompt, dealing, playEffect, playFlight, assetsReady]);
 
@@ -417,6 +419,16 @@ export default function App() {
     const previous = game.lastPlay?.pattern ?? null;
     return generatePlays(game.hands[HUMAN], previous).sort(compareHints);
   }, [game]);
+
+  const humanCannotBeat =
+    canSelect && game.lastPlay !== null && hints.length === 0;
+
+  // 手里没有能压过上一手的牌时自动不出；等待 1 秒，避免牌桌突然连续跳过。
+  useEffect(() => {
+    if (!humanCannotBeat) return;
+    const timer = window.setTimeout(() => act({ type: "pass" }), AUTO_PASS_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [humanCannotBeat, game]);
 
   const selectedPattern = useMemo(() => parsePattern(selected), [selected]);
   const canPlaySelected =
@@ -488,6 +500,7 @@ export default function App() {
                   : `${playerNames[game.currentPlayer]} 正在出牌…`;
 
   const selectionText = (() => {
+    if (humanCannotBeat) return "要不起，1 秒后自动不出";
     if (preview && !locked) {
       if (preview.candidates.length === 0) {
         return game.lastPlay

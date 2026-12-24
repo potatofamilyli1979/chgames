@@ -8,17 +8,25 @@ import {
 } from "../src/characters";
 import { mulberry32 } from "../src/core/rng";
 
-describe("水浒传 108 将", () => {
-  it("名单恰好 108 个且没有重复", () => {
-    expect(WATER_MARGIN_NAMES).toHaveLength(108);
-    expect(new Set(WATER_MARGIN_NAMES).size).toBe(108);
+describe("水浒传 15 位熟悉人物", () => {
+  it("名单恰好 15 个且没有重复", () => {
+    expect(WATER_MARGIN_NAMES).toHaveLength(15);
+    expect(new Set(WATER_MARGIN_NAMES).size).toBe(15);
   });
 
-  it("三位女将正确标记为女角色，其余为男将", () => {
+  it("七位女性角色正确标记为女角色，其余为男性", () => {
     const female = WATER_MARGIN_NAMES.filter((name) => isFemaleHero(name));
-    expect(female).toEqual(["扈三娘", "顾大嫂", "孙二娘"]);
-    expect(heroGender("扈三娘")).toBe("female");
+    expect(female).toEqual(["孙二娘", "扈三娘", "潘金莲", "王婆", "顾大嫂", "阎婆惜", "李师师"]);
+    expect(heroGender("潘金莲")).toBe("female");
+    expect(heroGender("王婆")).toBe("female");
     expect(heroGender("宋江")).toBe("male");
+    expect(heroGender("武大郎")).toBe("male");
+  });
+
+  it("包含用户点名的熟悉人物", () => {
+    for (const name of ["宋江", "李逵", "武松", "林冲", "鲁智深", "时迁", "孙二娘", "扈三娘", "潘金莲", "王婆"]) {
+      expect(WATER_MARGIN_NAMES).toContain(name);
+    }
   });
 
   it("随机抽到的角色互不重复", () => {
@@ -33,7 +41,10 @@ describe("水浒传 108 将", () => {
   it("两个机器人按角色性别得到男声或女声", () => {
     const femaleIndex = WATER_MARGIN_NAMES.indexOf("扈三娘");
     const maleIndex = WATER_MARGIN_NAMES.indexOf("宋江");
-    const values = [(femaleIndex + 0.5) / 108, (maleIndex + 0.5) / 108];
+    const values = [
+      (femaleIndex + 0.5) / WATER_MARGIN_NAMES.length,
+      (maleIndex + 0.5) / WATER_MARGIN_NAMES.length,
+    ];
     const profiles = createPlayerProfiles(() => values.shift() ?? 0);
     expect(profiles).toEqual([
       { name: "你", voiceId: null },
