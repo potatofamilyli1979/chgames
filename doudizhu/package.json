@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "node scripts/e2e-cdp.mjs",
+    "bench:ai": "BENCHMARK_AI=1 vitest run tests/ai-benchmark.test.ts",
     "voice:generate": "node scripts/generate-voice.mjs",
     "voice:trim": "node scripts/trim-voice-silence.mjs",
     "audio:generate": "python3 scripts/generate-audio.py",

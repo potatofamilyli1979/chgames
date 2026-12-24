@@ -11,6 +11,7 @@ import { HandPlanSolver } from "./handPlan";
 import { handStrength } from "./heuristic";
 import { emergencyTeammateOvertake, shouldYieldToTeammate } from "./strategy";
 import { searchCandidates } from "./search";
+import { searchEndgameMinimax, type EndgameSearchOptions } from "./endgame";
 
 /** 叫分决策。只用自己手里的 17 张牌。 */
 export function chooseBid(view: PlayerView): Action {
@@ -28,6 +29,15 @@ function actionOf(candidate: EvaluatedCandidate): Action {
 }
 
 type Rng = () => number;
+
+export interface PlayOptions {
+  rng?: Rng;
+  search?: boolean;
+  /** 残局搜索方式；默认保持原来的 rollout。 */
+  endgameSolver?: "rollout" | "minimax";
+  /** Min-Max 原型的采样、候选和时间预算。 */
+  minimax?: EndgameSearchOptions;
+}
 
 /**
  * 从候选中选最高分；同分或非常接近时加入极小随机扰动，
@@ -55,10 +65,7 @@ function restrict<T>(items: readonly T[], predicate: (item: T) => boolean): read
 const SEARCH_WEIGHT = 60;
 
 /** 出牌决策。PlayerView 只包含公开信息，机器人不读取任何隐藏手牌。 */
-export function choosePlay(
-  view: PlayerView,
-  options: { rng?: Rng; search?: boolean } = {},
-): Action {
+export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action {
   const previous = view.lastPlay?.pattern ?? null;
   const plays = generatePlays(view.hand, previous);
   const solver = new HandPlanSolver();
@@ -223,6 +230,35 @@ export function choosePlay(
     }
   }
 
+  // 可选的确定化 Min-Max 原型：全桌剩余 <= 15 张时启用，默认关闭。
+  // 仅在现有规则/评分筛选出的候选池里搜索，不绕过硬规则。
+  const totalRemaining = view.handCounts.reduce((sum, count) => sum + count, 0);
+  if (
+    options.search !== false &&
+    options.endgameSolver === "minimax" &&
+    totalRemaining <= 15 &&
+    pool.length > 1
+  ) {
+    const results = searchEndgameMinimax(context, pool, {
+      ...options.minimax,
+      rng: options.minimax?.rng ?? rng,
+    });
+    if (results.length > 0 && results.some((result) => result.samples > 0)) {
+      let best = results[0]!;
+      for (let index = 1; index < results.length; index++) {
+        const result = results[index]!;
+        if (
+          result.value > best.value + 1e-9 ||
+          (Math.abs(result.value - best.value) <= 1e-9 &&
+            result.candidate.baseScore > best.candidate.baseScore)
+        ) {
+          best = result;
+        }
+      }
+      return actionOf(best.candidate);
+    }
+  }
+
   // 轻量搜索：关键残局（对手/队友只剩 1 张）必搜；
   // 2 张残局中前两名基础分接近时也搜。完整 rollout 预算 50 次，按前两名候选分配。
   const sorted = [...pool].sort((a, b) => b.baseScore - a.baseScore);
@@ -264,10 +300,7 @@ export function chooseDouble(view: PlayerView): Action {
   return { type: "double", doubled: strong };
 }
 
-export function chooseBotAction(
-  view: PlayerView,
-  options: { rng?: Rng; search?: boolean } = {},
-): Action {
+export function chooseBotAction(view: PlayerView, options: PlayOptions = {}): Action {
   if (view.phase === "bidding") return chooseBid(view);
   if (view.phase === "doubling") return chooseDouble(view);
   if (view.phase === "playing") return choosePlay(view, options);
