@@ -12,7 +12,7 @@ import {
 } from "./heuristic";
 import type { CardMemory } from "./memory";
 
-/** 与主决策相同的狭窄农民接管例外，保证 rollout 内部不故意放过地主报单。 */
+/** 与主决策一致的农民接管规则，保证 rollout 内部不故意放过地主报单。 */
 function nextPlayer(player: number): number {
   return (player + 1) % 3;
 }
@@ -180,22 +180,23 @@ export function fastChoosePlay(view: PlayerView): Action {
       roleOf(view) === "farmer" &&
       nextPlayer(view.player) === landlord &&
       view.handCounts[landlord] === 1 &&
-      previous.type === "single" &&
-      previous.mainRank < 12
+      previous.type === "single"
     ) {
-      const lethal = options.filter(
-        (option) => option.pattern.type === "single" && option.pattern.mainRank >= 12,
-      );
-      if (lethal.length > 0) {
-        const highest = lethal.reduce((a, b) => (b.pattern.mainRank > a.pattern.mainRank ? b : a));
+      // 地主只剩一张时不能再把单牌牌权让给队友；即使要拆对子，也要用最高单牌封锁。
+      const singles = options.filter((option) => option.pattern.type === "single");
+      if (singles.length > 0) {
+        const highest = singles.reduce((a, b) =>
+          b.pattern.mainRank > a.pattern.mainRank ? b : a,
+        );
         return { type: "play", cards: highest.cards };
       }
     }
 
     const shouldYield =
-      view.handCounts[teammate]! <= 2 ||
-      nextPlayer(view.player) !== landlord ||
-      !lowTeammateLead(previous);
+      opponentMinCards(view) > 1 &&
+      (view.handCounts[teammate]! <= 2 ||
+        nextPlayer(view.player) !== landlord ||
+        !lowTeammateLead(previous));
     if (shouldYield) return { type: "pass" };
 
     // 简化版顶牌：优先同牌型、Q~A 的中大牌；没有时退到小牌，不用 2/王硬顶。

@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { countRanks } from "../src/core/cards";
 import { applyAction, createGame, getObservation } from "../src/core/engine";
+import { parsePattern } from "../src/core/pattern";
 import { generatePlays } from "../src/core/generate";
 import { mulberry32 } from "../src/core/rng";
 import { buildContext } from "../src/bot/context";
 import { evaluateCandidate } from "../src/bot/evaluation";
 import { HandPlanSolver } from "../src/bot/handPlan";
 import { buildCardMemory } from "../src/bot/memory";
-import { sampleWorld, searchCandidates } from "../src/bot/search";
+import { fastChoosePlay, sampleWorld, searchCandidates } from "../src/bot/search";
+import { cardsOfRanks as c, customPlayingState } from "./helpers";
 
 function playingState() {
   let state = applyAction(createGame(7, 0), { type: "bid", score: 3 });
@@ -56,6 +58,24 @@ describe("公共信息确定化与轻量搜索", () => {
       for (const card of memory.knownCardsByPlayer[view.landlord!] ?? []) {
         expect(hands[view.landlord!]).toContain(card);
       }
+    }
+  });
+
+  it("rollout 快速策略也会封堵地主报单，不因队友剩两张而让牌", () => {
+    const lastPlay = parsePattern(c(4))!;
+    const state = customPlayingState({
+      hands: [c(6), c(8, 9), c(1, 1, 2, 3, 7, 7, 9, 10, 10)],
+      landlord: 0,
+      currentPlayer: 2,
+      lastPlay: { player: 1, cards: c(4), pattern: lastPlay },
+      history: [{ player: 1, kind: "play", cards: c(4), pattern: lastPlay }],
+    });
+    const action = fastChoosePlay(getObservation(state, 2));
+    expect(action.type).toBe("play");
+    if (action.type === "play") {
+      const pattern = parsePattern(action.cards)!;
+      expect(pattern.type).toBe("single");
+      expect(pattern.mainRank).toBe(10);
     }
   });
 

@@ -213,6 +213,24 @@ describe("机器人出牌", () => {
     expect(choosePlay(getObservation(state, 2), { search: false })).toEqual({ type: "pass" });
   });
 
+  it("地主报单时，队友刚出单牌也必须拆对子用最大单牌封锁", () => {
+    const lastPlay = parsePattern(c(4))!;
+    const state = customPlayingState({
+      hands: [c(6), c(8, 9), c(1, 1, 2, 3, 7, 7, 9, 10, 10)],
+      landlord: 0,
+      currentPlayer: 2,
+      lastPlay: { player: 1, cards: c(4), pattern: lastPlay },
+      history: [{ player: 1, kind: "play", cards: c(4), pattern: lastPlay }],
+    });
+    const action = choosePlay(getObservation(state, 2), { search: false });
+    expect(action.type).toBe("play");
+    if (action.type === "play") {
+      const pattern = parsePattern(action.cards)!;
+      expect(pattern.type).toBe("single");
+      expect(pattern.mainRank).toBe(10);
+    }
+  });
+
   it("地主首出不会把 2/王当作单牌试探", () => {
     for (let seed = 1; seed <= 40; seed++) {
       let state = applyAction(createGame(seed, 0), { type: "bid", score: 3 });

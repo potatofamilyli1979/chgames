@@ -37,6 +37,9 @@ export function shouldYieldToTeammate(context: TacticalContext): boolean {
   if (context.role !== "farmer" || context.teammate === null) return false;
   const last = context.memory.lastPlay;
   if (!last || last.player !== context.teammate) return false;
+  // 地主报单时，农民上家必须优先封堵，不能因为队友也快走完而让过牌权；
+  // 否则地主下一次行动就可能直接出完最后一张牌。
+  if (context.minOpponentCount <= 1) return false;
   if ((context.teammateCount ?? 0) <= 2) return true;
   if (context.farmerPosition !== "before-landlord") return true;
   return !teammateLeadIsLow(context);
@@ -211,9 +214,10 @@ export function bombUseJustified(
 }
 
 /**
- * 农民队友出牌时的狭窄让牌例外：
- * 地主只剩 1 张、下一手就是地主、队友出一张较小的单牌，
- * 而我们能用 2 或王顶住时，才接管。其它情况默认不压队友。
+ * 农民队友出牌时的提前接管：地主只剩 1 张、下一手就是地主、
+ * 队友出一张较小的单牌，且自己能直接用 2 或王顶住时优先接管。
+ * 更一般的“不能因队友剩 1~2 张而放地主报单”由 shouldYieldToTeammate
+ * 的报单分支和后续单牌硬规则处理。
  */
 export function emergencyTeammateOvertake(
   context: TacticalContext,
