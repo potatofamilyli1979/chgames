@@ -76,11 +76,12 @@ export class AudioDirector {
   private settings: AudioSettings = { ...DEFAULT_AUDIO_SETTINGS };
   private unlocked = false;
   private readonly bgm: HTMLAudioElement | null;
-  private voiceAudio: HTMLAudioElement | null = null;
+  private voicePlayers: HTMLAudioElement[] = [];
+  private sfxPlayer: HTMLAudioElement | null = null;
   private voiceRun = 0;
-  // 复用媒体元素，避免每次音效/语音都新建 WebKit media player 并反复注册 MPRIS。
-  private readonly sfxCache = new Map<SfxName, HTMLAudioElement>();
-  private readonly voiceCache = new Map<string, HTMLAudioElement>();
+  // 媒体元素固定复用：BGM 1 个、音效 1 个、语音最多 2 个（当前最长播报是“三张+点数”两段）。
+  // 不再按每种点数和牌型各缓存一个 Audio，避免轮数增加后媒体管线、MPRIS、内存持续膨胀。
+  private readonly sourceKeys = new WeakMap<HTMLAudioElement, string>();
 
   constructor() {
     if (typeof Audio === "undefined") {
@@ -163,7 +164,9 @@ export class AudioDirector {
 
   private playSfx(name: SfxName): void {
     if (!this.unlocked || !this.settings.sfx || typeof Audio === "undefined") return;
-    const audio = this.sfxElement(name);
+    const audio = this.sfxElement();
+    this.setAudioSource(audio, `sfx:${name}`, assetUrl(`audio/${name}.wav`));
+    audio.volume = SFX_VOLUME[name];
     try {
       audio.currentTime = 0;
     } catch {
@@ -172,14 +175,37 @@ export class AudioDirector {
     void audio.play().catch(() => {});
   }
 
-  private sfxElement(name: SfxName): HTMLAudioElement {
-    const cached = this.sfxCache.get(name);
-    if (cached) return cached;
-    const audio = new Audio(assetUrl(`audio/${name}.wav`));
+  private sfxElement(): HTMLAudioElement {
+    if (this.sfxPlayer) return this.sfxPlayer;
+    const audio = new Audio();
     audio.preload = "auto";
-    audio.volume = SFX_VOLUME[name];
-    this.sfxCache.set(name, audio);
+    this.sfxPlayer = audio;
     return audio;
+  }
+
+  private setAudioSource(audio: HTMLAudioElement, key: string, url: string): void {
+    if (this.sourceKeys.get(audio) === key) return;
+    audio.src = url;
+    audio.load();
+    this.sourceKeys.set(audio, key);
+  }
+
+  private ensureVoicePlayers(count: number): HTMLAudioElement[] {
+    while (this.voicePlayers.length < count && typeof Audio !== "undefined") {
+      const audio = new Audio();
+      audio.preload = "auto";
+      audio.volume = VOICE_VOLUME;
+      this.voicePlayers.push(audio);
+    }
+    return this.voicePlayers;
+  }
+
+  private loadVoiceClip(audio: HTMLAudioElement, voiceId: VoiceId, clipId: string): void {
+    this.setAudioSource(
+      audio,
+      `voice:${voiceId}/${clipId}`,
+      assetUrl(`voice/${voiceId}/${clipId}.wav?v=${VOICE_ASSET_VERSION}`),
+    );
   }
 
   private announce(clipIds: readonly string[], voiceId: VoiceId): void {
@@ -193,18 +219,27 @@ export class AudioDirector {
     }
     const run = ++this.voiceRun;
     this.stopCurrentVoice();
+    const players = this.ensureVoicePlayers(Math.min(2, clipIds.length));
 
-    // 先把整段播报的所有片段一起加载，避免“对”播放完后才去请求点数文件，
-    // 在片段之间产生网络/解码延迟。同一个片段复用已经创建的媒体元素。
-    const tracks = clipIds.map((clipId) => this.voiceElement(voiceId, clipId));
+    const loadAt = (index: number): void => {
+      const clipId = clipIds[index];
+      if (clipId === undefined || players.length === 0) return;
+      const audio = players[index % players.length]!;
+      this.loadVoiceClip(audio, voiceId, clipId);
+    };
 
-    const playNext = (index: number): void => {
-      const audio = tracks[index];
-      if (run !== this.voiceRun || audio === undefined || !this.settings.voice) return;
-      this.voiceAudio = audio;
+    // 先把整段播报的前两个片段加载好，避免“对/三张”播放完后才去请求点数文件。
+    // 两个播放器轮流复用；以后即使增加到三段，也只会用这两个元素。
+    loadAt(0);
+    loadAt(1);
 
+    const playAt = (index: number): void => {
+      const clipId = clipIds[index];
+      if (clipId === undefined || players.length === 0) return;
+      const audio = players[index % players.length]!;
+      this.loadVoiceClip(audio, voiceId, clipId);
       const goNext = (): void => {
-        if (run === this.voiceRun) playNext(index + 1);
+        if (run === this.voiceRun) playAt(index + 1);
       };
       audio.onended = goNext;
       audio.onerror = goNext;
@@ -216,31 +251,18 @@ export class AudioDirector {
       void audio.play().catch(() => {
         if (run === this.voiceRun) goNext();
       });
+      loadAt(index + 1);
     };
 
-    playNext(0);
-  }
-
-  private voiceElement(voiceId: VoiceId, clipId: string): HTMLAudioElement {
-    const key = `${voiceId}/${clipId}`;
-    const cached = this.voiceCache.get(key);
-    if (cached) return cached;
-    const audio = new Audio(
-      assetUrl(`voice/${voiceId}/${clipId}.wav?v=${VOICE_ASSET_VERSION}`),
-    );
-    audio.preload = "auto";
-    audio.volume = VOICE_VOLUME;
-    audio.load();
-    this.voiceCache.set(key, audio);
-    return audio;
+    playAt(0);
   }
 
   private stopCurrentVoice(): void {
-    if (!this.voiceAudio) return;
-    this.voiceAudio.onended = null;
-    this.voiceAudio.onerror = null;
-    this.voiceAudio.pause();
-    this.voiceAudio = null;
+    for (const audio of this.voicePlayers) {
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+    }
   }
 }
 

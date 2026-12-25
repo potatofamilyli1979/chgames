@@ -40,7 +40,7 @@ function makeDirector(voice: boolean, sfx: boolean): AudioDirector {
   return director;
 }
 
-describe("音效与语音元素复用", () => {
+describe("音效与语音使用固定媒体元素", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -62,11 +62,43 @@ describe("音效与语音元素复用", () => {
     const single = parsePattern(c(3))!; // 6
     director.playPattern(single, "tide");
     director.playPattern(single, "tide");
-    expect(FakeAudio.created).toBe(2); // BGM + rank_6
+    expect(FakeAudio.created).toBe(2); // BGM + 一个单段语音播放器
 
     const triple = parsePattern(c(5, 5, 5))!; // 三个 8
     director.playPattern(triple, "tide");
     director.playPattern(triple, "tide");
-    expect(FakeAudio.created).toBe(4); // BGM + 6 + prefix_triple + rank_8
+    expect(FakeAudio.created).toBe(3); // BGM + 两个语音播放器；两段播报轮流使用
+  });
+
+  it("播放再多不同点数/牌型语音也只创建两个语音播放器", () => {
+    vi.stubGlobal("Audio", FakeAudio);
+    const director = makeDirector(true, false);
+    for (let rank = 0; rank < 15; rank++) {
+      director.playPattern(parsePattern(c(rank))!, "tide");
+      director.playPattern(parsePattern(c(rank))!, "stella");
+    }
+    for (let rank = 0; rank < 13; rank++) {
+      director.playPattern(parsePattern(c(rank, rank))!, "tide");
+      director.playPattern(parsePattern(c(rank, rank, rank))!, "stella");
+    }
+    // BGM + 最多两个语音播放器，不随不同语音片段数量增长。
+    expect(FakeAudio.created).toBe(3);
+  });
+
+  it("播放再多不同音效也只创建一个音效播放器", () => {
+    vi.stubGlobal("Audio", FakeAudio);
+    const director = makeDirector(false, true);
+    director.playDeal();
+    director.playBid();
+    director.playPass("tide");
+    director.playDouble(true, "tide");
+    director.playDouble(false, "tide");
+    director.playResult(true);
+    director.playResult(false);
+    for (const cards of [c(0), c(0, 0), c(0, 0, 0), c(0, 0, 0, 0)]) {
+      director.playPattern(parsePattern(cards)!, "tide");
+    }
+    // BGM + 一个音效播放器。
+    expect(FakeAudio.created).toBe(2);
   });
 });
