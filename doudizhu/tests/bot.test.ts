@@ -99,6 +99,29 @@ describe("机器人出牌", () => {
     }
   });
 
+  it("农民报单时地主有多个对子，先出最小的对子保留大对控制", () => {
+    const state = customPlayingState({
+      hands: [
+        [...c(1, 1), ...c(9, 9), ...c(12, 12)], // 对4、对Q、对2
+        c(10), // 只剩一张 K
+        [...c(0, 0), ...c(2, 2), ...c(4, 4), ...c(6, 6), ...c(8, 8), ...c(11, 11)],
+      ],
+      landlord: 0,
+      currentPlayer: 0,
+    });
+    for (const search of [false, true]) {
+      const action = choosePlay(
+        getObservation(state, 0),
+        search ? {} : { search: false },
+      );
+      expect(action.type).toBe("play");
+      if (action.type === "play") {
+        expect(parsePattern(action.cards)).toMatchObject({ type: "pair", mainRank: 1 });
+        expect(action.cards).toEqual(c(1, 1));
+      }
+    }
+  });
+
   it("对手只剩一张时不首出能被压过的单牌", () => {
     const state = customPlayingState({
       hands: [c(4), c(8, 9), c(0, 3, 3)],

@@ -348,7 +348,19 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
         (candidate) => candidate.option?.pattern.type !== "single",
       );
       if (nonSingles.length > 0) {
-        pool = nonSingles;
+        // 对方报单时优先出组合，但组合之间先出小的，把大对/2 留作后手控制；
+        // 例如手里有对 4、对 Q、对 2，应先出对 4。炸弹单独保留，不强行当普通组合。
+        const ordinary = nonSingles.filter((candidate) => !candidate.usesBomb);
+        if (ordinary.length > 0) {
+          const lowestRank = Math.min(
+            ...ordinary.map((candidate) => candidate.option!.pattern.mainRank),
+          );
+          pool = ordinary.filter(
+            (candidate) => candidate.option!.pattern.mainRank === lowestRank,
+          );
+        } else {
+          pool = nonSingles;
+        }
       } else {
         // 手里只剩单牌时，必须出最大的单牌；地主只有一张，不能把 5 这类
         // 小单牌交出去让他顺手走完。即使队友也只剩一张，只要队友在
