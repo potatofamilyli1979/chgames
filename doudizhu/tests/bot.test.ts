@@ -124,6 +124,28 @@ describe("机器人出牌", () => {
     if (action.type === "play") expect(parsePattern(action.cards)?.type).toBe("single");
   });
 
+  it("队友出 J、自己用 2 后只剩 4、7 时，宁可不管也不拆掉队友的牌权", () => {
+    const lastPlay = parsePattern([33])!; // 下家农民出 J
+    const state = customPlayingState({
+      hands: [
+        [32], // 地主：J
+        [40], // 下家农民：剩 K
+        [4, 16, 48], // 上家农民：4、7、2
+      ],
+      landlord: 0,
+      currentPlayer: 2,
+      lastPlay: { player: 1, cards: [33], pattern: lastPlay },
+      history: [{ player: 1, kind: "play", cards: [33], pattern: lastPlay }],
+    });
+    for (const search of [false, true]) {
+      const action = choosePlay(
+        getObservation(state, 2),
+        search ? {} : { search: false },
+      );
+      expect(action).toEqual({ type: "pass" });
+    }
+  });
+
   it("队友出小单、地主报单时，农民可以用 2 接管关键牌权", () => {
     const lastPlay = parsePattern(c(0))!;
     const state = customPlayingState({

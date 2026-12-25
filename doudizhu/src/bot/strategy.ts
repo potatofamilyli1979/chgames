@@ -1,5 +1,5 @@
-import { RANK_2 } from "../core/cards";
-import type { PlayOption } from "../core/generate";
+import { RANK_2, rankOf } from "../core/cards";
+import { generatePlays, type PlayOption } from "../core/generate";
 import type { TacticalContext } from "./context";
 import { nextPlayer } from "./context";
 
@@ -214,10 +214,30 @@ export function bombUseJustified(
 }
 
 /**
+ * 农民接手队友单牌后，是否还有继续打下去的资本：
+ * - 出完这手就走完；
+ * - 剩余牌里还有比队友这手更大的单牌；
+ * - 剩余牌能一手出完。
+ * 如果出完 2/王后只剩比队友这手更小的牌，而且不能一手走完，
+ * 等于拆掉队友已经压住的牌权，不如 Pass。
+ */
+export function teammateOvertakeWorthwhile(
+  context: TacticalContext,
+  option: PlayOption,
+  teammateRank: number,
+): boolean {
+  const remaining = context.view.hand.filter((card) => !option.cards.includes(card));
+  if (remaining.length === 0) return true;
+  if (remaining.some((card) => rankOf(card) > teammateRank)) return true;
+  return generatePlays(remaining, null).some(
+    (play) => play.cards.length === remaining.length,
+  );
+}
+
+/**
  * 农民队友出牌时的提前接管：地主只剩 1 张、下一手就是地主、
  * 队友出一张较小的单牌，且自己能直接用 2 或王顶住时优先接管。
- * 更一般的“不能因队友剩 1~2 张而放地主报单”由 shouldYieldToTeammate
- * 的报单分支和后续单牌硬规则处理。
+ * 但如果接管后只剩比队友这手更小的牌且不能一手走完，就不接管。
  */
 export function emergencyTeammateOvertake(
   context: TacticalContext,
@@ -235,7 +255,10 @@ export function emergencyTeammateOvertake(
       option.pattern.mainRank > last.pattern.mainRank &&
       option.pattern.mainRank >= RANK_2,
   );
-  if (candidates.length === 0) return null;
-  const maxRank = Math.max(...candidates.map((option) => option.pattern.mainRank));
-  return candidates.find((option) => option.pattern.mainRank === maxRank) ?? null;
+  const viable = candidates.filter((option) =>
+    teammateOvertakeWorthwhile(context, option, last.pattern.mainRank),
+  );
+  if (viable.length === 0) return null;
+  const maxRank = Math.max(...viable.map((option) => option.pattern.mainRank));
+  return viable.find((option) => option.pattern.mainRank === maxRank) ?? null;
 }

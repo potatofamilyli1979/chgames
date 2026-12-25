@@ -15,7 +15,11 @@ import {
 import { HandPlanSolver } from "./handPlan";
 import { handStrength } from "./heuristic";
 import { countHigherCards } from "./memory";
-import { emergencyTeammateOvertake, shouldYieldToTeammate } from "./strategy";
+import {
+  emergencyTeammateOvertake,
+  shouldYieldToTeammate,
+  teammateOvertakeWorthwhile,
+} from "./strategy";
 import { searchCandidates, shouldSearchEndgame } from "./search";
 import { searchEndgameMinimax, type EndgameSearchOptions } from "./endgame";
 
@@ -219,6 +223,12 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
       const highest = singles.reduce((best, option) =>
         option.pattern.mainRank > best.pattern.mainRank ? option : best,
       );
+      if (
+        context.memory.lastPlayer === context.teammate &&
+        !teammateOvertakeWorthwhile(context, highest, previous.mainRank)
+      ) {
+        return { type: "pass" };
+      }
       return { type: "play", cards: highest.cards };
     }
   }
