@@ -3,7 +3,7 @@ import { choosePlay } from "../src/bot/bot";
 import { createDeck, rankOf } from "../src/core/cards";
 import { applyAction, getObservation } from "../src/core/engine";
 import { parsePattern } from "../src/core/pattern";
-import { customPlayingState } from "./helpers";
+import { cardsOfRanks as c, customPlayingState } from "./helpers";
 
 function takeRank(pool: number[], rank: number, count: number): number[] {
   const picked = pool.filter((card) => rankOf(card) === rank).slice(0, count);
@@ -82,6 +82,37 @@ describe("最后阶段争牌权", () => {
         const pattern = parsePattern(action.cards)!;
         expect(pattern.type).toBe("single");
         expect(pattern.mainRank).toBe(11);
+      }
+    }
+  });
+
+  it("队友出 7 时，上家农民会用安全 2 封住只剩 J、2 的地主", () => {
+    const lastPlay = parsePattern(c(4))!; // 下家农民出 7
+    const state = customPlayingState({
+      hands: [
+        c(8, 12), // 地主：J、2
+        c(4, 5, 6), // 下家农民：7、8、9
+        c(6, 12), // 上家农民：9、2
+      ],
+      landlord: 0,
+      currentPlayer: 2,
+      lastPlay: { player: 1, cards: c(4), pattern: lastPlay },
+      history: [
+        { player: 1, kind: "play", cards: c(13), pattern: parsePattern(c(13))! },
+        { player: 2, kind: "play", cards: c(14), pattern: parsePattern(c(14))! },
+        { player: 1, kind: "play", cards: c(4), pattern: lastPlay },
+      ],
+    });
+    for (const search of [false, true]) {
+      const action = choosePlay(
+        getObservation(state, 2),
+        search ? {} : { search: false },
+      );
+      expect(action.type).toBe("play");
+      if (action.type === "play") {
+        const pattern = parsePattern(action.cards)!;
+        expect(pattern.type).toBe("single");
+        expect(pattern.mainRank).toBe(12);
       }
     }
   });

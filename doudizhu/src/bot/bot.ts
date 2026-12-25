@@ -115,6 +115,22 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
   const hasRocket =
     context.beforeCounts[RANK_SMALL_JOKER]! > 0 &&
     context.beforeCounts[RANK_BIG_JOKER]! > 0;
+  const safeControlSingles =
+    previous?.type === "single"
+      ? plays.filter((option) => {
+          if (option.pattern.type !== "single") return false;
+          const rank = option.pattern.mainRank;
+          if (context.beforeCounts[rank]! >= 4) return false;
+          if (hasRocket && (rank === RANK_SMALL_JOKER || rank === RANK_BIG_JOKER)) return false;
+          return countHigherCards(context.memory.outstanding, rank) === 0;
+        })
+      : [];
+  const lowestSafeControlSingle =
+    safeControlSingles.length > 0
+      ? safeControlSingles.reduce((best, option) =>
+          option.pattern.mainRank < best.pattern.mainRank ? option : best,
+        )
+      : null;
 
   // 最后阶段拿到牌权后，优先把“当前最大”的牌打出去，留下最后一手。
   // 例如 3、2、2 面对对手 5、5、2：先出对 2，再出 3；不能先出 3 把牌权送回去。
@@ -151,12 +167,44 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
     }
   }
 
+  // 队友只剩一张时，自己拿到牌权就派最小单牌让队友走。
+  // 不为了保留对子/顺子/三带而先出组合；如果下一手是只剩一张的地主，
+  // 则不能送单（会直接让地主走完）。队友在下一家或地主还有牌时都优先送。
+  if (
+    previous === null &&
+    context.role === "farmer" &&
+    context.teammateCount === 1 &&
+    !(context.nextPlayer === context.landlord && view.handCounts[context.landlord] === 1)
+  ) {
+    const singles = plays.filter((option) => option.pattern.type === "single");
+    if (singles.length > 0) {
+      const lowest = singles.reduce((best, option) =>
+        option.pattern.mainRank < best.pattern.mainRank ? option : best,
+      );
+      return { type: "play", cards: lowest.cards };
+    }
+  }
+
   // 农民默认不压队友：队友 1~2 张、自己在地主下家、或队友出的不是小牌时让牌。
   // 但“地主上家”的农民面对队友的小牌、且队友还没进入残局时，可以按评分顶住，
   // 防止下位地主顺手接走小牌。
   if (previous !== null && context.memory.lastPlayer === context.teammate) {
     const overtake = emergencyTeammateOvertake(context, plays);
     if (overtake) return { type: "play", cards: overtake.cards };
+
+    // 最后阶段地主快出完、下一手就是地主时，队友的小单不能直接放给地主。
+    // 如果自己手里有外面已经无更大牌的安全单牌，就直接接管：例如下家出 7、
+    // 地主只剩 J、2，且王都已经出去时，上家农民必须用 2 占住牌权。
+    if (
+      previous.type === "single" &&
+      context.farmerPosition === "before-landlord" &&
+      opponentsNearlyOut &&
+      view.handCounts[context.landlord]! >= 2 &&
+      lowestSafeControlSingle
+    ) {
+      return { type: "play", cards: lowestSafeControlSingle.cards };
+    }
+
     if (shouldYieldToTeammate(context)) return { type: "pass" };
   }
 
@@ -186,18 +234,8 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
     context.opponents.includes(context.memory.lastPlayer) &&
     opponentsNearlyOut
   ) {
-    const safeSingles = plays.filter((option) => {
-      if (option.pattern.type !== "single") return false;
-      const rank = option.pattern.mainRank;
-      if (context.beforeCounts[rank]! >= 4) return false;
-      if (hasRocket && (rank === RANK_SMALL_JOKER || rank === RANK_BIG_JOKER)) return false;
-      return countHigherCards(context.memory.outstanding, rank) === 0;
-    });
-    if (safeSingles.length > 0) {
-      const lowest = safeSingles.reduce((best, option) =>
-        option.pattern.mainRank < best.pattern.mainRank ? option : best,
-      );
-      return { type: "play", cards: lowest.cards };
+    if (lowestSafeControlSingle) {
+      return { type: "play", cards: lowestSafeControlSingle.cards };
     }
   }
 
