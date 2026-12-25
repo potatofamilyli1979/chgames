@@ -88,11 +88,24 @@ export class AudioDirector {
       this.bgm = null;
       return;
     }
-    const bgm = new Audio(assetUrl("audio/bgm.mp3"));
-    bgm.loop = true;
+    const bgmUrl = assetUrl("audio/bgm.mp3");
+    const bgm = new Audio(bgmUrl);
+    bgm.loop = false;
     bgm.preload = "auto";
     bgm.volume = MUSIC_VOLUME;
+    // Tauri 的自定义资源协议下，WebKit 的原生 loop 循环不可靠（会播一次就停）。
+    // 关闭原生 loop，在 ended 时重新加载并从头播放。
+    bgm.onended = () => {
+      if (!this.canPlayMusic()) return;
+      bgm.src = bgmUrl;
+      bgm.load();
+      void bgm.play().catch(() => {});
+    };
     this.bgm = bgm;
+  }
+
+  private canPlayMusic(): boolean {
+    return this.unlocked && this.settings.music;
   }
 
   configure(settings: AudioSettings): void {
@@ -152,7 +165,8 @@ export class AudioDirector {
 
   private startMusic(): void {
     if (!this.unlocked || !this.settings.music || !this.bgm) return;
-    if (!this.bgm.paused) return;
+    // 每次手势都重试；WebKit 有时在 play() 尚未真正开始时已把 paused 置为 false，
+    // 若此时提前 return，后续手势也不会再恢复背景音乐。正在播放时重复 play() 是幂等的。
     void this.bgm.play().catch(() => {
       // 浏览器可能仍需要真实手势；下一次 pointerdown / keydown 会再次调用 unlock()
     });

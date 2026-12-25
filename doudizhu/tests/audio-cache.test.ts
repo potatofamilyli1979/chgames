@@ -6,6 +6,8 @@ import { cardsOfRanks as c } from "./helpers";
 
 class FakeAudio {
   static created = 0;
+  static instances: FakeAudio[] = [];
+  src: string;
   preload = "";
   volume = 1;
   loop = false;
@@ -13,9 +15,12 @@ class FakeAudio {
   paused = true;
   onended: (() => void) | null = null;
   onerror: (() => void) | null = null;
+  playCalls = 0;
 
-  constructor(_src?: string) {
+  constructor(src?: string) {
     FakeAudio.created++;
+    FakeAudio.instances.push(this);
+    this.src = src ?? "";
   }
 
   load(): void {}
@@ -23,6 +28,7 @@ class FakeAudio {
     this.paused = true;
   }
   play(): Promise<void> {
+    this.playCalls++;
     this.paused = false;
     return Promise.resolve();
   }
@@ -34,6 +40,7 @@ function settings(overrides: Partial<AudioSettings>): AudioSettings {
 
 function makeDirector(voice: boolean, sfx: boolean): AudioDirector {
   FakeAudio.created = 0;
+  FakeAudio.instances = [];
   const director = new AudioDirector();
   director.configure(settings({ sfx, voice }));
   director.unlock();
@@ -43,6 +50,21 @@ function makeDirector(voice: boolean, sfx: boolean): AudioDirector {
 describe("音效与语音使用固定媒体元素", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("背景音乐播放结束后会重新加载并继续循环", () => {
+    vi.stubGlobal("Audio", FakeAudio);
+    FakeAudio.created = 0;
+    FakeAudio.instances = [];
+    const director = new AudioDirector();
+    director.configure(settings({ music: true }));
+    director.unlock();
+    const bgm = FakeAudio.instances[0]!;
+    expect(bgm.src).toContain("audio/bgm.mp3");
+    expect(bgm.playCalls).toBe(1);
+    bgm.onended?.();
+    expect(bgm.playCalls).toBe(2);
+    expect(FakeAudio.created).toBe(1);
   });
 
   it("重复播放同一音效不会反复新建媒体元素", () => {
