@@ -16,7 +16,7 @@ import { HandPlanSolver } from "./handPlan";
 import { handStrength } from "./heuristic";
 import { countHigherCards } from "./memory";
 import { emergencyTeammateOvertake, shouldYieldToTeammate } from "./strategy";
-import { searchCandidates } from "./search";
+import { searchCandidates, shouldSearchEndgame } from "./search";
 import { searchEndgameMinimax, type EndgameSearchOptions } from "./endgame";
 
 /** 叫分决策。只用自己手里的 17 张牌。 */
@@ -69,6 +69,20 @@ function restrict<T>(items: readonly T[], predicate: (item: T) => boolean): read
 }
 
 const SEARCH_WEIGHT = 60;
+
+// 残局搜索的 rollout 预算：关键残局用完整预算，广域最后阶段用轻量预算。
+const CRITICAL_ROLLOUT_OPTIONS = {
+  rollouts: 50,
+  maxCandidates: 2,
+  timeLimitMs: 250,
+  nodeBudget: 5000,
+} as const;
+const BROAD_ROLLOUT_OPTIONS = {
+  rollouts: 30,
+  maxCandidates: 2,
+  timeLimitMs: 120,
+  nodeBudget: 2500,
+} as const;
 
 /** 出牌决策。PlayerView 只包含公开信息，机器人不读取任何隐藏手牌。 */
 export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action {
@@ -307,8 +321,10 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
   }
 
   // 可选的确定化 Min-Max 原型：全桌剩余 <= 15 张时启用，默认关闭。
+  // 广域最后阶段使用轻量 rollout；MinMax 保持较小的触发范围，避免采样搜索成本。
   // 仅在现有规则/评分筛选出的候选池里搜索，不绕过硬规则。
   const totalRemaining = view.handCounts.reduce((sum, count) => sum + count, 0);
+  const endgameSearch = shouldSearchEndgame(view.handCounts);
   if (
     options.search !== false &&
     options.endgameSolver === "minimax" &&
@@ -335,16 +351,18 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
     }
   }
 
-  // 轻量搜索：关键残局（对手/队友只剩 1 张）必搜；
-  // 2 张残局中前两名基础分接近时也搜。完整 rollout 预算 50 次，按前两名候选分配。
+  // 轻量 rollout：任意一家剩 <=6 张或全桌剩 <=10 张时搜索。
+  // 关键残局（对手/队友只剩 1 张，或 2 张且前两名接近）用完整预算；
+  // 其余最后阶段用更小的 rollouts/节点/时间预算，避免桌面端主线程长时间阻塞。
   const sorted = [...pool].sort((a, b) => b.baseScore - a.baseScore);
   const margin = sorted[0]!.baseScore - (sorted[1]?.baseScore ?? Number.NEGATIVE_INFINITY);
-  const useSearch =
-    options.search !== false &&
-    (context.endgameLevel === 2 ||
-      (context.endgameLevel === 1 && margin <= 4));
-  if (useSearch && pool.length > 1) {
-    const results = searchCandidates(context, pool, { rng, rollouts: 50, maxCandidates: 2 });
+  const criticalSearch =
+    context.endgameLevel === 2 || (context.endgameLevel === 1 && margin <= 4);
+  if (options.search !== false && endgameSearch && pool.length > 1) {
+    const results = searchCandidates(context, pool, {
+      rng,
+      ...(criticalSearch ? CRITICAL_ROLLOUT_OPTIONS : BROAD_ROLLOUT_OPTIONS),
+    });
     if (results.length > 0) {
       let best = results[0]!;
       let bestScore = best.candidate.baseScore + best.winRate * SEARCH_WEIGHT + rng() * 0.02;

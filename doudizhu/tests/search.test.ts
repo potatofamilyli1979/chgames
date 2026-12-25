@@ -8,7 +8,12 @@ import { buildContext } from "../src/bot/context";
 import { evaluateCandidate } from "../src/bot/evaluation";
 import { HandPlanSolver } from "../src/bot/handPlan";
 import { buildCardMemory } from "../src/bot/memory";
-import { fastChoosePlay, sampleWorld, searchCandidates } from "../src/bot/search";
+import {
+  fastChoosePlay,
+  sampleWorld,
+  searchCandidates,
+  shouldSearchEndgame,
+} from "../src/bot/search";
 import { cardsOfRanks as c, customPlayingState } from "./helpers";
 
 function playingState() {
@@ -77,6 +82,42 @@ describe("公共信息确定化与轻量搜索", () => {
       expect(pattern.type).toBe("single");
       expect(pattern.mainRank).toBe(10);
     }
+  });
+
+  it("残局搜索在任意一家剩 <=6 张或全桌剩 <=10 张时触发", () => {
+    expect(shouldSearchEndgame([7, 7, 7])).toBe(false);
+    expect(shouldSearchEndgame([8, 8, 8])).toBe(false);
+    expect(shouldSearchEndgame([6, 16, 16])).toBe(true);
+    expect(shouldSearchEndgame([3, 16, 16])).toBe(true);
+    expect(shouldSearchEndgame([4, 3, 3])).toBe(true);
+  });
+
+  it("rollout 搜索遵守节点和时间预算", () => {
+    const state = playingState();
+    const view = getObservation(state, state.currentPlayer);
+    const solver = new HandPlanSolver();
+    solver.prime(countRanks(view.hand));
+    const context = buildContext(view, solver);
+    const options = generatePlays(view.hand, null);
+    const pool = options.slice(0, 3).map((option) => evaluateCandidate(context, option, false));
+
+    const noNodes = searchCandidates(context, pool, {
+      rng: mulberry32(99),
+      rollouts: 4,
+      maxCandidates: 2,
+      nodeBudget: 0,
+    });
+    expect(noNodes.every((result) => result.rollouts === 0)).toBe(true);
+    expect(noNodes.every((result) => result.winRate === 0.5)).toBe(true);
+
+    const noTime = searchCandidates(context, pool, {
+      rng: mulberry32(99),
+      rollouts: 4,
+      maxCandidates: 2,
+      timeLimitMs: 0,
+    });
+    expect(noTime.every((result) => result.rollouts === 0)).toBe(true);
+    expect(noTime.every((result) => result.winRate === 0.5)).toBe(true);
   });
 
   it("搜索返回前两名候选的合法 rollout 统计", () => {

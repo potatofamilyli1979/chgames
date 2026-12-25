@@ -346,21 +346,41 @@ function candidateAction(candidate: EvaluatedCandidate): Action {
   return { type: "play", cards: candidate.option.cards };
 }
 
+interface RolloutBudget {
+  nodes: number;
+  nodeLimit: number;
+  deadline: number;
+}
+
 function rolloutOutcome(
   state: GameState,
   rootPlayer: number,
+  budget: RolloutBudget,
   maxSteps = 300,
-): number {
+): number | null {
   const rootTeam = rootPlayer === state.landlord ? "landlord" : "farmers";
   let current = state;
   let steps = 0;
   while (current.phase !== "finished") {
+    if (budget.nodes >= budget.nodeLimit || Date.now() >= budget.deadline) return null;
     if (steps++ > maxSteps) return 0.5;
+    budget.nodes++;
     const view = getObservation(current, current.currentPlayer);
     const action = fastChoosePlay(view);
     current = applyAction(current, action);
   }
   return current.winner === rootTeam ? 1 : 0;
+}
+
+/** 残局搜索触发阈值：任意一家剩余 <= 6 张，或全桌剩余 <= 10 张。 */
+export const ENDGAME_SEARCH_MAX_HAND = 6;
+export const ENDGAME_SEARCH_MAX_TOTAL = 10;
+
+export function shouldSearchEndgame(handCounts: readonly number[]): boolean {
+  return (
+    handCounts.some((count) => count <= ENDGAME_SEARCH_MAX_HAND) ||
+    handCounts.reduce((sum, count) => sum + count, 0) <= ENDGAME_SEARCH_MAX_TOTAL
+  );
 }
 
 export interface SearchOptions {
@@ -369,6 +389,10 @@ export interface SearchOptions {
   rollouts?: number;
   /** 参与搜索的前几名候选。 */
   maxCandidates?: number;
+  /** 整次搜索的时间预算（毫秒）；默认不限制。 */
+  timeLimitMs?: number;
+  /** 整次搜索的 rollout 决策节点预算；默认不限制。 */
+  nodeBudget?: number;
 }
 
 export interface SearchResult {
@@ -391,9 +415,21 @@ export function searchCandidates(
   if (top.length <= 1) return top.map((candidate) => ({ candidate, winRate: 0.5, rollouts: 0 }));
   const total = options.rollouts ?? 50;
   const samplesPerCandidate = Math.max(1, Math.floor(total / top.length));
+  const budget: RolloutBudget = {
+    nodes: 0,
+    nodeLimit: options.nodeBudget ?? Number.POSITIVE_INFINITY,
+    deadline:
+      options.timeLimitMs === undefined
+        ? Number.POSITIVE_INFINITY
+        : Date.now() + Math.max(0, options.timeLimitMs),
+  };
   const samples: GameState[] = [];
   let attempts = 0;
-  while (samples.length < samplesPerCandidate && attempts++ < samplesPerCandidate * 20) {
+  while (
+    samples.length < samplesPerCandidate &&
+    attempts++ < samplesPerCandidate * 20 &&
+    Date.now() < budget.deadline
+  ) {
     const sampled = sampleWorld(context.view, context.memory, rng);
     if (sampled) samples.push(sampled.state);
   }
@@ -401,21 +437,38 @@ export function searchCandidates(
     return top.map((candidate) => ({ candidate, winRate: 0.5, rollouts: 0 }));
   }
 
-  return top.map((candidate) => {
-    const action = candidateAction(candidate);
-    let wins = 0;
-    for (const sample of samples) {
+  // 以采样世界为外层循环，让每个世界对所有候选都得到相近的 rollout 机会。
+  const actions = top.map((candidate) => candidateAction(candidate));
+  const wins = new Array<number>(top.length).fill(0);
+  const completed = new Array<number>(top.length).fill(0);
+  let stopped = false;
+  for (let sampleIndex = 0; sampleIndex < samples.length && !stopped; sampleIndex++) {
+    for (let candidateIndex = 0; candidateIndex < top.length; candidateIndex++) {
+      if (Date.now() >= budget.deadline || budget.nodes >= budget.nodeLimit) {
+        stopped = true;
+        break;
+      }
       try {
-        const after = applyAction(sample, action);
-        wins += rolloutOutcome(after, context.view.player);
+        const after = applyAction(samples[sampleIndex]!, actions[candidateIndex]!);
+        const outcome = rolloutOutcome(after, context.view.player, budget);
+        if (outcome === null) {
+          stopped = true;
+          break;
+        }
+        wins[candidateIndex]! += outcome;
+        completed[candidateIndex]! += 1;
       } catch {
         // 采样世界必须与公开局面一致；若出现异常就不把这一次算作胜利。
       }
     }
+  }
+
+  return top.map((candidate, index) => {
+    const rollouts = completed[index]!;
     return {
       candidate,
-      winRate: wins / samples.length,
-      rollouts: samples.length,
+      winRate: rollouts > 0 ? wins[index]! / rollouts : 0.5,
+      rollouts,
     };
   });
 }
