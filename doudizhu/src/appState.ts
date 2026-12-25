@@ -1,13 +1,17 @@
-import type { VoiceId } from "./audio/settings";
-import { characterAssetId, pickWaterMarginHeroes } from "./characters";
+import type { HumanVoiceId, VoiceId } from "./audio/settings";
+import {
+  characterAssetId,
+  pickWaterMarginHeroes,
+  type CharacterAssetId,
+} from "./characters";
 import { type GameState, createGame } from "./core/engine";
 import { type SessionState, createSession, settleRound } from "./core/session";
 
 export interface PlayerProfile {
   name: string;
   /**
-   * AI 角色按水浒人物的性别选用男声/女声。
-   * 人类玩家的声音由设置里的“我的声音”决定，因此这里为 null。
+   * AI 角色使用自己角色的专属声线；人类玩家的声音由设置里的“我的声音”决定，
+   * 因此这里为 null。
    */
   voiceId: VoiceId | null;
 }
@@ -35,7 +39,7 @@ export function createInitialAppState(): AppState {
 }
 
 function heroVoiceId(hero: ReturnType<typeof pickWaterMarginHeroes>[number]): VoiceId {
-  return hero.gender === "female" ? "stella" : "tide";
+  return characterAssetId(hero.name) ?? "tide";
 }
 
 /** 生成一桌的玩家档案：0 号是人类“你”，1、2 号是随机水浒角色。 */
@@ -53,20 +57,23 @@ export function createPlayerProfiles(rng: () => number = Math.random): [
 }
 
 /** 每局开场的两个机器人角色出场白 id，按 1、2 号座位的顺序。 */
-export function introIdsForPlayers(players: readonly PlayerProfile[]): string[] {
+export function introIdsForPlayers(players: readonly PlayerProfile[]): CharacterAssetId[] {
   return players
     .slice(1)
     .map((player) => characterAssetId(player.name))
-    .filter((id): id is string => id !== null);
+    .filter((id): id is CharacterAssetId => id !== null);
 }
 
-/** 取某位玩家播报时使用的声音：人类用设置，机器人用角色性别对应的声音。 */
+/** 取某位玩家播报时使用的声音：人类用设置，机器人用自己角色的专属声线。 */
 export function voiceIdForPlayer(
   player: number,
   players: readonly PlayerProfile[],
-  selfVoiceId: VoiceId,
+  selfVoiceId: HumanVoiceId,
 ): VoiceId {
   if (player === 0) return selfVoiceId;
+  // 按角色名取当前声线，读取旧存档时也能立刻启用新配音。
+  const character = characterAssetId(players[player]?.name ?? "");
+  if (character !== null) return character;
   return players[player]?.voiceId ?? "tide";
 }
 

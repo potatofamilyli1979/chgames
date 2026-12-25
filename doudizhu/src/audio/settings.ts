@@ -1,11 +1,15 @@
-export type VoiceId = "tide" | "stella";
+import type { CharacterAssetId } from "../characters";
+
+export type HumanVoiceId = "tide" | "stella";
+/** 人类使用两套固定声线；AI 角色使用各自角色的专属声线。 */
+export type VoiceId = HumanVoiceId | CharacterAssetId;
 
 export interface AudioSettings {
   music: boolean;
   sfx: boolean;
   voice: boolean;
-  /** 人类玩家“你”的声音；其他玩家按水浒角色的性别选声。 */
-  selfVoiceId: VoiceId;
+  /** 人类玩家“你”的声音；AI 角色使用自己的角色声线。 */
+  selfVoiceId: HumanVoiceId;
 }
 
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {

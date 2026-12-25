@@ -132,6 +132,13 @@ describe("音效与语音使用固定媒体元素", () => {
     expect(first.playCalls + second.playCalls).toBe(3);
   });
 
+  it("角色播报按角色声线目录加载语音", () => {
+    vi.stubGlobal("Audio", FakeAudio);
+    const director = makeDirector(true, false);
+    director.playPattern(parsePattern(c(0))!, "songjiang");
+    expect(FakeAudio.instances[1]!.src).toContain("voice/songjiang/rank_3.wav");
+  });
+
   it("音频尚未解锁时先记住开场白，首次手势后播放", () => {
     vi.stubGlobal("Audio", FakeAudio);
     FakeAudio.created = 0;

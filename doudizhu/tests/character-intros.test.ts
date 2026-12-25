@@ -21,8 +21,8 @@ describe("角色出场白资源", () => {
   it("出场白 id 按 1、2 号机器人座位顺序返回", () => {
     const players: PlayerProfile[] = [
       { name: "你", voiceId: null },
-      { name: "顾大嫂", voiceId: "stella" },
-      { name: "宋江", voiceId: "tide" },
+      { name: "顾大嫂", voiceId: "gudasao" },
+      { name: "宋江", voiceId: "songjiang" },
     ];
     expect(introIdsForPlayers(players)).toEqual(["gudasao", "songjiang"]);
   });

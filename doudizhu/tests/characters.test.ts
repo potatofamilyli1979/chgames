@@ -38,7 +38,7 @@ describe("水浒传 15 位熟悉人物", () => {
     }
   });
 
-  it("两个机器人按角色性别得到男声或女声", () => {
+  it("两个机器人得到各自角色的专属声线", () => {
     const femaleIndex = WATER_MARGIN_NAMES.indexOf("扈三娘");
     const maleIndex = WATER_MARGIN_NAMES.indexOf("宋江");
     const values = [
@@ -48,8 +48,8 @@ describe("水浒传 15 位熟悉人物", () => {
     const profiles = createPlayerProfiles(() => values.shift() ?? 0);
     expect(profiles).toEqual([
       { name: "你", voiceId: null },
-      { name: "扈三娘", voiceId: "stella" },
-      { name: "宋江", voiceId: "tide" },
+      { name: "扈三娘", voiceId: "husanniang" },
+      { name: "宋江", voiceId: "songjiang" },
     ]);
   });
 });

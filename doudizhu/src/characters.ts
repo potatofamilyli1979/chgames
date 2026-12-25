@@ -24,11 +24,8 @@ export const WATER_MARGIN_NAMES = [
   "李师师",
 ] as const;
 
-/** 角色对应的资源文件 id，头像和出场白共用。 */
-export const WATER_MARGIN_ASSET_IDS: Record<
-  (typeof WATER_MARGIN_NAMES)[number],
-  string
-> = {
+/** 角色对应的资源文件 id，头像、出场白和牌桌语音目录共用。 */
+export const WATER_MARGIN_ASSET_IDS = {
   宋江: "songjiang",
   李逵: "likui",
   武松: "wusong",
@@ -44,10 +41,13 @@ export const WATER_MARGIN_ASSET_IDS: Record<
   顾大嫂: "gudasao",
   阎婆惜: "yanpoxi",
   李师师: "lishishi",
-};
+} as const satisfies Record<(typeof WATER_MARGIN_NAMES)[number], string>;
 
-export function characterAssetId(name: string): string | null {
-  return (WATER_MARGIN_ASSET_IDS as Record<string, string>)[name] ?? null;
+export type CharacterAssetId =
+  (typeof WATER_MARGIN_ASSET_IDS)[keyof typeof WATER_MARGIN_ASSET_IDS];
+
+export function characterAssetId(name: string): CharacterAssetId | null {
+  return (WATER_MARGIN_ASSET_IDS as Record<string, CharacterAssetId>)[name] ?? null;
 }
 
 const FEMALE_HEROES = new Set([

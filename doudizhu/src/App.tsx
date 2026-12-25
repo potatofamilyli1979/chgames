@@ -1033,7 +1033,7 @@ export default function App() {
                   </label>
                 </fieldset>
                 <p className="audio-note">
-                  其他玩家按水浒角色的性别选声：男将男声，女角色女声。
+                  其他玩家各用自己角色的专属声线。
                 </p>
                 <p className="audio-note">语音由 DeepSeek TTS 预生成</p>
               </div>

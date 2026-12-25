@@ -6,7 +6,7 @@ import {
   createPlayerProfiles,
   voiceIdForPlayer,
 } from "../src/appState";
-import { WATER_MARGIN_NAMES } from "../src/characters";
+import { WATER_MARGIN_NAMES, characterAssetId } from "../src/characters";
 import { type GameState, applyAction } from "../src/core/engine";
 import { mulberry32 } from "../src/core/rng";
 import {
@@ -45,7 +45,7 @@ describe("App 状态流", () => {
     expect(state.players[1].name).not.toBe(state.players[2].name);
     for (const player of state.players.slice(1)) {
       expect(WATER_MARGIN_NAMES).toContain(player.name);
-      expect(player.voiceId === "tide" || player.voiceId === "stella").toBe(true);
+      expect(player.voiceId).toBe(characterAssetId(player.name));
     }
   });
 
@@ -121,15 +121,24 @@ describe("App 状态流", () => {
     expect(restarted.players[1].name).not.toBe(restarted.players[2].name);
   });
 
-  it("播报用声：人类可设置，AI 按水浒角色性别", () => {
+  it("播报用声：人类可设置，AI 用各自角色的专属声线", () => {
     const players = [
       { name: "你", voiceId: null },
       { name: "扈三娘", voiceId: "stella" },
       { name: "宋江", voiceId: "tide" },
     ] as const;
-    // 设置里把“我”的声音改成女声，不影响两个 AI 角色
+    // 设置里把“我”的声音改成女声，不影响两个 AI 角色。
     expect(voiceIdForPlayer(0, players, "stella")).toBe("stella");
-    expect(voiceIdForPlayer(1, players, "tide")).toBe("stella");
-    expect(voiceIdForPlayer(2, players, "stella")).toBe("tide");
+    expect(voiceIdForPlayer(1, players, "tide")).toBe("husanniang");
+    expect(voiceIdForPlayer(2, players, "stella")).toBe("songjiang");
+  });
+
+  it("旧存档里 AI 还写着 tide/stella 时，也按角色名改用专用声线", () => {
+    const players = [
+      { name: "你", voiceId: null },
+      { name: "扈三娘", voiceId: "stella" },
+      { name: "宋江", voiceId: "tide" },
+    ] as const;
+    expect(voiceIdForPlayer(1, players, "tide")).toBe("husanniang");
   });
 });

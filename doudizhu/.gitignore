@@ -25,3 +25,10 @@ dist-ssr
 
 # 角色出场白源文件只作本地备份，不进入仓库；运行时使用 public/voice/intro/ 下的副本。
 sounds/出场白/
+
+# 角色语音源文件和试音目录；运行时使用 public/voice/ 下的副本。
+sounds/likui/
+.venv/
+
+# Python 生成脚本的缓存
+__pycache__/
