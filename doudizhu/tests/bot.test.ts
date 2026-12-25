@@ -122,6 +122,33 @@ describe("机器人出牌", () => {
     }
   });
 
+  it("对手快走完且连续出小单时，会拆 AAA/22 抢牌权", () => {
+    const lastPlay = parsePattern([16])!; // 农民出 7
+    const state = customPlayingState({
+      hands: [
+        [0, 1, 2, 4, 44, 45, 46, 48, 49], // 333、4、AAA、22
+        [52, 8, 9, 12, 13], // 小王、55、66
+        [20, 21, 24, 25, 28, 29, 32, 33, 36, 37], // 88、99、1010、JJ、QQ
+      ],
+      landlord: 0,
+      currentPlayer: 0,
+      lastPlay: { player: 1, cards: [16], pattern: lastPlay },
+      history: [{ player: 1, kind: "play", cards: [16], pattern: lastPlay }],
+    });
+    for (const search of [false, true]) {
+      const action = choosePlay(
+        getObservation(state, 0),
+        search ? {} : { search: false },
+      );
+      expect(action.type).toBe("play");
+      if (action.type === "play") {
+        const pattern = parsePattern(action.cards)!;
+        expect(pattern.type).toBe("single");
+        expect(pattern.mainRank).toBe(11);
+      }
+    }
+  });
+
   it("对手只剩一张时不首出能被压过的单牌", () => {
     const state = customPlayingState({
       hands: [c(4), c(8, 9), c(0, 3, 3)],

@@ -249,6 +249,31 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
     }
   }
 
+  // 对手只剩 6 张以内并连续出小单时，不能再为了保住 AAA/22 等组合一直 Pass。
+  // 上一手是对手单牌时，允许拆掉非炸弹的三张/对子/连牌，用能压住的最小单牌抢回牌权；
+  // 即使外面的王可能压住 2/A，也要先争一次。炸弹和王炸仍然不拆。
+  if (
+    previous !== null &&
+    previous.type === "single" &&
+    context.memory.lastPlayer !== null &&
+    context.opponents.includes(context.memory.lastPlayer) &&
+    context.minOpponentCount <= 6
+  ) {
+    const controlSingles = plays.filter((option) => {
+      if (option.pattern.type !== "single") return false;
+      const rank = option.pattern.mainRank;
+      if (context.beforeCounts[rank]! >= 4) return false;
+      if (hasRocket && (rank === RANK_SMALL_JOKER || rank === RANK_BIG_JOKER)) return false;
+      return true;
+    });
+    if (controlSingles.length > 0) {
+      const lowest = controlSingles.reduce((best, option) =>
+        option.pattern.mainRank < best.pattern.mainRank ? option : best,
+      );
+      return { type: "play", cards: lowest.cards };
+    }
+  }
+
   let pool: readonly EvaluatedCandidate[] = evaluated;
 
   // 三家都还有较多牌时，2/王是战略控制牌。跟单牌时如果手里有更小、
