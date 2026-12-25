@@ -221,17 +221,25 @@ export function bombUseJustified(
  * 如果出完 2/王后只剩比队友这手更小的牌，而且不能一手走完，
  * 等于拆掉队友已经压住的牌权，不如 Pass。
  */
-export function teammateOvertakeWorthwhile(
-  context: TacticalContext,
+export function overtakeLeavesPlayable(
+  hand: readonly number[],
   option: PlayOption,
   teammateRank: number,
 ): boolean {
-  const remaining = context.view.hand.filter((card) => !option.cards.includes(card));
+  const remaining = hand.filter((card) => !option.cards.includes(card));
   if (remaining.length === 0) return true;
   if (remaining.some((card) => rankOf(card) > teammateRank)) return true;
   return generatePlays(remaining, null).some(
     (play) => play.cards.length === remaining.length,
   );
+}
+
+export function teammateOvertakeWorthwhile(
+  context: TacticalContext,
+  option: PlayOption,
+  teammateRank: number,
+): boolean {
+  return overtakeLeavesPlayable(context.view.hand, option, teammateRank);
 }
 
 /**

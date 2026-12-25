@@ -1,4 +1,4 @@
-import { countRanks, createDeck, sortCards } from "../core/cards";
+import { countRanks, createDeck, RANK_BIG_JOKER, RANK_SMALL_JOKER, sortCards } from "../core/cards";
 import type { Action, GameState, PlayerView } from "../core/engine";
 import { applyAction, getObservation } from "../core/engine";
 import { generatePlays, type PlayOption } from "../core/generate";
@@ -11,6 +11,7 @@ import {
   unseenCounts,
 } from "./heuristic";
 import type { CardMemory } from "./memory";
+import { overtakeLeavesPlayable } from "./strategy";
 
 /** 与主决策一致的农民接管规则，保证 rollout 内部不故意放过地主报单。 */
 function nextPlayer(player: number): number {
@@ -182,13 +183,20 @@ export function fastChoosePlay(view: PlayerView): Action {
       view.handCounts[landlord] === 1 &&
       previous.type === "single"
     ) {
-      // 地主只剩一张时不能再把单牌牌权让给队友；即使要拆对子，也要用最高单牌封锁。
+      // 与主引擎的 teammateOvertakeWorthwhile 保持一致：接管后如果只剩
+      // 比队友这手更小的多手牌，就不要硬拆队友牌权，直接 Pass。
       const singles = options.filter((option) => option.pattern.type === "single");
       if (singles.length > 0) {
-        const highest = singles.reduce((a, b) =>
-          b.pattern.mainRank > a.pattern.mainRank ? b : a,
+        const viable = singles.filter((option) =>
+          overtakeLeavesPlayable(view.hand, option, previous.mainRank),
         );
-        return { type: "play", cards: highest.cards };
+        if (viable.length > 0) {
+          const highest = viable.reduce((a, b) =>
+            b.pattern.mainRank > a.pattern.mainRank ? b : a,
+          );
+          return { type: "play", cards: highest.cards };
+        }
+        return { type: "pass" };
       }
     }
 
@@ -225,6 +233,42 @@ export function fastChoosePlay(view: PlayerView): Action {
     if (singles.length > 0) {
       const highest = singles.reduce((a, b) => (b.pattern.mainRank > a.pattern.mainRank ? b : a));
       return { type: "play", cards: highest.cards };
+    }
+  }
+
+  // 与主引擎对齐：所有对手 <=3 时优先安全单牌；任意对手 <=6 时，即使要拆
+  // 三张/对子/连牌，也抢最小的合法单牌。这里同样不拆炸弹/王炸。
+  if (previous.type === "single") {
+    const hasRocket = handCounts[RANK_SMALL_JOKER]! > 0 && handCounts[RANK_BIG_JOKER]! > 0;
+    const nonBombSingles = options.filter((option) => {
+      if (option.pattern.type !== "single") return false;
+      const rank = option.pattern.mainRank;
+      if (handCounts[rank]! >= 4) return false;
+      if (hasRocket && (rank === RANK_SMALL_JOKER || rank === RANK_BIG_JOKER)) return false;
+      return true;
+    });
+    const opponents = roleOf(view) === "landlord"
+      ? [0, 1, 2].filter((player) => player !== view.landlord)
+      : [view.landlord!];
+    const allOpponentsNear = opponents.every(
+      (player) => view.handCounts[player]! <= 3,
+    );
+    if (allOpponentsNear) {
+      const safeSingles = nonBombSingles.filter(
+        (option) => countCardsAbove(unseen, option.pattern.mainRank) === 0,
+      );
+      if (safeSingles.length > 0) {
+        const lowest = safeSingles.reduce((a, b) =>
+          b.pattern.mainRank < a.pattern.mainRank ? b : a,
+        );
+        return { type: "play", cards: lowest.cards };
+      }
+    }
+    if (opponentMinCards(view) <= 6 && nonBombSingles.length > 0) {
+      const lowest = nonBombSingles.reduce((a, b) =>
+        b.pattern.mainRank < a.pattern.mainRank ? b : a,
+      );
+      return { type: "play", cards: lowest.cards };
     }
   }
 
@@ -350,6 +394,7 @@ interface RolloutBudget {
   nodes: number;
   nodeLimit: number;
   deadline: number;
+  now: () => number;
 }
 
 function rolloutOutcome(
@@ -362,7 +407,7 @@ function rolloutOutcome(
   let current = state;
   let steps = 0;
   while (current.phase !== "finished") {
-    if (budget.nodes >= budget.nodeLimit || Date.now() >= budget.deadline) return null;
+    if (budget.nodes >= budget.nodeLimit || budget.now() >= budget.deadline) return null;
     if (steps++ > maxSteps) return 0.5;
     budget.nodes++;
     const view = getObservation(current, current.currentPlayer);
@@ -385,6 +430,8 @@ export function shouldSearchEndgame(handCounts: readonly number[]): boolean {
 
 export interface SearchOptions {
   rng?: () => number;
+  /** 注入时间源；默认 Date.now。测试可用它固定时间预算的降级路径。 */
+  now?: () => number;
   /** 总 rollout 次数，预算会在候选之间分配。 */
   rollouts?: number;
   /** 参与搜索的前几名候选。 */
@@ -411,6 +458,7 @@ export function searchCandidates(
   options: SearchOptions = {},
 ): SearchResult[] {
   const rng = options.rng ?? Math.random;
+  const now = options.now ?? Date.now;
   const top = [...pool].sort((a, b) => b.baseScore - a.baseScore).slice(0, options.maxCandidates ?? 2);
   if (top.length <= 1) return top.map((candidate) => ({ candidate, winRate: 0.5, rollouts: 0 }));
   const total = options.rollouts ?? 50;
@@ -421,14 +469,15 @@ export function searchCandidates(
     deadline:
       options.timeLimitMs === undefined
         ? Number.POSITIVE_INFINITY
-        : Date.now() + Math.max(0, options.timeLimitMs),
+        : now() + Math.max(0, options.timeLimitMs),
+    now,
   };
   const samples: GameState[] = [];
   let attempts = 0;
   while (
     samples.length < samplesPerCandidate &&
     attempts++ < samplesPerCandidate * 20 &&
-    Date.now() < budget.deadline
+    now() < budget.deadline
   ) {
     const sampled = sampleWorld(context.view, context.memory, rng);
     if (sampled) samples.push(sampled.state);
@@ -444,7 +493,7 @@ export function searchCandidates(
   let stopped = false;
   for (let sampleIndex = 0; sampleIndex < samples.length && !stopped; sampleIndex++) {
     for (let candidateIndex = 0; candidateIndex < top.length; candidateIndex++) {
-      if (Date.now() >= budget.deadline || budget.nodes >= budget.nodeLimit) {
+      if (now() >= budget.deadline || budget.nodes >= budget.nodeLimit) {
         stopped = true;
         break;
       }

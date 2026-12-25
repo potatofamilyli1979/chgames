@@ -84,6 +84,44 @@ describe("公共信息确定化与轻量搜索", () => {
     }
   });
 
+  it("rollout 快速策略也不会硬拆已经压住牌权的队友单牌", () => {
+    const lastPlay = parsePattern([33])!; // 队友出 J
+    const state = customPlayingState({
+      hands: [
+        [32], // 地主：J
+        [40], // 队友：剩 K
+        [4, 16, 48], // 自己：4、7、2
+      ],
+      landlord: 0,
+      currentPlayer: 2,
+      lastPlay: { player: 1, cards: [33], pattern: lastPlay },
+      history: [{ player: 1, kind: "play", cards: [33], pattern: lastPlay }],
+    });
+    expect(fastChoosePlay(getObservation(state, 2))).toEqual({ type: "pass" });
+  });
+
+  it("rollout 快速策略在对手快走完时也会拆 A 抢单牌牌权", () => {
+    const lastPlay = parsePattern([16])!; // 农民出 7
+    const state = customPlayingState({
+      hands: [
+        [0, 1, 2, 4, 44, 45, 46, 48, 49], // 333、4、AAA、22
+        [52, 8, 9, 12, 13], // 小王、55、66
+        [20, 21, 24, 25, 28, 29, 32, 33, 36, 37], // 88、99、1010、JJ、QQ
+      ],
+      landlord: 0,
+      currentPlayer: 0,
+      lastPlay: { player: 1, cards: [16], pattern: lastPlay },
+      history: [{ player: 1, kind: "play", cards: [16], pattern: lastPlay }],
+    });
+    const action = fastChoosePlay(getObservation(state, 0));
+    expect(action.type).toBe("play");
+    if (action.type === "play") {
+      const pattern = parsePattern(action.cards)!;
+      expect(pattern.type).toBe("single");
+      expect(pattern.mainRank).toBe(11);
+    }
+  });
+
   it("残局搜索在任意一家剩 <=6 张或全桌剩 <=10 张时触发", () => {
     expect(shouldSearchEndgame([7, 7, 7])).toBe(false);
     expect(shouldSearchEndgame([8, 8, 8])).toBe(false);
@@ -118,6 +156,30 @@ describe("公共信息确定化与轻量搜索", () => {
     });
     expect(noTime.every((result) => result.rollouts === 0)).toBe(true);
     expect(noTime.every((result) => result.winRate === 0.5)).toBe(true);
+  });
+
+  it("搜索时间预算使用注入的时间源", () => {
+    const state = playingState();
+    const view = getObservation(state, state.currentPlayer);
+    const solver = new HandPlanSolver();
+    solver.prime(countRanks(view.hand));
+    const context = buildContext(view, solver);
+    const options = generatePlays(view.hand, null);
+    const pool = options.slice(0, 3).map((option) => evaluateCandidate(context, option, false));
+
+    let calls = 0;
+    const results = searchCandidates(context, pool, {
+      rng: mulberry32(99),
+      rollouts: 4,
+      maxCandidates: 2,
+      timeLimitMs: 10,
+      now: () => {
+        calls++;
+        return calls * 100;
+      },
+    });
+    expect(calls).toBeGreaterThan(0);
+    expect(results.every((result) => result.rollouts === 0)).toBe(true);
   });
 
   it("搜索返回前两名候选的合法 rollout 统计", () => {

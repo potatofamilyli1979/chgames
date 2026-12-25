@@ -28,6 +28,8 @@ export interface EndgameSearchOptions {
   nodeBudget?: number;
   /** 整次决策的时间预算；超时会丢弃当前未完成的采样。 */
   timeLimitMs?: number;
+  /** 注入时间源；默认 Date.now。 */
+  now?: () => number;
 }
 
 export interface EndgameSearchResult {
@@ -62,9 +64,10 @@ interface SearchBudget {
   nodeLimit: number;
   deadline: number;
   aborted: boolean;
+  now: () => number;
 }
 
-const DEFAULT_OPTIONS: Required<Omit<EndgameSearchOptions, "rng">> = {
+const DEFAULT_OPTIONS: Required<Omit<EndgameSearchOptions, "rng" | "now">> = {
   samples: 10,
   maxCandidates: 4,
   maxDepth: 12,
@@ -220,7 +223,7 @@ function minimax(
   const terminal = terminalValue(state);
   if (terminal !== null) return terminal;
 
-  if (Date.now() >= limit.deadline) {
+  if (limit.now() >= limit.deadline) {
     limit.aborted = true;
     return staticValue(state);
   }
@@ -271,6 +274,7 @@ export function searchEndgameMinimax(
 ): EndgameSearchResult[] {
   const config = { ...DEFAULT_OPTIONS, ...options };
   const rng = options.rng ?? Math.random;
+  const now = options.now ?? Date.now;
   const top = [...pool]
     .sort((a, b) => b.baseScore - a.baseScore)
     .slice(0, config.maxCandidates);
@@ -299,7 +303,7 @@ export function searchEndgameMinimax(
     }));
   }
 
-  const deadline = Date.now() + config.timeLimitMs;
+  const deadline = now() + config.timeLimitMs;
   const rootIsLandlord = context.view.player === context.view.landlord;
   const totals = top.map(() => 0);
   const sampleCounts = top.map(() => 0);
@@ -307,7 +311,7 @@ export function searchEndgameMinimax(
   let timedOut = false;
 
   for (const sample of samples) {
-    if (Date.now() >= deadline) {
+    if (now() >= deadline) {
       timedOut = true;
       break;
     }
@@ -324,6 +328,7 @@ export function searchEndgameMinimax(
         nodeLimit: config.nodeBudget,
         deadline,
         aborted: false,
+        now,
       };
       const value = minimax(child, 0, -1.1, 1.1, budget, config.maxDepth);
       values.push(rootValue(value, rootIsLandlord));

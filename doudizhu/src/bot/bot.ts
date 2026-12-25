@@ -47,6 +47,8 @@ export interface PlayOptions {
   endgameSolver?: "rollout" | "minimax";
   /** Min-Max 原型的采样、候选和时间预算。 */
   minimax?: EndgameSearchOptions;
+  /** 注入时间源；用于让搜索/残局预算的降级路径可复现。 */
+  now?: () => number;
 }
 
 /**
@@ -419,6 +421,7 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
     const results = searchEndgameMinimax(context, pool, {
       ...options.minimax,
       rng: options.minimax?.rng ?? rng,
+      now: options.minimax?.now ?? options.now,
     });
     if (results.length > 0 && results.some((result) => result.samples > 0)) {
       let best = results[0]!;
@@ -446,6 +449,7 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
   if (options.search !== false && endgameSearch && pool.length > 1) {
     const results = searchCandidates(context, pool, {
       rng,
+      now: options.now,
       ...(criticalSearch ? CRITICAL_ROLLOUT_OPTIONS : BROAD_ROLLOUT_OPTIONS),
     });
     if (results.length > 0) {
