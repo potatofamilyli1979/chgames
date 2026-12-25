@@ -159,9 +159,9 @@ Linux 桌面端使用 X11/XWayland 后端运行 Tauri，但保持 WebKit 的合�
 - **固定词语音**全部预生成并保存为文件，游戏运行时只播放本地文件，不调用网络、也不需要 API Key。人类的两套声音在 `public/voice/tide/` 和 `public/voice/stella/`；15 位 AI 角色的专属牌桌语音在 `public/voice/<角色id>/`。当前这些固定词语音都由 Azure AI Speech 生成，李逵使用 `sounds/likui/` 提供的现成整套。文本清单在 `src/audio/voice-lines.json`。
 - **角色出场白**：15 位水浒角色各有一句出场白，运行时文件在 `public/voice/intro/<角色id>.wav`。每局开局按 1 号、2 号机器人的顺序各播放一次；人类“你”没有出场白。“下一局”和“重新开局”算新一局；对局中因无人叫分而重新发牌不重播。出场白受“人声播报”开关控制；音频尚未解锁时会在玩家首次点击/按键后开始。出场白播放期间普通牌型/加倍播报会让位，发牌和牌型音效仍正常播放，避免第二句被中途打断。
 - 出场白源文件保存在 `sounds/出场白/` 作为本地备份，该目录已被 git 忽略，不进入仓库；游戏实际使用的是 `public/voice/intro/` 下的副本。角色 id 与角色头像共用 `src/characters.ts` 的 `WATER_MARGIN_ASSET_IDS`。
-- 人类两套声音按即梦 AI 的 Azure 参数包生成：男声 `tide`（界面名“暗潮”）用 `YunxiNeural`，女声 `stella`（界面名“海星”）用 `XiaoyiNeural`，都是 20 多岁、青春有活力的 `cheerful` 声线。
+- 人类男声 `tide`（界面名“暗潮”）使用 Azure 云杰声线（青年男声，无风格）；女声 `stella`（界面名“海星”）使用 Azure 晓伊声线的 `cheerful` 风格。时迁使用云希声线，避免使用原先的儿童男声。
 - 地主选择加倍/不加倍时也会用对应的玩家声音播报；人类男女声各 42 个文件，15 个 AI 角色也各 42 个文件（共 630 个角色语音）；对子从「对三」到「对二」都是单独的整词录音，不再拼接「对」和点数。人类玩家始终用「我的声音」设置，AI 玩家使用各自角色的专属声线。
-- 语音覆盖了单牌点数（三到二、小王、大王；A 读作「尖」）、对子整词（「对三」到「对二」，对 A 读作「对尖」）、「三个」前缀，以及三带一、三带对、顺子、连对、飞机、飞机带翅膀、四带二、四带两对、炸弹、王炸、不出、加倍、不加倍等固定词。J、Q 按斗地主习惯读作「沟」「圈」；Q 用 SSML 音素强制读 quān（一声），避免默认读成 juàn。
+- 语音覆盖了单牌点数（三到二、小王、大王；A 读作「尖」）、对子整词（「对三」到「对二」，对 A 读作「对尖」）、「三个」前缀，以及三带一、三带对、顺子、连对、飞机、飞机带翅膀、四带二、四带两对、炸弹、王炸、不出、加倍、不加倍等固定词。J、Q 按斗地主习惯读作「勾」「圈」；Q 用 SSML 音素强制读 quān（一声），避免默认读成 juàn。
 - 语音清单可以继续扩展：改 `src/audio/voice-lines.json` 和 `src/audio/voice.ts` 的映射，然后重新生成。当前固定词语音全部由 Azure AI Speech 生成：
 
 ```bash
@@ -177,8 +177,8 @@ python3.13 -m venv .venv
 node scripts/trim-voice-silence.mjs wusong linchong
 ```
 
-- 当前 14 个角色和人类两套的参数来自即梦 AI 的 `sounds/azure_voices` 配置包（v2）；`player_m` / `player_f` 映射为游戏内的 `tide` / `stella`。生成脚本是 `scripts/generate-azure-character-voices.py`（`--humans` 时也包含人类两套）。
-- 王婆的 v2 配置写的是 `XiaoruiNeural` + `SeniorFemale`，但该 voice 不支持 role，且 role 被放到了 `<voice>` 上；为了让王婆保持女性老人声，当前使用唯一支持该角色的 `XiaomoNeural` + `role="SeniorFemale"`。`pass` / `no_double` / `double` 使用该角色单独的情绪风格。生成后可以按角色目录运行 `node scripts/trim-voice-silence.mjs <角色id...>`；不传参数则会裁 `public/voice` 下所有目录（包括基础词和出场白，谨慎使用）。Azure 脚本会写入运行时 WAV，语音文件 URL 带版本参数；替换内容后如外部服务器缓存旧文件，需要提高 `src/audio/audio.ts` 中的 `VOICE_ASSET_VERSION`。
+- 角色声线的配音方案保存在 `scripts/generate-azure-character-voices.py`（`--humans` 时也包含人类两套；王婆使用 XiaomoNeural 的 `SeniorFemale` 老年女声角色；时迁使用 YunxiNeural；鲁智深使用 YunjianNeural 的 cheerful 声线并压低音高）；`pass` / `no_double` / `double` 使用该角色单独的情绪风格。
+- 即梦 AI 生成的 `sounds/azure_voices` 参数包曾用于试音；因为时迁被配成儿童男声、鲁智深被 `sports-commentary-excited` 风格拉细、人类男声又与开场白中的时迁相近，当前已回退到上一版手工调好的角色音色；时迁改用 YunxiNeural，人类女声改为 XiaoyiNeural 的成人 cheerful 声线。生成后可以按角色目录运行 `node scripts/trim-voice-silence.mjs <角色id...>`；不传参数则会裁 `public/voice` 下所有目录（包括基础词和出场白，谨慎使用）。Azure 脚本会写入运行时 WAV，语音文件 URL 带版本参数；替换内容后如外部服务器缓存旧文件，需要提高 `src/audio/audio.ts` 中的 `VOICE_ASSET_VERSION`。
 - 旧版 DeepSeek 男/女声脚本仍保留（`pnpm voice:generate`、`scripts/generate-voice.mjs`），但运行会把人类 tide/stella 覆盖成上一版“暗潮/海星”音色；当前不再推荐使用。
 - 语音文件 URL 带有版本参数；替换语音内容后如果外部服务器缓存了旧文件，需要提高 `src/audio/audio.ts` 中的 `VOICE_ASSET_VERSION`。
 - `.env.local`、`.env` 已被 git 忽略，API Key 不会进入仓库；`.venv/` 也不会提交。语音文件已经提交，普通运行游戏不需要执行上面的步骤。
@@ -241,7 +241,7 @@ public/voice/   人类男声/女声各 42 条 + 15 个角色各 42 条牌桌语�
 public/avatars/ 地主/农民 PNG 头像；characters/ 为 15 张 512×512 WebP 角色头像
 public/         网页 favicon、顶栏 app-icon 与 apple-touch-icon PNG
 public/cards/   标准 54 张 WebP 牌面、原始 SVG、CC0 许可与来源说明
-sounds/         使用者提供的背景音乐源文件 bg.wav；出场白/、likui/、azure_voices/ 为本地源文件/备份（不进 git、不进入构建）
+sounds/         使用者提供的背景音乐源文件 bg.wav（不进入构建）；出场白/ 与 likui/ 为本地源文件/备份（不进 git、不进入构建）
 sources/avatars/ 15 位角色的 1024×1024 透明 PNG 头像原图（不进入构建）
 tests/          规则、积分、App 状态、机器人、语音资源、界面渲染与整局模拟测试
 scripts/
