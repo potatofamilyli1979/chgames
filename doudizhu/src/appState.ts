@@ -1,8 +1,9 @@
 import type { HumanVoiceId, VoiceId } from "./audio/settings";
 import {
   characterAssetId,
-  pickWaterMarginHeroes,
+  pickWaterMarginPair,
   type CharacterAssetId,
+  type WaterMarginHero,
 } from "./characters";
 import { type GameState, createGame } from "./core/engine";
 import { type SessionState, createSession, settleRound } from "./core/session";
@@ -38,17 +39,17 @@ export function createInitialAppState(): AppState {
   };
 }
 
-function heroVoiceId(hero: ReturnType<typeof pickWaterMarginHeroes>[number]): VoiceId {
+function heroVoiceId(hero: WaterMarginHero): VoiceId {
   return characterAssetId(hero.name) ?? "tide";
 }
 
-/** 生成一桌的玩家档案：0 号是人类“你”，1、2 号是随机水浒角色。 */
+/** 生成一桌的玩家档案：0 号是人类“你”，1、2 号是随机的一男一女水浒角色。 */
 export function createPlayerProfiles(rng: () => number = Math.random): [
   PlayerProfile,
   PlayerProfile,
   PlayerProfile,
 ] {
-  const [first, second] = pickWaterMarginHeroes(2, rng);
+  const [first, second] = pickWaterMarginPair(rng);
   return [
     { name: "你", voiceId: null },
     { name: first!.name, voiceId: heroVoiceId(first!) },

@@ -68,6 +68,37 @@ export function heroGender(name: string): HeroGender {
   return isFemaleHero(name) ? "female" : "male";
 }
 
+function randomIndex(length: number, rng: () => number): number {
+  const value = rng();
+  if (!Number.isFinite(value) || value < 0 || value >= 1) {
+    throw new Error("随机数必须在 [0, 1) 内");
+  }
+  return Math.min(length - 1, Math.floor(value * length));
+}
+
+const MALE_HERO_NAMES = WATER_MARGIN_NAMES.filter((name) => !isFemaleHero(name));
+const FEMALE_HERO_NAMES = WATER_MARGIN_NAMES.filter((name) => isFemaleHero(name));
+const MIXED_GENDER_PAIRS: Array<[string, string]> = [];
+for (const male of MALE_HERO_NAMES) {
+  for (const female of FEMALE_HERO_NAMES) {
+    MIXED_GENDER_PAIRS.push([male, female], [female, male]);
+  }
+}
+
+/**
+ * 为两个 AI 玩家随机匹配一男一女；座位顺序也随机。
+ * 候选池是所有 8×7×2 个有序男女组合，保证不会出现同性别配对。
+ */
+export function pickWaterMarginPair(
+  rng: () => number = Math.random,
+): [WaterMarginHero, WaterMarginHero] {
+  const [first, second] = MIXED_GENDER_PAIRS[randomIndex(MIXED_GENDER_PAIRS.length, rng)]!;
+  return [
+    { name: first, gender: heroGender(first) },
+    { name: second, gender: heroGender(second) },
+  ];
+}
+
 /**
  * 从 15 位人物里不重复地随机抽 count 个角色。返回顺序就是抽到的顺序。
  * rng 可注入，测试时用固定序列。
@@ -81,15 +112,7 @@ export function pickWaterMarginHeroes(
   }
   const picked = new Set<number>();
   while (picked.size < count) {
-    const value = rng();
-    if (!Number.isFinite(value) || value < 0 || value >= 1) {
-      throw new Error("随机数必须在 [0, 1) 内");
-    }
-    const index = Math.min(
-      WATER_MARGIN_NAMES.length - 1,
-      Math.floor(value * WATER_MARGIN_NAMES.length),
-    );
-    picked.add(index);
+    picked.add(randomIndex(WATER_MARGIN_NAMES.length, rng));
   }
   return [...picked].map((index) => {
     const name = WATER_MARGIN_NAMES[index]!;

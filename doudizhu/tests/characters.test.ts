@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createPlayerProfiles } from "../src/appState";
 import {
   WATER_MARGIN_NAMES,
+  characterAssetId,
   heroGender,
   isFemaleHero,
   pickWaterMarginHeroes,
@@ -38,18 +39,27 @@ describe("水浒传 15 位熟悉人物", () => {
     }
   });
 
-  it("两个机器人得到各自角色的专属声线", () => {
-    const femaleIndex = WATER_MARGIN_NAMES.indexOf("扈三娘");
-    const maleIndex = WATER_MARGIN_NAMES.indexOf("宋江");
-    const values = [
-      (femaleIndex + 0.5) / WATER_MARGIN_NAMES.length,
-      (maleIndex + 0.5) / WATER_MARGIN_NAMES.length,
-    ];
-    const profiles = createPlayerProfiles(() => values.shift() ?? 0);
-    expect(profiles).toEqual([
+  it("两个机器人一男一女，座位顺序随机，并得到各自角色的专属声线", () => {
+    const maleFirst = createPlayerProfiles(() => 0);
+    expect(maleFirst).toEqual([
       { name: "你", voiceId: null },
-      { name: "扈三娘", voiceId: "husanniang" },
       { name: "宋江", voiceId: "songjiang" },
+      { name: "孙二娘", voiceId: "sunerniang" },
     ]);
+    const femaleFirst = createPlayerProfiles(() => 0.999999);
+    expect(femaleFirst[1]).toEqual({ name: "李师师", voiceId: "lishishi" });
+    expect(femaleFirst[2]).toEqual({ name: "武大郎", voiceId: "wudalang" });
+  });
+
+  it("大量随机匹配中始终是一男一女且互不重复", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const profiles = createPlayerProfiles(mulberry32(seed));
+      const first = profiles[1]!;
+      const second = profiles[2]!;
+      expect(first.name).not.toBe(second.name);
+      expect(isFemaleHero(first.name)).not.toBe(isFemaleHero(second.name));
+      expect(first.voiceId).toBe(characterAssetId(first.name));
+      expect(second.voiceId).toBe(characterAssetId(second.name));
+    }
   });
 });
