@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 角色出场白源文件只作本地备份，不进入仓库；运行时使用 public/voice/intro/ 下的副本。
+sounds/出场白/

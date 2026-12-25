@@ -24,6 +24,32 @@ export const WATER_MARGIN_NAMES = [
   "李师师",
 ] as const;
 
+/** 角色对应的资源文件 id，头像和出场白共用。 */
+export const WATER_MARGIN_ASSET_IDS: Record<
+  (typeof WATER_MARGIN_NAMES)[number],
+  string
+> = {
+  宋江: "songjiang",
+  李逵: "likui",
+  武松: "wusong",
+  林冲: "linchong",
+  鲁智深: "luzhishen",
+  时迁: "shiqian",
+  吴用: "wuyong",
+  武大郎: "wudalang",
+  孙二娘: "sunerniang",
+  扈三娘: "husanniang",
+  潘金莲: "panjinlian",
+  王婆: "wangpo",
+  顾大嫂: "gudasao",
+  阎婆惜: "yanpoxi",
+  李师师: "lishishi",
+};
+
+export function characterAssetId(name: string): string | null {
+  return (WATER_MARGIN_ASSET_IDS as Record<string, string>)[name] ?? null;
+}
+
 const FEMALE_HEROES = new Set([
   "孙二娘",
   "扈三娘",

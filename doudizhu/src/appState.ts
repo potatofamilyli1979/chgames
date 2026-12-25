@@ -1,5 +1,5 @@
 import type { VoiceId } from "./audio/settings";
-import { pickWaterMarginHeroes } from "./characters";
+import { characterAssetId, pickWaterMarginHeroes } from "./characters";
 import { type GameState, createGame } from "./core/engine";
 import { type SessionState, createSession, settleRound } from "./core/session";
 
@@ -50,6 +50,14 @@ export function createPlayerProfiles(rng: () => number = Math.random): [
     { name: first!.name, voiceId: heroVoiceId(first!) },
     { name: second!.name, voiceId: heroVoiceId(second!) },
   ];
+}
+
+/** 每局开场的两个机器人角色出场白 id，按 1、2 号座位的顺序。 */
+export function introIdsForPlayers(players: readonly PlayerProfile[]): string[] {
+  return players
+    .slice(1)
+    .map((player) => characterAssetId(player.name))
+    .filter((id): id is string => id !== null);
 }
 
 /** 取某位玩家播报时使用的声音：人类用设置，机器人用角色性别对应的声音。 */

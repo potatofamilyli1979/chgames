@@ -10,7 +10,12 @@ import {
   saveAudioSettings,
   type AudioSettings,
 } from "./audio/settings";
-import { appReducer, createInitialAppState, voiceIdForPlayer } from "./appState";
+import {
+  appReducer,
+  createInitialAppState,
+  introIdsForPlayers,
+  voiceIdForPlayer,
+} from "./appState";
 import { chooseBotAction } from "./bot/bot";
 import {
   type Action,
@@ -210,6 +215,8 @@ export default function App() {
   const lastFinishKey = useRef<string | null>(
     boot.restored ? `${deckKey}:${game.history.length}` : null,
   );
+  // 出场白只在真正的新一局（下一局/重新开局）播放；恢复存档和对局中的重新发牌不重播。
+  const introRoundRef = useRef<number | null>(boot.restored ? dealId : null);
   const hoverTimerRef = useRef<number | null>(null);
   const hoverCardRef = useRef<number | null>(null);
 
@@ -323,6 +330,16 @@ export default function App() {
     const timer = window.setTimeout(() => setDealAnimationKey(null), DEAL_ANIMATION_MS);
     return () => window.clearTimeout(timer);
   }, [dealAnimationKey]);
+
+  // 每局开局按 1、2 号机器人的顺序播一次角色出场白。首次进入时音频通常尚未解锁，
+  // AudioDirector 会先记住，等玩家第一次点击/按键后再播放。
+  useEffect(() => {
+    if (!assetsReady || restorePrompt) return;
+    if (introRoundRef.current === dealId) return;
+    introRoundRef.current = dealId;
+    if (!audioSettings.voice) return;
+    audio.playCharacterIntros(introIdsForPlayers(players));
+  }, [assetsReady, restorePrompt, dealId, players, audioSettings.voice]);
 
   // 出牌 / 不出 / 叫分的声音与语音
   useEffect(() => {

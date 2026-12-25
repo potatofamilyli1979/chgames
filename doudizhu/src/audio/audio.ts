@@ -60,6 +60,14 @@ const MUSIC_VOLUME = 0.3;
 const VOICE_VOLUME = 0.95;
 // 语音文件会被重新裁剪；加版本参数避免旧的 7 天浏览器缓存继续播放长停顿版本。
 const VOICE_ASSET_VERSION = "3";
+const INTRO_ASSET_VERSION = "1";
+// 两个出场白最长约 10 秒；超时只是防止事件丢失时普通播报被永久挡住。
+const INTRO_SAFETY_MS = 15_000;
+
+interface VoiceTrack {
+  key: string;
+  url: string;
+}
 
 function assetUrl(path: string): string {
   const base = import.meta.env.BASE_URL || "/";
@@ -79,7 +87,10 @@ export class AudioDirector {
   private voicePlayers: HTMLAudioElement[] = [];
   private sfxPlayer: HTMLAudioElement | null = null;
   private voiceRun = 0;
-  // 媒体元素固定复用：BGM 1 个、音效 1 个、语音最多 2 个（当前最长播报是“三张+点数”两段）。
+  private introActive = false;
+  private pendingIntroIds: readonly string[] | null = null;
+  private introTimer: ReturnType<typeof setTimeout> | null = null;
+  // 媒体元素固定复用：BGM 1 个、音效 1 个、语音最多 2 个（普通播报最多两段，开场白也复用）。
   // 不再按每种点数和牌型各缓存一个 Audio，避免轮数增加后媒体管线、MPRIS、内存持续膨胀。
   private readonly sourceKeys = new WeakMap<HTMLAudioElement, string>();
 
@@ -128,6 +139,9 @@ export class AudioDirector {
   unlock(): void {
     this.unlocked = true;
     if (this.settings.music) this.startMusic();
+    const pending = this.pendingIntroIds;
+    this.pendingIntroIds = null;
+    if (pending) this.startCharacterIntros(pending);
   }
 
   playDeal(): void {
@@ -159,8 +173,26 @@ export class AudioDirector {
   }
 
   stopVoice(): void {
+    this.clearIntroTimer();
+    this.pendingIntroIds = null;
+    this.introActive = false;
     this.voiceRun++;
     this.stopCurrentVoice();
+  }
+
+  /**
+   * 每局开场的两个机器人角色出场白。按传入顺序播放；如果音频尚未解锁，
+   * 先记住，等首次点击/按键后再开始。出场白播放期间普通播报会让位，避免
+   * 第二句被加倍/出牌语音打断；音效仍然正常播放。
+   */
+  playCharacterIntros(introIds: readonly string[]): void {
+    if (!this.settings.voice || introIds.length === 0) return;
+    const ids = introIds.slice(0, 2);
+    if (!this.unlocked) {
+      this.pendingIntroIds = ids;
+      return;
+    }
+    this.startCharacterIntros(ids);
   }
 
   private startMusic(): void {
@@ -214,44 +246,38 @@ export class AudioDirector {
     return this.voicePlayers;
   }
 
-  private loadVoiceClip(audio: HTMLAudioElement, voiceId: VoiceId, clipId: string): void {
-    this.setAudioSource(
-      audio,
-      `voice:${voiceId}/${clipId}`,
-      assetUrl(`voice/${voiceId}/${clipId}.wav?v=${VOICE_ASSET_VERSION}`),
-    );
-  }
-
-  private announce(clipIds: readonly string[], voiceId: VoiceId): void {
-    if (
-      !this.unlocked ||
-      !this.settings.voice ||
-      clipIds.length === 0 ||
-      typeof Audio === "undefined"
-    ) {
-      return;
-    }
+  private playVoiceTracks(
+    tracks: readonly VoiceTrack[],
+    onFinished?: () => void,
+  ): void {
     const run = ++this.voiceRun;
     this.stopCurrentVoice();
-    const players = this.ensureVoicePlayers(Math.min(2, clipIds.length));
+    if (tracks.length === 0) {
+      onFinished?.();
+      return;
+    }
+    const players = this.ensureVoicePlayers(Math.min(2, tracks.length));
 
     const loadAt = (index: number): void => {
-      const clipId = clipIds[index];
-      if (clipId === undefined || players.length === 0) return;
+      const track = tracks[index];
+      if (!track || players.length === 0) return;
       const audio = players[index % players.length]!;
-      this.loadVoiceClip(audio, voiceId, clipId);
+      this.setAudioSource(audio, track.key, track.url);
     };
 
-    // 先把整段播报的前两个片段加载好，避免“对/三张”播放完后才去请求点数文件。
-    // 两个播放器轮流复用；以后即使增加到三段，也只会用这两个元素。
+    // 先把整段播报的前两个片段加载好，避免第一段播完后才请求第二段。
+    // 两个播放器轮流复用；普通播报和开场白都不会增加媒体元素数量。
     loadAt(0);
     loadAt(1);
 
     const playAt = (index: number): void => {
-      const clipId = clipIds[index];
-      if (clipId === undefined || players.length === 0) return;
+      const track = tracks[index];
+      if (!track || players.length === 0) {
+        if (run === this.voiceRun) onFinished?.();
+        return;
+      }
       const audio = players[index % players.length]!;
-      this.loadVoiceClip(audio, voiceId, clipId);
+      this.setAudioSource(audio, track.key, track.url);
       const goNext = (): void => {
         if (run === this.voiceRun) playAt(index + 1);
       };
@@ -269,6 +295,54 @@ export class AudioDirector {
     };
 
     playAt(0);
+  }
+
+  private announce(clipIds: readonly string[], voiceId: VoiceId): void {
+    if (
+      !this.unlocked ||
+      !this.settings.voice ||
+      clipIds.length === 0 ||
+      typeof Audio === "undefined" ||
+      this.introActive
+    ) {
+      return;
+    }
+    const tracks = clipIds.map((clipId) => ({
+      key: `voice:${voiceId}/${clipId}`,
+      url: assetUrl(`voice/${voiceId}/${clipId}.wav?v=${VOICE_ASSET_VERSION}`),
+    }));
+    this.playVoiceTracks(tracks);
+  }
+
+  private startCharacterIntros(introIds: readonly string[]): void {
+    if (
+      !this.unlocked ||
+      !this.settings.voice ||
+      typeof Audio === "undefined" ||
+      introIds.length === 0
+    ) {
+      return;
+    }
+    const tracks = introIds.slice(0, 2).map((id) => ({
+      key: `intro:${id}`,
+      url: assetUrl(`voice/intro/${id}.wav?v=${INTRO_ASSET_VERSION}`),
+    }));
+    this.clearIntroTimer();
+    this.introActive = true;
+    this.playVoiceTracks(tracks, () => {
+      this.introActive = false;
+      this.clearIntroTimer();
+    });
+    this.introTimer = setTimeout(() => {
+      if (this.introActive) this.stopVoice();
+    }, INTRO_SAFETY_MS);
+  }
+
+  private clearIntroTimer(): void {
+    if (this.introTimer !== null) {
+      clearTimeout(this.introTimer);
+      this.introTimer = null;
+    }
   }
 
   private stopCurrentVoice(): void {

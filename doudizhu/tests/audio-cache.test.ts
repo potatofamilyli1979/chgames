@@ -107,6 +107,46 @@ describe("音效与语音使用固定媒体元素", () => {
     expect(FakeAudio.created).toBe(3);
   });
 
+  it("开场白按角色顺序播放，播放期间普通播报让位", () => {
+    vi.stubGlobal("Audio", FakeAudio);
+    const director = makeDirector(true, false);
+    director.playCharacterIntros(["songjiang", "likui"]);
+    expect(FakeAudio.created).toBe(3); // BGM + 两个语音播放器
+    const first = FakeAudio.instances[1]!;
+    const second = FakeAudio.instances[2]!;
+    expect(first.src).toContain("voice/intro/songjiang.wav");
+    expect(second.src).toContain("voice/intro/likui.wav");
+    expect(first.playCalls).toBe(1);
+    expect(second.playCalls).toBe(0);
+
+    // 开场白还没播完时，普通牌型播报不应打断第二句。
+    director.playPattern(parsePattern(c(3))!, "tide");
+    expect(first.playCalls + second.playCalls).toBe(1);
+
+    first.onended?.();
+    expect(second.playCalls).toBe(1);
+    second.onended?.();
+
+    // 两句结束后普通播报恢复。
+    director.playPattern(parsePattern(c(3))!, "tide");
+    expect(first.playCalls + second.playCalls).toBe(3);
+  });
+
+  it("音频尚未解锁时先记住开场白，首次手势后播放", () => {
+    vi.stubGlobal("Audio", FakeAudio);
+    FakeAudio.created = 0;
+    FakeAudio.instances = [];
+    const director = new AudioDirector();
+    director.configure(settings({ voice: true }));
+    director.playCharacterIntros(["songjiang", "likui"]);
+    // 只创建了 BGM；语音要等首次手势解锁后再创建/播放。
+    expect(FakeAudio.created).toBe(1);
+    director.unlock();
+    expect(FakeAudio.created).toBe(3);
+    expect(FakeAudio.instances[1]!.playCalls).toBe(1);
+    director.stopVoice();
+  });
+
   it("播放再多不同音效也只创建一个音效播放器", () => {
     vi.stubGlobal("Audio", FakeAudio);
     const director = makeDirector(false, true);
