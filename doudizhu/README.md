@@ -177,7 +177,7 @@ python3.13 -m venv .venv
 node scripts/trim-voice-silence.mjs wusong linchong
 ```
 
-- 角色声线的配音方案保存在 `scripts/generate-azure-character-voices.py`（`--humans` 时也包含人类两套）；`pass` / `no_double` / `double` 使用该角色单独的情绪风格。生成后可以按角色目录运行 `node scripts/trim-voice-silence.mjs <角色id...>`；不传参数则会裁 `public/voice` 下所有目录（包括基础词和出场白，谨慎使用）。Azure 脚本会写入运行时 WAV，语音文件 URL 带版本参数；替换内容后如外部服务器缓存旧文件，需要提高 `src/audio/audio.ts` 中的 `VOICE_ASSET_VERSION`。
+- 角色声线的配音方案保存在 `scripts/generate-azure-character-voices.py`（`--humans` 时也包含人类两套；王婆使用 XiaomoNeural 的 `SeniorFemale` 老年女声角色）；`pass` / `no_double` / `double` 使用该角色单独的情绪风格。生成后可以按角色目录运行 `node scripts/trim-voice-silence.mjs <角色id...>`；不传参数则会裁 `public/voice` 下所有目录（包括基础词和出场白，谨慎使用）。Azure 脚本会写入运行时 WAV，语音文件 URL 带版本参数；替换内容后如外部服务器缓存旧文件，需要提高 `src/audio/audio.ts` 中的 `VOICE_ASSET_VERSION`。
 - 旧版 DeepSeek 男/女声脚本仍保留（`pnpm voice:generate`、`scripts/generate-voice.mjs`），但运行会把人类 tide/stella 覆盖成上一版“暗潮/海星”音色；当前不再推荐使用。
 - 语音文件 URL 带有版本参数；替换语音内容后如果外部服务器缓存了旧文件，需要提高 `src/audio/audio.ts` 中的 `VOICE_ASSET_VERSION`。
 - `.env.local`、`.env` 已被 git 忽略，API Key 不会进入仓库；`.venv/` 也不会提交。语音文件已经提交，普通运行游戏不需要执行上面的步骤。

@@ -93,8 +93,9 @@ CAST = {
         "rate": "-5%", "pitch": "+3%", "pass_style": "sad", "double_style": "cheerful",
     },
     "wangpo": {
-        "name": "王婆", "voice": "zh-CN-XiaozhenNeural", "style": "cheerful",
-        "rate": "-8%", "pitch": "-6%", "pass_style": "sad", "double_style": "cheerful",
+        "name": "王婆", "voice": "zh-CN-XiaomoNeural", "role": "SeniorFemale",
+        "style": "cheerful", "rate": "-8%", "pitch": "-6%",
+        "pass_style": "sad", "double_style": "cheerful",
     },
     "yanpoxi": {
         "name": "阎婆惜", "voice": "zh-CN-XiaomengNeural", "style": "chat",
@@ -171,9 +172,11 @@ def synthesize(env: dict[str, str], character_id: str, clip_id: str, text: str,
         style = cfg["pass_style"]
     else:
         style = cfg["style"]
+    role = cfg.get("role")
+    role_attr = f' role="{role}"' if role else ""
     ssml = f'''<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="http://www.w3.org/2001/mstts" xml:lang="zh-CN">
   <voice name="{cfg['voice']}">
-    <mstts:express-as style="{style}">
+    <mstts:express-as style="{style}"{role_attr}>
       <prosody rate="{cfg['rate']}" pitch="{cfg['pitch']}">{speech_text(text)}</prosody>
     </mstts:express-as>
   </voice>
