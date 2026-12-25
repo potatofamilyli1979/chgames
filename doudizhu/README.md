@@ -106,10 +106,10 @@ Linux 桌面端使用 X11/XWayland 后端运行 Tauri，但保持 WebKit 的合�
 - 人物池：宋江、李逵、武松、林冲、鲁智深、时迁、吴用、武大郎、孙二娘、扈三娘、潘金莲、王婆、顾大嫂、阎婆惜、李师师，共 15 人，其中 7 位女性。
 - 两个 AI 对手按名字显示各自的**角色大头像**；人类玩家“你”暂时继续使用**地主/农民头像**。叫分还没结束时，角色头像已经显示，身份标签和牌背颜色等待确定地主后切换。
 - 两个对手和下方“你”的信息卡都显示头像、当前积分（剩余分数）和胜/负场数。
-- 人类玩家的地主/农民头像为 256×256 透明 PNG，替换时覆盖 `public/avatars/landlord.png`、`public/avatars/farmer.png` 即可。15 位角色的原始头像放在 `sources/avatars/`（1024×1024 透明 PNG）；运行图由 `pnpm avatar:optimize` 生成到 `public/avatars/characters/`（512×512 WebP，保留透明通道）。应用图标已生成到 `src-tauri/icons/`，网页图标是 `public/favicon.png` 与 `public/apple-touch-icon.png`。
+- 人类玩家的地主/农民头像为 256×256 透明 PNG，替换时覆盖 `public/avatars/landlord.png`、`public/avatars/farmer.png` 即可。15 位角色的原始头像放在 `sources/avatars/`（1024×1024 PNG，墨绿色不透明背景）；运行图由 `pnpm avatar:optimize` 生成到 `public/avatars/characters/`（512×512 WebP，不透明背景）。应用图标已生成到 `src-tauri/icons/`，网页图标是 `public/favicon.png` 与 `public/apple-touch-icon.png`。
 - 扑克牌正面使用公开领域 / CC0 的标准扑克牌素材（来源见 `public/cards/CREDITS.md`）：数字牌 2–10 是标准和花色点数排布（10 为上五下五），A 是一颗大花色，J、Q、K 是传统双向人物牌，大小王是 JOKER 王冠牌；左上和右下有倒置的双角标。运行时使用由原始 SVG 导出的 320×448 WebP 牌面，以加快首次加载；原始 SVG 仍保留。
 - 桌面界面中手牌、出牌、底牌和牌堆统一按原尺寸放大 50%（例如手牌 66×93 → 99×139.5 CSS 像素），手牌和出牌间距同步调整；样式中的 `--card-scale: 1.5` 是统一倍率。
-- 牌背是纯 CSS 绘制的菱格纹和内框，不依赖图片资源，也不叠加文字标记；地主牌背为红色，农民牌背为蓝色。界面和音效仍由本项目自制；背景音乐由使用者提供并压缩为 MP3。地主/农民头像、15 位角色头像、桌面图标和顶栏徽章使用使用者提供的透明 PNG。
+- 牌背是纯 CSS 绘制的菱格纹和内框，不依赖图片资源，也不叠加文字标记；地主牌背为红色，农民牌背为蓝色。界面和音效仍由本项目自制；背景音乐由使用者提供并压缩为 MP3。地主/农民头像、桌面图标和顶栏徽章使用使用者提供的透明 PNG；15 位角色头像使用使用者提供的墨绿色背景 PNG。
 
 ## 规则约定
 
@@ -242,7 +242,7 @@ public/avatars/ 地主/农民 PNG 头像；characters/ 为 15 张 512×512 WebP 
 public/         网页 favicon、顶栏 app-icon 与 apple-touch-icon PNG
 public/cards/   标准 54 张 WebP 牌面、原始 SVG、CC0 许可与来源说明
 sounds/         使用者提供的背景音乐源文件 bg.wav（不进入构建）；出场白/ 与 likui/ 为本地源文件/备份（不进 git、不进入构建）
-sources/avatars/ 15 位角色的 1024×1024 透明 PNG 头像原图（不进入构建）
+sources/avatars/ 15 位角色的 1024×1024 墨绿色背景 PNG 头像原图（不进入构建）
 tests/          规则、积分、App 状态、机器人、语音资源、界面渲染与整局模拟测试
 scripts/
   generate-audio.py  生成 15 个音效的 Python 脚本

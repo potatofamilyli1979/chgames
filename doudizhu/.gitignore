@@ -34,3 +34,5 @@ sounds/azure_voices_human/
 
 # Python 生成脚本的缓存
 __pycache__/
+
+sounds/avatars_green/
