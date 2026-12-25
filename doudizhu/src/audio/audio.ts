@@ -59,7 +59,7 @@ const SFX_BY_PATTERN: Partial<Record<Pattern["type"], SfxName>> = {
 const MUSIC_VOLUME = 0.3;
 const VOICE_VOLUME = 0.95;
 // 语音文件会被重新裁剪；加版本参数避免旧的 7 天浏览器缓存继续播放长停顿版本。
-const VOICE_ASSET_VERSION = "8";
+const VOICE_ASSET_VERSION = "9";
 const INTRO_ASSET_VERSION = "1";
 // 两个出场白最长约 10 秒；超时只是防止事件丢失时普通播报被永久挡住。
 const INTRO_SAFETY_MS = 15_000;

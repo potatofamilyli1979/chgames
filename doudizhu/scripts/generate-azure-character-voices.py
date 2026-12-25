@@ -53,8 +53,8 @@ CAST = {
         "double_style": "narration-professional",
     },
     "wusong": {
-        "name": "武松", "voice": "zh-CN-YunxiNeural", "style": "serious",
-        "rate": "+4%", "pitch": "-1%", "pass_style": "serious", "double_style": "serious",
+        "name": "武松", "voice": "zh-CN-YunzeNeural", "style": "serious",
+        "rate": "+2%", "pitch": "-4%", "pass_style": "serious", "double_style": "serious",
     },
     "linchong": {
         "name": "林冲", "voice": "zh-CN-YunyeNeural", "style": "serious",
