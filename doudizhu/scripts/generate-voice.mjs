@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 /**
- * 用 DeepSeek TTS 预生成固定词语音文件。
+ * 旧版：用 DeepSeek TTS 生成人类 tide/stella 固定词语音。
+ *
+ * 当前人类和全部 AI 角色的固定词已改由 Azure AI Speech 生成；运行本脚本会把
+ * public/voice/tide 和 stella 覆盖成旧版“暗潮/海星”音色，仅在需要恢复旧音色时使用。
+ * 当前推荐方式见 scripts/generate-azure-character-voices.py。
  *
  * 语音文件只在需要重新生成时才调用 API；游戏运行时只播放本地 WAV，离线可用。
  *

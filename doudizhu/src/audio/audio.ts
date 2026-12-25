@@ -59,7 +59,7 @@ const SFX_BY_PATTERN: Partial<Record<Pattern["type"], SfxName>> = {
 const MUSIC_VOLUME = 0.3;
 const VOICE_VOLUME = 0.95;
 // 语音文件会被重新裁剪；加版本参数避免旧的 7 天浏览器缓存继续播放长停顿版本。
-const VOICE_ASSET_VERSION = "3";
+const VOICE_ASSET_VERSION = "4";
 const INTRO_ASSET_VERSION = "1";
 // 两个出场白最长约 10 秒；超时只是防止事件丢失时普通播报被永久挡住。
 const INTRO_SAFETY_MS = 15_000;
@@ -78,7 +78,7 @@ function assetUrl(path: string): string {
  * 所有声音都由本地文件播放，不依赖网络或 WebAudio 支持：
  *   /audio/bgm.mp3            背景音乐（使用者提供的 bg.wav 压缩版）
  *   /audio/*.wav              发牌、音效
- *   /voice/<voice>/*.wav      固定词语音（DeepSeek TTS 预生成）
+ *   /voice/<voice>/*.wav      固定词语音（Azure AI Speech 预生成；李逵为用户提供）
  */
 export class AudioDirector {
   private settings: AudioSettings = { ...DEFAULT_AUDIO_SETTINGS };

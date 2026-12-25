@@ -156,32 +156,28 @@ Linux 桌面端使用 X11/XWayland 后端运行 Tauri，但保持 WebKit 的合�
 - 顶栏「声音」面板可以分别开关 **背景音乐 / 打牌音效 / 人声播报**。在「我的声音」里可以为人类玩家选择 **男声 · 暗潮** 或 **女声 · 海星**；两个 AI 玩家各用自己角色的专属声线（15 个角色各一套 42 条牌桌语音）。这些设置保存在浏览器 localStorage 中。
 - 浏览器和 WebView 通常禁止无手势自动播放，所以**第一次点击或按键后**才开始播放声音。
 - 音效、语音和背景音乐使用固定数量的媒体播放器：背景音乐 1 个、打牌音效 1 个、人声最多 2 个。普通播报和两句角色出场白都复用这两个人声播放器。不再按点数/牌型缓存独立的 `Audio` 元素，避免长牌局中媒体管线、MPRIS 和内存随局数增长。
-- **固定词语音**全部预生成并保存为文件，游戏运行时只播放本地文件，不调用网络、也不需要 API Key。人类的两套声音在 `public/voice/tide/` 和 `public/voice/stella/`（DeepSeek TTS）；15 位 AI 角色的专属牌桌语音在 `public/voice/<角色id>/`（Azure AI Speech，李逵使用 `sounds/likui/` 提供的现成整套）。文本清单在 `src/audio/voice-lines.json`。
+- **固定词语音**全部预生成并保存为文件，游戏运行时只播放本地文件，不调用网络、也不需要 API Key。人类的两套声音在 `public/voice/tide/` 和 `public/voice/stella/`；15 位 AI 角色的专属牌桌语音在 `public/voice/<角色id>/`。当前这些固定词语音都由 Azure AI Speech 生成，李逵使用 `sounds/likui/` 提供的现成整套。文本清单在 `src/audio/voice-lines.json`。
 - **角色出场白**：15 位水浒角色各有一句出场白，运行时文件在 `public/voice/intro/<角色id>.wav`。每局开局按 1 号、2 号机器人的顺序各播放一次；人类“你”没有出场白。“下一局”和“重新开局”算新一局；对局中因无人叫分而重新发牌不重播。出场白受“人声播报”开关控制；音频尚未解锁时会在玩家首次点击/按键后开始。出场白播放期间普通牌型/加倍播报会让位，发牌和牌型音效仍正常播放，避免第二句被中途打断。
 - 出场白源文件保存在 `sounds/出场白/` 作为本地备份，该目录已被 git 忽略，不进入仓库；游戏实际使用的是 `public/voice/intro/` 下的副本。角色 id 与角色头像共用 `src/characters.ts` 的 `WATER_MARGIN_ASSET_IDS`。
+- 人类男声 `tide`（界面名“暗潮”）改用 Azure 云希声线，压低音高后偏年轻、低磁；女声 `stella`（界面名“海星”）使用 Azure 晓双声线，压低音高后偏年轻、磁性。两者都使用自然的 chat 风格。
 - 地主选择加倍/不加倍时也会用对应的玩家声音播报；人类男女声各 42 个文件，15 个 AI 角色也各 42 个文件（共 630 个角色语音）；对子从「对三」到「对二」都是单独的整词录音，不再拼接「对」和点数。人类玩家始终用「我的声音」设置，AI 玩家使用各自角色的专属声线。
 - 语音覆盖了单牌点数（三到二、小王、大王；A 读作「尖」）、对子整词（「对三」到「对二」，对 A 读作「对尖」）、「三个」前缀，以及三带一、三带对、顺子、连对、飞机、飞机带翅膀、四带二、四带两对、炸弹、王炸、不出、加倍、不加倍等固定词。J、Q 按斗地主习惯读作「勾」「圈」。
-- 语音清单可以继续扩展：改 `src/audio/voice-lines.json` 和 `src/audio/voice.ts` 的映射，然后重新生成：
+- 语音清单可以继续扩展：改 `src/audio/voice-lines.json` 和 `src/audio/voice.ts` 的映射，然后重新生成。当前固定词语音全部由 Azure AI Speech 生成：
 
 ```bash
 cp .env.example .env.local
-# 编辑 .env.local，填入 DEEPSEEK_API_KEY=...
-pnpm voice:generate --force                    # 人类男声和女声
-pnpm voice:generate --voice tide --force       # 只生成人类男声
-```
-
-- Azure 角色语音（其余 14 位角色；李逵使用用户提供的整套）：
-
-```bash
-# 在 .env.local 里填 AZURE_SPEECH_KEY 和 AZURE_SPEECH_REGION
+# 编辑 .env.local，填入 AZURE_SPEECH_KEY 和 AZURE_SPEECH_REGION
 python3.13 -m venv .venv
 .venv/bin/pip install azure-cognitiveservices-speech
-.venv/bin/python scripts/generate-azure-character-voices.py
-# 只重新生成部分角色：--characters wusong,linchong
+.venv/bin/python scripts/generate-azure-character-voices.py             # 14 个 AI 角色（李逵除外）
+.venv/bin/python scripts/generate-azure-character-voices.py --humans    # 再生成人类 tide/stella 两套
+.venv/bin/python scripts/generate-azure-character-voices.py --characters wusong,linchong
+.venv/bin/python scripts/generate-azure-character-voices.py --characters tide,stella
 node scripts/trim-voice-silence.mjs wusong linchong
 ```
 
-- 角色声线的配音方案保存在 `scripts/generate-azure-character-voices.py`；`pass` / `no_double` / `double` 使用该角色单独的情绪风格。生成后可以按角色目录运行 `node scripts/trim-voice-silence.mjs <角色id...>`；不传参数则会裁 `public/voice` 下所有目录（包括基础词和出场白，谨慎使用）。DeepSeek 和 Azure 脚本都会写入运行时 WAV，语音文件 URL 带版本参数；替换内容后如外部服务器缓存旧文件，需要提高 `src/audio/audio.ts` 中的 `VOICE_ASSET_VERSION`。
+- 角色声线的配音方案保存在 `scripts/generate-azure-character-voices.py`（`--humans` 时也包含人类两套）；`pass` / `no_double` / `double` 使用该角色单独的情绪风格。生成后可以按角色目录运行 `node scripts/trim-voice-silence.mjs <角色id...>`；不传参数则会裁 `public/voice` 下所有目录（包括基础词和出场白，谨慎使用）。Azure 脚本会写入运行时 WAV，语音文件 URL 带版本参数；替换内容后如外部服务器缓存旧文件，需要提高 `src/audio/audio.ts` 中的 `VOICE_ASSET_VERSION`。
+- 旧版 DeepSeek 男/女声脚本仍保留（`pnpm voice:generate`、`scripts/generate-voice.mjs`），但运行会把人类 tide/stella 覆盖成上一版“暗潮/海星”音色；当前不再推荐使用。
 - 语音文件 URL 带有版本参数；替换语音内容后如果外部服务器缓存了旧文件，需要提高 `src/audio/audio.ts` 中的 `VOICE_ASSET_VERSION`。
 - `.env.local`、`.env` 已被 git 忽略，API Key 不会进入仓库；`.venv/` 也不会提交。语音文件已经提交，普通运行游戏不需要执行上面的步骤。
 - 音效可以用 `pnpm audio:generate` 重新生成，需要 Python 3、numpy、scipy；BGM 用 `pnpm bgm:compress` 从 `sounds/bg.wav` 重新压缩，需要 ffmpeg。生成文件同样在仓库中。
@@ -250,8 +246,8 @@ scripts/
   generate-audio.py  生成 15 个音效的 Python 脚本
   optimize-character-avatars.py 把 sources/avatars 原图导出为运行时 512 WebP
   compress-bgm.sh   把 sounds/bg.wav 压成 MP3 的脚本
-  generate-voice.mjs 用 DeepSeek TTS 生成人类男/女声固定词语音
-  generate-azure-character-voices.py 用 Azure AI Speech 生成 AI 角色专属语音
+  generate-voice.mjs 旧版：用 DeepSeek TTS 生成人类男/女声固定词语音
+  generate-azure-character-voices.py 用 Azure AI Speech 生成角色/人类固定词语音
   trim-voice-silence.mjs 批量裁掉已有语音文件的首尾静音
   wav-trim.mjs       WAV 首尾静音检测与裁剪工具
   e2e-cdp.mjs        可选：连 Chrome 自动打一局
@@ -322,6 +318,6 @@ pnpm e2e
 
 ## 依赖与素材
 
-运行时/构建依赖均可商用：React（MIT）、Tauri（MIT / Apache-2.0）、Vite（MIT）、Vitest（MIT）。本项目没有引入 AGPL 依赖。扑克牌正面采用 [AustinGabriel/Public-Domain-and-CC0-Playing-Cards](https://github.com/AustinGabriel/Public-Domain-and-CC0-Playing-Cards) 的公开领域 / CC0 标准牌面，文件和许可说明在本项目 `public/cards/` 目录；运行时 WebP 由这些 CC0 SVG 导出；牌背和音效是用 SVG/CSS 或 Python 自行生成/制作的；背景音乐由项目使用者提供并压缩为 MP3；地主/农民头像、桌面图标和网页 favicon 由项目使用者用即梦生成并提供，15 位角色头像由项目使用者生成并提供；使用授权请按对应素材/工具的服务条款确认；固定词语音由 DeepSeek TTS 生成，协议与使用范围请以 DeepSeek 的服务条款为准。
+运行时/构建依赖均可商用：React（MIT）、Tauri（MIT / Apache-2.0）、Vite（MIT）、Vitest（MIT）。本项目没有引入 AGPL 依赖。扑克牌正面采用 [AustinGabriel/Public-Domain-and-CC0-Playing-Cards](https://github.com/AustinGabriel/Public-Domain-and-CC0-Playing-Cards) 的公开领域 / CC0 标准牌面，文件和许可说明在本项目 `public/cards/` 目录；运行时 WebP 由这些 CC0 SVG 导出；牌背和音效是用 SVG/CSS 或 Python 自行生成/制作的；背景音乐由项目使用者提供并压缩为 MP3；地主/农民头像、桌面图标和网页 favicon 由项目使用者用即梦生成并提供，15 位角色头像由项目使用者生成并提供；使用授权请按对应素材/工具的服务条款确认；固定词语音由 Azure AI Speech 生成（李逵一套及 15 条角色开场白由项目使用者提供），相关协议与使用范围请以对应服务的条款为准。
 
 项目自身源码的许可证尚未指定，如需公开发布或商业化请自行选择。
