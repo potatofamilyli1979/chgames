@@ -362,6 +362,15 @@ function earlyLeadHighCardCost(context: TacticalContext, option: PlayOption | nu
   return 0;
 }
 
+/**
+ * 最后阶段的拆牌惩罚衰减：剩牌越少，越不应该为了保留三带/顺子/对子而放弃抢牌权。
+ * 5 张以内线性衰减，最低保留 25%。
+ */
+export function splitPenaltyWeightForHandSize(handSize: number): number {
+  if (handSize >= 5) return 1;
+  return 0.25 + 0.75 * (Math.max(0, handSize) / 5);
+}
+
 function weightsFor(context: TacticalContext): ScoreWeights {
   const weights: ScoreWeights = { ...DEFAULT_WEIGHTS };
   if (context.role === "farmer") {
@@ -379,6 +388,7 @@ function weightsFor(context: TacticalContext): ScoreWeights {
     weights.feedRisk *= context.endgameLevel === 2 ? 1.6 : 1.25;
     weights.teammate *= 1.2;
   }
+  weights.split *= splitPenaltyWeightForHandSize(context.view.hand.length);
   return weights;
 }
 
