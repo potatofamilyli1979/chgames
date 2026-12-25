@@ -1,4 +1,9 @@
-import { countRanks, RANK_2 } from "../core/cards";
+import {
+  countRanks,
+  RANK_2,
+  RANK_BIG_JOKER,
+  RANK_SMALL_JOKER,
+} from "../core/cards";
 import type { Action, BidScore, PlayerView } from "../core/engine";
 import { generatePlays } from "../core/generate";
 import { buildContext } from "./context";
@@ -9,6 +14,7 @@ import {
 } from "./evaluation";
 import { HandPlanSolver } from "./handPlan";
 import { handStrength } from "./heuristic";
+import { countHigherCards } from "./memory";
 import { emergencyTeammateOvertake, shouldYieldToTeammate } from "./strategy";
 import { searchCandidates } from "./search";
 import { searchEndgameMinimax, type EndgameSearchOptions } from "./endgame";
@@ -89,6 +95,48 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
   const finishing = evaluated.filter((candidate) => candidate.finish);
   if (finishing.length > 0) return actionOf(pickBest(finishing, rng));
 
+  const opponentsNearlyOut = context.opponents.every(
+    (player) => view.handCounts[player]! <= 3,
+  );
+  const hasRocket =
+    context.beforeCounts[RANK_SMALL_JOKER]! > 0 &&
+    context.beforeCounts[RANK_BIG_JOKER]! > 0;
+
+  // 最后阶段拿到牌权后，优先把“当前最大”的牌打出去，留下最后一手。
+  // 例如 3、2、2 面对对手 5、5、2：先出对 2，再出 3；不能先出 3 把牌权送回去。
+  // 对手 <=3 张时不可能有炸弹，所以只看外面是否还有更高牌；炸弹/王炸本身不拆。
+  if (previous === null && opponentsNearlyOut) {
+    let topRank = -1;
+    for (let rank = context.beforeCounts.length - 1; rank >= 0; rank--) {
+      if (context.beforeCounts[rank]! > 0) {
+        topRank = rank;
+        break;
+      }
+    }
+    const topCount = topRank >= 0 ? context.beforeCounts[topRank]! : 0;
+    const canSplitTop =
+      topRank >= 0 &&
+      topCount < 4 &&
+      !(hasRocket && (topRank === RANK_SMALL_JOKER || topRank === RANK_BIG_JOKER)) &&
+      countHigherCards(context.memory.outstanding, topRank) === 0;
+    if (canSplitTop) {
+      const topLeads = evaluated.filter(
+        (candidate) =>
+          !candidate.pass &&
+          candidate.option !== null &&
+          ["single", "pair", "triple"].includes(candidate.option.pattern.type) &&
+          candidate.option.pattern.mainRank === topRank &&
+          candidate.afterTurns <= 1,
+      );
+      if (topLeads.length > 0) {
+        const chosen = topLeads.reduce((best, candidate) =>
+          candidate.baseScore > best.baseScore ? candidate : best,
+        );
+        return actionOf(chosen);
+      }
+    }
+  }
+
   // 农民默认不压队友：队友 1~2 张、自己在地主下家、或队友出的不是小牌时让牌。
   // 但“地主上家”的农民面对队友的小牌、且队友还没进入残局时，可以按评分顶住，
   // 防止下位地主顺手接走小牌。
@@ -110,6 +158,32 @@ export function choosePlay(view: PlayerView, options: PlayOptions = {}): Action 
         option.pattern.mainRank > best.pattern.mainRank ? option : best,
       );
       return { type: "play", cards: highest.cards };
+    }
+  }
+
+  // 最后阶段争牌权优先于保留牌型：对手都快出完时，如果上一手是对手的
+  // 单牌，而自己手里有一张外面已经没有更大牌的单牌（且对手剩余 ≤3 张，
+  // 不可能藏炸弹），就直接用其中最小的一张抢回牌权。三张/三带/对子/
+  // 飞机都可以拆，但炸弹和王炸不拆。2 和大小王都出完时，三个 A 同理。
+  if (
+    previous !== null &&
+    previous.type === "single" &&
+    context.memory.lastPlayer !== null &&
+    context.opponents.includes(context.memory.lastPlayer) &&
+    opponentsNearlyOut
+  ) {
+    const safeSingles = plays.filter((option) => {
+      if (option.pattern.type !== "single") return false;
+      const rank = option.pattern.mainRank;
+      if (context.beforeCounts[rank]! >= 4) return false;
+      if (hasRocket && (rank === RANK_SMALL_JOKER || rank === RANK_BIG_JOKER)) return false;
+      return countHigherCards(context.memory.outstanding, rank) === 0;
+    });
+    if (safeSingles.length > 0) {
+      const lowest = safeSingles.reduce((best, option) =>
+        option.pattern.mainRank < best.pattern.mainRank ? option : best,
+      );
+      return { type: "play", cards: lowest.cards };
     }
   }
 
