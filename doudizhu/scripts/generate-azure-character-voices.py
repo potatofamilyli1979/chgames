@@ -52,8 +52,8 @@ CAST = {
         "double_style": "narration-professional",
     },
     "wusong": {
-        "name": "武松", "voice": "zh-CN-YunzeNeural", "style": "serious",
-        "rate": "-1%", "pitch": "-6%", "pass_style": "calm", "double_style": "serious",
+        "name": "武松", "voice": "zh-CN-YunxiNeural", "style": "serious",
+        "rate": "+4%", "pitch": "-1%", "pass_style": "serious", "double_style": "serious",
     },
     "linchong": {
         "name": "林冲", "voice": "zh-CN-YunyeNeural", "style": "serious",
@@ -121,6 +121,21 @@ HUMAN_CAST = {
 ALL_CAST = {**CAST, **HUMAN_CAST}
 
 PASS_CLIPS = {"pass", "no_double"}
+
+
+def speech_text(text: str) -> str:
+    """Escape text and force 圈 to quān (first tone) instead of juàn.
+
+    Azure's zh-CN SAPI phone set uses pinyin syllable + tone number. The default
+    lexical reading of 圈 is often juàn in these voices, so both Q clips need the
+    explicit phone. See:
+    https://learn.microsoft.com/azure/ai-services/speech-service/speech-ssml-phonetic-sets#zh-cn
+    """
+    escaped = sx.escape(text)
+    return escaped.replace(
+        "圈",
+        '<phoneme alphabet="sapi" ph="quan 1">圈</phoneme>',
+    )
 DOUBLE_CLIPS = {"double"}
 
 
@@ -159,7 +174,7 @@ def synthesize(env: dict[str, str], character_id: str, clip_id: str, text: str,
     ssml = f'''<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="http://www.w3.org/2001/mstts" xml:lang="zh-CN">
   <voice name="{cfg['voice']}">
     <mstts:express-as style="{style}">
-      <prosody rate="{cfg['rate']}" pitch="{cfg['pitch']}">{sx.escape(text)}</prosody>
+      <prosody rate="{cfg['rate']}" pitch="{cfg['pitch']}">{speech_text(text)}</prosody>
     </mstts:express-as>
   </voice>
 </speak>'''
@@ -179,6 +194,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--characters", default="all", help="逗号分隔的角色 id，或 all")
     parser.add_argument("--humans", action="store_true", help="同时生成人类 tide/stella 两套声音")
+    parser.add_argument("--clips", default="all", help="逗号分隔的片段 id，或 all")
     parser.add_argument("--jobs", type=int, default=4, help="并发合成数（默认 4）")
     args = parser.parse_args()
 
@@ -208,13 +224,31 @@ def main() -> int:
         return 1
 
     lines = json.loads(LINES_PATH.read_text(encoding="utf-8"))
+    requested_clips = (
+        None
+        if args.clips.strip().lower() == "all"
+        else {item.strip() for item in args.clips.split(",") if item.strip()}
+    )
+    valid_clip_ids = {line["id"] for line in lines}
+    if requested_clips is not None:
+        unknown_clips = sorted(requested_clips - valid_clip_ids)
+        if unknown_clips:
+            print(f"忽略未知片段 id: {', '.join(unknown_clips)}", file=sys.stderr)
+        requested_clips &= valid_clip_ids
+        if not requested_clips:
+            print("没有要生成的片段。", file=sys.stderr)
+            return 1
+    selected_lines = [
+        line for line in lines
+        if requested_clips is None or line["id"] in requested_clips
+    ]
     tasks = []
     env = {**os.environ, "AZURE_SPEECH_KEY": key, "AZURE_SPEECH_REGION": region}
     for cid in ids:
         cfg = ALL_CAST[cid]
         out_dir = VOICE_ROOT / cid
         out_dir.mkdir(parents=True, exist_ok=True)
-        for line in lines:
+        for line in selected_lines:
             tasks.append((cid, line["id"], line["text"], cfg, out_dir / f"{line['id']}.wav"))
 
     print(f"生成 {len(tasks)} 个片段：{', '.join(ids)}")

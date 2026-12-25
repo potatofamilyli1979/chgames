@@ -161,7 +161,7 @@ Linux 桌面端使用 X11/XWayland 后端运行 Tauri，但保持 WebKit 的合�
 - 出场白源文件保存在 `sounds/出场白/` 作为本地备份，该目录已被 git 忽略，不进入仓库；游戏实际使用的是 `public/voice/intro/` 下的副本。角色 id 与角色头像共用 `src/characters.ts` 的 `WATER_MARGIN_ASSET_IDS`。
 - 人类男声 `tide`（界面名“暗潮”）改用 Azure 云希声线，压低音高后偏年轻、低磁；女声 `stella`（界面名“海星”）使用 Azure 晓双声线，压低音高后偏年轻、磁性。两者都使用自然的 chat 风格。
 - 地主选择加倍/不加倍时也会用对应的玩家声音播报；人类男女声各 42 个文件，15 个 AI 角色也各 42 个文件（共 630 个角色语音）；对子从「对三」到「对二」都是单独的整词录音，不再拼接「对」和点数。人类玩家始终用「我的声音」设置，AI 玩家使用各自角色的专属声线。
-- 语音覆盖了单牌点数（三到二、小王、大王；A 读作「尖」）、对子整词（「对三」到「对二」，对 A 读作「对尖」）、「三个」前缀，以及三带一、三带对、顺子、连对、飞机、飞机带翅膀、四带二、四带两对、炸弹、王炸、不出、加倍、不加倍等固定词。J、Q 按斗地主习惯读作「勾」「圈」。
+- 语音覆盖了单牌点数（三到二、小王、大王；A 读作「尖」）、对子整词（「对三」到「对二」，对 A 读作「对尖」）、「三个」前缀，以及三带一、三带对、顺子、连对、飞机、飞机带翅膀、四带二、四带两对、炸弹、王炸、不出、加倍、不加倍等固定词。J、Q 按斗地主习惯读作「勾」「圈」；Q 用 SSML 音素强制读 quān（一声），避免默认读成 juàn。
 - 语音清单可以继续扩展：改 `src/audio/voice-lines.json` 和 `src/audio/voice.ts` 的映射，然后重新生成。当前固定词语音全部由 Azure AI Speech 生成：
 
 ```bash
@@ -173,6 +173,7 @@ python3.13 -m venv .venv
 .venv/bin/python scripts/generate-azure-character-voices.py --humans    # 再生成人类 tide/stella 两套
 .venv/bin/python scripts/generate-azure-character-voices.py --characters wusong,linchong
 .venv/bin/python scripts/generate-azure-character-voices.py --characters tide,stella
+.venv/bin/python scripts/generate-azure-character-voices.py --clips rank_q,pair_q
 node scripts/trim-voice-silence.mjs wusong linchong
 ```
 
