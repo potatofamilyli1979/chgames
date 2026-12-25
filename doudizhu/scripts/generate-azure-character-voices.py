@@ -43,79 +43,96 @@ ROOT = Path(__file__).resolve().parent.parent
 VOICE_ROOT = ROOT / "public" / "voice"
 LINES_PATH = ROOT / "src" / "audio" / "voice-lines.json"
 
-# 角色音色设计。pass / double / no_double 使用单独风格，其余短语使用 style。
+# 角色音色来自即梦 AI 的 Azure TTS 参数包（sounds/azure_voices，v2）。
+# pass / double / no_double 使用单独风格，其余短语使用 style。
+# 王婆：v2 给的是 Xiaorui + role，但 Xiaorui 不支持 role；改为唯一支持 role 的
+# Xiaomo + SeniorFemale，否则会失去老人声。
+# 人类 player_m / player_f 对应游戏内部 tide / stella。
 # 李逵使用 sounds/likui/ 里已经制作好的一整套，不在此脚本中生成。
 CAST = {
     "songjiang": {
         "name": "宋江", "voice": "zh-CN-YunyangNeural", "style": "narration-professional",
-        "rate": "-6%", "pitch": "-2%", "pass_style": "narration-professional",
-        "double_style": "narration-professional",
+        "style_degree": "1.2", "rate": "-5%", "pitch": "0Hz",
+        "pass_style": "narration-professional", "double_style": "newscast-casual",
     },
     "wusong": {
         "name": "武松", "voice": "zh-CN-YunxiNeural", "style": "serious",
-        "rate": "+4%", "pitch": "-1%", "pass_style": "serious", "double_style": "serious",
+        "style_degree": "1.2", "rate": "+5%", "pitch": "0Hz",
+        "pass_style": "serious", "double_style": "cheerful",
     },
     "linchong": {
-        "name": "林冲", "voice": "zh-CN-YunyeNeural", "style": "serious",
-        "rate": "-5%", "pitch": "-5%", "pass_style": "calm", "double_style": "serious",
+        "name": "林冲", "voice": "zh-CN-YunzeNeural", "style": "serious",
+        "style_degree": "1.0", "rate": "-5%", "pitch": "-10Hz",
+        "pass_style": "serious", "double_style": "serious",
     },
     "luzhishen": {
-        "name": "鲁智深", "voice": "zh-CN-YunjianNeural", "style": "cheerful",
-        "rate": "-2%", "pitch": "-8%", "pass_style": "disgruntled", "double_style": "cheerful",
+        "name": "鲁智深", "voice": "zh-CN-YunjianNeural", "style": "sports-commentary-excited",
+        "style_degree": "1.5", "rate": "+10%", "pitch": "+5Hz",
+        "pass_style": "sports-commentary-excited", "double_style": "sports-commentary-excited",
     },
     "shiqian": {
-        "name": "时迁", "voice": "zh-CN-YunxiaNeural", "style": "cheerful",
-        "rate": "+8%", "pitch": "+8%", "pass_style": "fearful", "double_style": "cheerful",
+        "name": "时迁", "voice": "zh-CN-YunxiaNeural", "style": "calm",
+        "style_degree": "1.4", "rate": "+10%", "pitch": "+15Hz",
+        "pass_style": "fearful", "double_style": "cheerful",
     },
     "wuyong": {
-        "name": "吴用", "voice": "zh-CN-YunfengNeural", "style": "cheerful",
-        "rate": "-5%", "pitch": "+2%", "pass_style": "serious", "double_style": "cheerful",
+        "name": "吴用", "voice": "zh-CN-YunfengNeural", "style": "serious",
+        "style_degree": "1.0", "rate": "-10%", "pitch": "0Hz",
+        "pass_style": "serious", "double_style": "cheerful",
     },
     "wudalang": {
-        "name": "武大郎", "voice": "zh-CN-YunhaoNeural", "style": "advertisement-upbeat",
-        "rate": "+6%", "pitch": "+10%", "pass_style": "advertisement-upbeat",
-        "double_style": "advertisement-upbeat",
+        "name": "武大郎", "voice": "zh-CN-YunyeNeural", "style": "calm",
+        "style_degree": "1.0", "rate": "-5%", "pitch": "-5Hz",
+        "pass_style": "fearful", "double_style": "fearful",
     },
     "sunerniang": {
-        "name": "孙二娘", "voice": "zh-CN-XiaoyiNeural", "style": "cheerful",
-        "rate": "+4%", "pitch": "-2%", "pass_style": "disgruntled", "double_style": "cheerful",
+        "name": "孙二娘", "voice": "zh-CN-XiaoruiNeural", "style": "calm",
+        "style_degree": "1.3", "rate": "+5%", "pitch": "0Hz",
+        "pass_style": "sad", "double_style": "angry",
     },
     "husanniang": {
-        "name": "扈三娘", "voice": "zh-CN-XiaoxiaoNeural", "style": "cheerful",
-        "rate": "+2%", "pitch": "0%", "pass_style": "serious", "double_style": "excited",
+        "name": "扈三娘", "voice": "zh-CN-XiaochenNeural", "style": "livecommercial",
+        "style_degree": "1.2", "rate": "0%", "pitch": "+5Hz",
+        "pass_style": "livecommercial", "double_style": "livecommercial",
     },
     "gudasao": {
-        "name": "顾大嫂", "voice": "zh-CN-XiaoruiNeural", "style": "angry",
-        "rate": "+5%", "pitch": "-4%", "pass_style": "angry", "double_style": "angry",
+        "name": "顾大嫂", "voice": "zh-CN-XiaomoNeural", "style": "angry",
+        "style_degree": "1.5", "rate": "+10%", "pitch": "-5Hz",
+        "pass_style": "angry", "double_style": "angry",
     },
     "panjinlian": {
-        "name": "潘金莲", "voice": "zh-CN-XiaomoNeural", "style": "affectionate",
-        "rate": "-5%", "pitch": "+3%", "pass_style": "sad", "double_style": "cheerful",
+        "name": "潘金莲", "voice": "zh-CN-XiaoxiaoNeural", "style": "whispering",
+        "style_degree": "1.5", "rate": "-15%", "pitch": "+15Hz",
+        "pass_style": "sad", "double_style": "cheerful",
     },
     "wangpo": {
         "name": "王婆", "voice": "zh-CN-XiaomoNeural", "role": "SeniorFemale",
-        "style": "cheerful", "rate": "-8%", "pitch": "-6%",
-        "pass_style": "sad", "double_style": "cheerful",
+        "style": "calm", "style_degree": "1.4", "rate": "-10%", "pitch": "-10Hz",
+        "pass_style": "sad", "double_style": "angry",
     },
     "yanpoxi": {
-        "name": "阎婆惜", "voice": "zh-CN-XiaomengNeural", "style": "chat",
-        "rate": "+4%", "pitch": "+4%", "pass_style": "chat", "double_style": "chat",
+        "name": "阎婆惜", "voice": "zh-CN-XiaoyiNeural", "style": "cheerful",
+        "style_degree": "1.3", "rate": "+5%", "pitch": "+20Hz",
+        "pass_style": "cheerful", "double_style": "cheerful",
     },
     "lishishi": {
-        "name": "李师师", "voice": "zh-CN-XiaohanNeural", "style": "gentle",
-        "rate": "-5%", "pitch": "+2%", "pass_style": "sad", "double_style": "gentle",
+        "name": "李师师", "voice": "zh-CN-XiaomengNeural", "style": "chat",
+        "style_degree": "1.2", "rate": "-15%", "pitch": "0Hz",
+        "pass_style": "chat", "double_style": "chat",
     },
 }
 
 # 人类“你”的男声/女声。tide 和 stella 是既有 voiceId，只换音频内容。
 HUMAN_CAST = {
     "tide": {
-        "name": "你·男声", "voice": "zh-CN-YunxiNeural", "style": "chat",
-        "rate": "-2%", "pitch": "-3%", "pass_style": "chat", "double_style": "chat",
+        "name": "你·男声", "voice": "zh-CN-YunxiNeural", "style": "cheerful",
+        "style_degree": "1.3", "rate": "+5%", "pitch": "+5Hz",
+        "pass_style": "serious", "double_style": "cheerful",
     },
     "stella": {
-        "name": "你·女声", "voice": "zh-CN-XiaoshuangNeural", "style": "chat",
-        "rate": "-2%", "pitch": "-4%", "pass_style": "chat", "double_style": "chat",
+        "name": "你·女声", "voice": "zh-CN-XiaoyiNeural", "style": "cheerful",
+        "style_degree": "1.3", "rate": "+5%", "pitch": "+15Hz",
+        "pass_style": "cheerful", "double_style": "cheerful",
     },
 }
 
@@ -174,9 +191,11 @@ def synthesize(env: dict[str, str], character_id: str, clip_id: str, text: str,
         style = cfg["style"]
     role = cfg.get("role")
     role_attr = f' role="{role}"' if role else ""
+    degree = cfg.get("style_degree")
+    degree_attr = f' styledegree="{degree}"' if degree else ""
     ssml = f'''<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="http://www.w3.org/2001/mstts" xml:lang="zh-CN">
   <voice name="{cfg['voice']}">
-    <mstts:express-as style="{style}"{role_attr}>
+    <mstts:express-as style="{style}"{role_attr}{degree_attr}>
       <prosody rate="{cfg['rate']}" pitch="{cfg['pitch']}">{speech_text(text)}</prosody>
     </mstts:express-as>
   </voice>

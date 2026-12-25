@@ -28,6 +28,8 @@ sounds/出场白/
 
 # 角色语音源文件和试音目录；运行时使用 public/voice/ 下的副本。
 sounds/likui/
+sounds/azure_voices/
+sounds/azure_voices_human/
 .venv/
 
 # Python 生成脚本的缓存
