@@ -31,7 +31,8 @@ pnpm dev           # http://localhost:1420
 
 ```bash
 pnpm test          # Vitest 单元测试与整局机器人模拟
-pnpm build         # 类型检查 + 前端生产构建
+pnpm build         # 类型检查 + 前端生产构建（桌面端/根路径）
+pnpm build:web     # 网页大厅子目录构建，资源 base 为 /doudizhu/
 pnpm tauri build   # 打包桌面应用（在目标系统上构建）
 pnpm tauri build --bundles deb  # 仅 Linux：生成 .deb 安装包
 pnpm bgm:compress  # 可选：把 sounds/bg.wav 压成 public/audio/bgm.mp3
@@ -43,7 +44,7 @@ pnpm cards:mobile     # 可选：重新生成 public/cards/mobile 大角标牌�
 
 ### 作为网页部署
 
-`pnpm build` 生成的 `dist/` 是纯静态文件，不需要后端；可以放到 nginx 等任意静态服务器上，例如：
+`pnpm build` 生成的 `dist/` 是纯静态文件，不需要后端；可以放到 nginx 等任意静态服务器根目录，例如：
 
 ```nginx
 server {
@@ -57,7 +58,20 @@ server {
 }
 ```
 
-`dist/` 内已经包含 `audio/`、`voice/`、`cards/`、`avatars/` 等资源，服务器只需要原样提供这些文件。所有规则、音频和存档都在浏览器本地运行，服务器不保存玩家数据。如果部署在子路径（例如 `/doudizhu/`），需要先设置 Vite 的 `base` 并重新构建。
+`dist/` 内已经包含 `audio/`、`voice/`、`cards/`、`avatars/` 等资源，服务器只需要原样提供这些文件。所有规则、音频和存档都在浏览器本地运行，服务器不保存玩家数据。
+
+如果按“游戏大厅 → 斗地主”的方式部署，首页使用根目录的 `game_lobby/index.html`，斗地主放在 `/doudizhu/` 子目录。此时用 `pnpm build:web` 构建（Vite 的 `base` 为 `/doudizhu/`），把 `dist/` 里的文件放到 `/var/www/chgames/doudizhu/`；本地开发或桌面端继续使用 `pnpm build`（base 为 `/`）：
+
+```nginx
+server {
+    listen 9091;
+    root /var/www/chgames;
+    index index.html;
+
+    location = /doudizhu { return 301 /doudizhu/; }
+    location / { try_files $uri $uri/ =404; }
+}
+```
 
 浏览器首次进入时会显示加载进度，预加载 54 张 320×448 WebP 牌面、15 张角色头像、地主/农民头像和图标，加载完成前不会开始发牌；原始 CC0 SVG 仍保留在 `public/cards/` 供重新导出使用。BGM、音效和语音体积较大，仍按首次使用加载，不阻塞进入牌局；如果希望连音频也一起预加载，需要接受更长的首次等待。
 

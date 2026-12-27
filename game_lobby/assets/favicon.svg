@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="g" cx="35%" cy="28%" r="80%">
+      <stop offset="0" stop-color="#30527f"/>
+      <stop offset="1" stop-color="#0d1b2e"/>
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="29" fill="url(#g)" stroke="#d4af37" stroke-width="4"/>
+  <text x="32" y="43" text-anchor="middle" font-family="STKaiti,KaiTi,'Songti SC',serif" font-size="34" font-weight="700" fill="#f0d88a">棋</text>
+</svg>
