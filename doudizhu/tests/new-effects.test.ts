@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -37,5 +39,16 @@ describe("即梦新特效接入", () => {
     expect(html).toContain("ddz-fw-overlay");
     expect((html.match(/ddz-fw-shell/g) ?? []).length).toBe(5);
     expect((html.match(/ddz-fw-confetti/g) ?? []).length).toBe(22);
+  });
+
+  it("赢牌烟花固定在视口内裁切，并在手机上缩小，避免撑开移动端页面", () => {
+    const css = readFileSync(
+      resolve(process.cwd(), "src/ui/WinFireworksEffect.css"),
+      "utf8",
+    );
+    expect(css).toContain("position: fixed;");
+    expect(css).toContain("overflow: hidden;");
+    expect(css).toContain("scale(calc(var(--ddz-scale) * 0.62))");
+    expect(css).toContain("scale(calc(var(--ddz-scale) * 0.78))");
   });
 });

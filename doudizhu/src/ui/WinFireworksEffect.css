@@ -1,9 +1,11 @@
 .ddz-fw-overlay {
-  position: absolute;
+  position: fixed;
   inset: 0;
   background: transparent;
   pointer-events: none;
-  overflow: visible;
+  /* 礼花/飘带坐标远超桌面视口；固定在视口内裁切，避免手机浏览器把页面滚宽或缩放。 */
+  overflow: hidden;
+  contain: layout paint;
   user-select: none;
   --ddz-scale: 1;
 }
@@ -75,4 +77,17 @@
   14% { opacity: 1; transform: translate3d(calc(var(--sx) + var(--dx) * 0.35), calc(var(--sy) + 36px), 0) rotate(120deg) scale(1.0); }
   74% { opacity: 0.9; transform: translate3d(calc(var(--sx) + var(--dx)), calc(var(--sy) + 270px), 0) rotate(420deg) scale(0.95); }
   100% { opacity: 0; transform: translate3d(calc(var(--sx) + var(--dx) * 1.18), calc(var(--sy) + 390px), 0) rotate(560deg) scale(0.6); }
+}
+
+/* 手机：礼花按触屏尺寸缩小，避免只看到正中间一波被裁切的礼花。 */
+@media (max-width: 760px) {
+  .ddz-fw-anchor {
+    transform: scale(calc(var(--ddz-scale) * 0.62));
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 1000px) {
+  .ddz-fw-anchor {
+    transform: scale(calc(var(--ddz-scale) * 0.78));
+  }
 }

@@ -45,6 +45,7 @@ button {
   height: 100%;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background:
     radial-gradient(1100px 560px at 50% 14%, rgba(82, 176, 126, 0.32), transparent 62%),
     radial-gradient(900px 700px at 50% 118%, rgba(5, 42, 29, 0.85), transparent 70%),
