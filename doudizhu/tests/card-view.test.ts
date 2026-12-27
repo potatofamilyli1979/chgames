@@ -43,6 +43,16 @@ describe("标准牌面素材", () => {
     }
   });
 
+  it("54 张手机大角标牌面都已生成，且是 WebP", () => {
+    for (let card = 0; card < 54; card++) {
+      const file = resolve(process.cwd(), "public/cards/mobile", cardFaceFile(card));
+      expect(existsSync(file), `缺少手机牌面 ${cardFaceFile(card)}`).toBe(true);
+      const bytes = readFileSync(file);
+      expect(bytes.subarray(0, 4).toString("ascii"), `${cardFaceFile(card)} 不是 RIFF`).toBe("RIFF");
+      expect(bytes.subarray(8, 12).toString("ascii"), `${cardFaceFile(card)} 不是 WebP`).toBe("WEBP");
+    }
+  });
+
   it("原始 CC0 SVG 源文件仍保留，供重新导出不同尺寸使用", () => {
     for (let card = 0; card < 54; card++) {
       const source = resolve(
@@ -60,8 +70,10 @@ describe("标准牌面素材", () => {
   });
 
   it("牌面 URL 使用当前 BASE_URL", () => {
-    expect(cardFaceUrl(CARD_10_HEARTS, "/")).toBe("/cards/hearts-10.webp?v=2");
-    expect(cardFaceUrl(CARD_10_HEARTS, "/app/")).toBe("/app/cards/hearts-10.webp?v=2");
+    expect(cardFaceUrl(CARD_10_HEARTS, "/", "desktop")).toBe("/cards/hearts-10.webp?v=2");
+    expect(cardFaceUrl(CARD_10_HEARTS, "/app/", "desktop")).toBe("/app/cards/hearts-10.webp?v=2");
+    expect(cardFaceUrl(CARD_10_HEARTS, "/", "mobile")).toBe("/cards/mobile/hearts-10.webp?v=2");
+    expect(cardFaceUrl(CARD_10_HEARTS, "/app/", "mobile")).toBe("/app/cards/mobile/hearts-10.webp?v=2");
   });
 });
 

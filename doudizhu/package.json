@@ -15,6 +15,7 @@
     "voice:trim": "node scripts/trim-voice-silence.mjs",
     "audio:generate": "python3 scripts/generate-audio.py",
     "avatar:optimize": "python3 scripts/optimize-character-avatars.py",
+    "cards:mobile": "python3 scripts/generate-mobile-card-faces.py",
     "bgm:compress": "bash scripts/compress-bgm.sh",
     "tauri": "tauri"
   },

@@ -34,5 +34,13 @@ describe("移动浏览器适配", () => {
     expect(css).toContain("played-cards--medium");
     expect(css).toContain("played-cards--many");
     expect(app).toContain("onPointerDown={handleCardPointerDown}");
+    expect(app).toContain("TWO_ROW_HAND_QUERY");
+    expect(app).toContain("hand--two-row");
+    expect(app).toContain("hand-row");
+    expect(app).toContain("control-buttons");
+    expect(app).toContain("human-info--landscape");
+    expect(css).toContain("--card-scale: 1.17");
+    expect(css).toContain(".human-info--landscape");
+    expect(css).toContain(".control-buttons");
   });
 });

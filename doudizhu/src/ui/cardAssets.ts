@@ -32,10 +32,25 @@ export function cardFaceFile(card: number): string {
 // 牌面 URL 带版本参数，避免浏览器沿用旧的图片缓存（部署更新后可强制重新取图）。
 const CARD_ASSET_VERSION = "2";
 
+type CardFaceVariant = "auto" | "desktop" | "mobile";
+
+/** 手机竖屏/横屏使用独立的大角标牌面；桌面和平板保持原标准牌面。 */
+export function prefersMobileCardFace(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(
+      "(max-width: 760px), (orientation: landscape) and (max-height: 560px) and (max-width: 1000px)",
+    ).matches
+  );
+}
+
 export function cardFaceUrl(
   card: number,
   baseUrl: string = import.meta.env.BASE_URL || "/",
+  variant: CardFaceVariant = "auto",
 ): string {
   const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
-  return `${base}cards/${cardFaceFile(card)}?v=${CARD_ASSET_VERSION}`;
+  const mobile = variant === "mobile" || (variant === "auto" && prefersMobileCardFace());
+  return `${base}cards/${mobile ? "mobile/" : ""}${cardFaceFile(card)}?v=${CARD_ASSET_VERSION}`;
 }

@@ -66,6 +66,8 @@ const BOT_PLAY_DELAY_MS = 1000;
 const AUTO_PASS_DELAY_MS = 1000;
 const DEAL_ANIMATION_MS = 2100;
 const VICTORY_EFFECT_MS = 2800;
+// 竖屏高屏：手牌超过 10 张时分成两行，增加每张牌的露出宽度。
+const TWO_ROW_HAND_QUERY = "(max-width: 760px) and (orientation: portrait) and (min-height: 700px)";
 const HOVER_DELAY_MS = 120;
 
 interface CandidateSession {
@@ -95,6 +97,23 @@ function playedCardsClassName(count: number): string {
   if (count > 10) return "played-cards played-cards--many";
   if (count > 7) return "played-cards played-cards--medium";
   return "played-cards";
+}
+
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() =>
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(query).matches,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia(query);
+    const update = () => setMatches(media.matches);
+    update();
+    media.addEventListener?.("change", update);
+    return () => media.removeEventListener?.("change", update);
+  }, [query]);
+  return matches;
 }
 
 function fallbackPlaySource(): PlaySource {
@@ -190,6 +209,7 @@ export default function App() {
   const [hintCursor, setHintCursor] = useState(0);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(loadAudioSettings);
   const [touchUi] = useState(prefersTouchControls);
+  const twoRowHandLayout = useMediaQuery(TWO_ROW_HAND_QUERY);
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [restorePrompt, setRestorePrompt] = useState(boot.restorePrompt);
   const [assetsReady, setAssetsReady] = useState(false);
@@ -488,6 +508,79 @@ export default function App() {
   const activeAnchor = activeCandidateSession?.anchor ?? null;
   const previewCards =
     !locked && preview ? (preview.candidates[preview.index]?.cards ?? []) : [];
+  const handCards = game.hands[HUMAN];
+  const twoRowHand = twoRowHandLayout && handCards.length > 10;
+  const handTopCount = Math.ceil(handCards.length / 2);
+  const handRows = twoRowHand
+    ? [handCards.slice(0, handTopCount), handCards.slice(handTopCount)]
+    : null;
+
+  function renderHumanInfo(extraClass = "") {
+    return (
+      <div
+        className={["human-info", extraClass, humanTurn ? "is-current" : ""]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        <PlayerAvatar role={humanRole} />
+        <div className="player-identity">
+          <div className="player-name-row">
+            <span className="player-name">{playerNames[HUMAN]}</span>
+            {humanRole && (
+              <span className={`role-tag role-tag--${humanRole}`}>
+                {humanRole === "landlord" ? "地主" : "农民"}
+              </span>
+            )}
+          </div>
+          <div className="player-meta">
+            <span className="player-score">积分 {session.balances[HUMAN]}</span>
+            <span className="player-record">
+              胜 {session.wins[HUMAN]} 负 {session.losses[HUMAN]}
+            </span>
+          </div>
+        </div>
+        <div className="human-status">
+          <span className="count-badge">{game.hands[HUMAN].length} 张</span>
+          {game.phase === "bidding" && (
+            <span className="bid-status">
+              {game.bids[HUMAN] !== null && game.bids[HUMAN] !== undefined
+                ? game.bids[HUMAN] === 0
+                  ? "不叫"
+                  : `叫 ${game.bids[HUMAN]} 分`
+                : humanTurn
+                  ? "叫分中…"
+                  : "等待叫分"}
+            </span>
+          )}
+          {game.phase === "doubling" && (
+            <span className="bid-status">{humanTurn ? "选择加倍…" : "等待加倍"}</span>
+          )}
+          {game.phase === "playing" && passedPlayers.has(HUMAN) && (
+            <span className="pass-badge">不出</span>
+          )}
+        </div>
+        {humanTurn && <span className="turn-dot" aria-hidden="true" />}
+      </div>
+    );
+  }
+
+  function renderHandCard(card: number) {
+    return (
+      <PlayingCard
+        key={card}
+        card={card}
+        interactive={canSelect}
+        selected={selected.includes(card)}
+        preview={previewCards.includes(card)}
+        anchor={activeAnchor === card}
+        onClick={handleCardClick}
+        onPointerEnter={handleCardHover}
+        onPointerDown={handleCardPointerDown}
+        onPointerUp={clearTouchHold}
+        onPointerCancel={clearTouchHold}
+      />
+    );
+  }
   const hidePreviewSimple =
     !locked &&
     activeAutoCandidate !== null &&
@@ -1270,68 +1363,32 @@ export default function App() {
                 ))}
               </div>
             )}
-            <div className={`human-info ${humanTurn ? "is-current" : ""}`}>
-              <PlayerAvatar role={humanRole} />
-              <div className="player-identity">
-                <div className="player-name-row">
-                  <span className="player-name">{playerNames[HUMAN]}</span>
-                  {humanRole && (
-                    <span className={`role-tag role-tag--${humanRole}`}>
-                      {humanRole === "landlord" ? "地主" : "农民"}
-                    </span>
-                  )}
-                </div>
-                <div className="player-meta">
-                  <span className="player-score">积分 {session.balances[HUMAN]}</span>
-                  <span className="player-record">
-                    胜 {session.wins[HUMAN]} 负 {session.losses[HUMAN]}
-                  </span>
-                </div>
-              </div>
-              <div className="human-status">
-                <span className="count-badge">{game.hands[HUMAN].length} 张</span>
-                {game.phase === "bidding" && (
-                  <span className="bid-status">
-                    {game.bids[HUMAN] !== null && game.bids[HUMAN] !== undefined
-                      ? game.bids[HUMAN] === 0
-                        ? "不叫"
-                        : `叫 ${game.bids[HUMAN]} 分`
-                      : humanTurn
-                        ? "叫分中…"
-                        : "等待叫分"}
-                  </span>
-                )}
-                {game.phase === "doubling" && (
-                  <span className="bid-status">{humanTurn ? "选择加倍…" : "等待加倍"}</span>
-                )}
-                {game.phase === "playing" && passedPlayers.has(HUMAN) && (
-                  <span className="pass-badge">不出</span>
-                )}
-              </div>
-              {humanTurn && <span className="turn-dot" aria-hidden="true" />}
-            </div>
+            {renderHumanInfo()}
+
 
               <div
-                className={`hand ${game.hands[HUMAN].length > 17 ? "hand--large" : ""}`}
-                style={{ "--hand-count": game.hands[HUMAN].length } as CSSProperties}
+                className={[
+                  "hand",
+                  handCards.length > 17 ? "hand--large" : "",
+                  twoRowHand ? "hand--two-row" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                style={{ "--hand-count": handCards.length } as CSSProperties}
                 role="group"
                 aria-label="你的手牌"
               >
-                {game.hands[HUMAN].map((card) => (
-                  <PlayingCard
-                    key={card}
-                    card={card}
-                    interactive={canSelect}
-                    selected={selected.includes(card)}
-                    preview={previewCards.includes(card)}
-                    anchor={activeAnchor === card}
-                    onClick={handleCardClick}
-                    onPointerEnter={handleCardHover}
-                    onPointerDown={handleCardPointerDown}
-                    onPointerUp={clearTouchHold}
-                    onPointerCancel={clearTouchHold}
-                  />
-                ))}
+                {handRows
+                  ? handRows.map((row, rowIndex) => (
+                      <div
+                        key={rowIndex}
+                        className="hand-row"
+                        style={{ "--hand-count": row.length } as CSSProperties}
+                      >
+                        {row.map(renderHandCard)}
+                      </div>
+                    ))
+                  : handCards.map(renderHandCard)}
               </div>
           </div>
 
@@ -1340,6 +1397,8 @@ export default function App() {
           </div>
 
           <div className="controls">
+            {renderHumanInfo("human-info--landscape")}
+            <div className="control-buttons">
             {bidScores.map((score) => (
               <button
                 key={score}
@@ -1398,6 +1457,7 @@ export default function App() {
                 </button>
               </>
             )}
+            </div>
           </div>
         </section>
       </main>

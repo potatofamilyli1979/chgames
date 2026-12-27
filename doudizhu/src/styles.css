@@ -741,6 +741,10 @@ button {
   border-color: rgba(232, 193, 90, 0.4);
 }
 
+.human-info--landscape {
+  display: none;
+}
+
 .human-info .player-identity {
   flex: 0 0 auto;
 }
@@ -936,6 +940,10 @@ button {
 
 .controls .btn {
   min-width: 88px;
+}
+
+.control-buttons {
+  display: contents;
 }
 
 /* ---------- 扑克牌 ---------- */
@@ -2299,9 +2307,29 @@ button {
     );
   }
 
+  .hand--two-row {
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 10px;
+    min-height: calc(84px * var(--card-scale) * 2 + 20px);
+    padding: 10px 0 2px;
+  }
+
+  .hand-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+  }
+
   .hand .card.is-selected,
   .hand .card.is-selected:hover {
     transform: translateY(-14px);
+  }
+
+  .hand--two-row .card.is-selected,
+  .hand--two-row .card.is-selected:hover {
+    transform: translateY(-10px);
   }
 
   .hand .card.is-preview,
@@ -2765,7 +2793,83 @@ button {
     gap: 4px;
   }
 
+  .hand-picker > .human-info {
+    display: none;
+  }
+
+  .human-info--landscape {
+    display: flex;
+    flex: 0 0 auto;
+    min-height: 34px;
+    height: 34px;
+    max-width: none;
+    gap: 5px;
+    padding: 1px 7px;
+    border-radius: 11px;
+  }
+
+  .human-info--landscape .avatar {
+    --avatar-size: 27px;
+  }
+
+  .human-info--landscape .player-name-row {
+    min-height: 12px;
+    gap: 3px;
+  }
+
+  .human-info--landscape .player-name,
+  .human-info--landscape .player-score {
+    font-size: 9px;
+  }
+
+  .human-info--landscape .player-meta {
+    gap: 3px;
+  }
+
+  .human-info--landscape .role-tag {
+    padding: 0 4px;
+    font-size: 8px;
+    letter-spacing: 0;
+  }
+
+  .human-info--landscape .human-status {
+    gap: 3px;
+  }
+
+  .human-info--landscape .count-badge {
+    padding: 1px 4px;
+    font-size: 9px;
+  }
+
+  .human-info--landscape .turn-dot {
+    display: block;
+    width: 6px;
+    height: 6px;
+    margin-left: 0;
+  }
+
+  .controls {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .control-buttons {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .control-buttons .btn {
+    flex: 0 0 auto;
+    min-width: 88px;
+  }
+
   .hand {
+    /* 横屏手牌比桌面基准放大 50%：0.78 × 1.5 = 1.17；底牌/桌面出牌仍用 0.78。 */
+    --card-scale: 1.17;
     width: 100%;
     min-height: calc(84px * var(--card-scale) + 16px);
     padding: 10px 0 2px;
