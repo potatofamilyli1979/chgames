@@ -66,8 +66,8 @@ const BOT_PLAY_DELAY_MS = 1000;
 const AUTO_PASS_DELAY_MS = 1000;
 const DEAL_ANIMATION_MS = 2100;
 const VICTORY_EFFECT_MS = 2800;
-// 竖屏高屏：手牌超过 10 张时分成两行，增加每张牌的露出宽度。
-const TWO_ROW_HAND_QUERY = "(max-width: 760px) and (orientation: portrait) and (min-height: 700px)";
+// 手机竖屏：手牌超过 10 张时强制分成两行，增加每张牌的露出宽度。
+const TWO_ROW_HAND_QUERY = "(max-width: 760px) and (orientation: portrait)";
 const HOVER_DELAY_MS = 120;
 
 interface CandidateSession {

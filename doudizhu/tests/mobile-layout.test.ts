@@ -35,6 +35,10 @@ describe("移动浏览器适配", () => {
     expect(css).toContain("played-cards--many");
     expect(app).toContain("onPointerDown={handleCardPointerDown}");
     expect(app).toContain("TWO_ROW_HAND_QUERY");
+    expect(app).toContain('const TWO_ROW_HAND_QUERY = "(max-width: 760px) and (orientation: portrait)"');
+    expect(app).not.toContain("min-height: 700px");
+    expect(css).toContain(".bottom-card-row .card");
+    expect(css).toContain("min-height: min-content");
     expect(app).toContain("hand--two-row");
     expect(app).toContain("hand-row");
     expect(app).toContain("control-buttons");
@@ -42,5 +46,9 @@ describe("移动浏览器适配", () => {
     expect(css).toContain("--card-scale: 1.17");
     expect(css).toContain(".human-info--landscape");
     expect(css).toContain(".control-buttons");
+    expect(css).toContain('"avatar body"');
+    expect(css).toContain("--avatar-size: 72px");
+    expect(css).toContain("--avatar-size: 80px");
+    expect(css).toContain("--avatar-size: 70px");
   });
 });

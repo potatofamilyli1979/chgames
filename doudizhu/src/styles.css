@@ -2058,22 +2058,39 @@ button {
 
   .bottom-card-row {
     gap: calc(3px * var(--card-scale));
-    min-height: calc(82px * var(--card-scale));
+    min-height: 0;
+  }
+
+  /* 底牌与桌面“上一手”的牌面同尺寸，给两行手牌留出空间。 */
+  .bottom-card-row .card {
+    --card-w: clamp(38px, 11.5vw, 54px);
+    --card-h: calc(var(--card-w) * 1.41);
   }
 
   .opponent {
     max-width: none;
-    gap: 4px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "avatar body"
+      "avatar status";
+    align-items: center;
+    gap: 2px 6px;
     padding: 6px 8px;
     border-radius: 13px;
   }
 
   .opponent-main {
-    gap: 6px;
+    display: contents;
   }
 
   .opponent .avatar--lg {
-    --avatar-size: 42px;
+    --avatar-size: 72px;
+    grid-area: avatar;
+  }
+
+  .opponent-body {
+    grid-area: body;
   }
 
   .opponent .player-name-row {
@@ -2120,6 +2137,7 @@ button {
   .opponent-status {
     min-height: 16px;
     font-size: 11px;
+    grid-area: status;
   }
 
   .bid-status,
@@ -2498,6 +2516,64 @@ button {
   :root {
     --card-scale: 0.82;
   }
+
+  .opponent .avatar--lg {
+    --avatar-size: 54px;
+  }
+
+  .opponent .player-name-row {
+    gap: 2px;
+  }
+}
+
+/* 竖屏对手卡：头像尽量占满卡片高度，文字行保持可读且不溢出。 */
+@media (max-width: 760px) and (orientation: portrait) {
+  .opponent .player-name-row {
+    gap: 3px;
+  }
+
+  .opponent .player-name-row .turn-dot {
+    display: none;
+  }
+
+  .opponent .role-tag {
+    padding: 1px 3px;
+  }
+}
+
+@media (min-width: 390px) and (max-width: 760px) and (orientation: portrait) {
+  .opponent .avatar--lg {
+    --avatar-size: 80px;
+  }
+}
+
+/* 低高度竖屏：强制两行手牌后，桌面内容超出时允许页面滚动，避免牌面与玩家卡重叠。 */
+@media (max-width: 760px) and (orientation: portrait) and (max-height: 700px) {
+  html,
+  body,
+  #root {
+    height: auto;
+    min-height: 100%;
+  }
+
+  body {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .app {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .board {
+    flex: 1 0 auto;
+  }
+
+  .table-center {
+    flex: 1 0 auto;
+    min-height: min-content;
+  }
 }
 
 /* 手机横屏：桌面三列骨架，压缩顶部、面板和手牌，避免纵向被裁切。 */
@@ -2603,17 +2679,28 @@ button {
 
   .opponent {
     max-width: 300px;
-    gap: 3px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "avatar body"
+      "avatar status";
+    align-items: center;
+    gap: 1px 7px;
     padding: 5px 7px;
     border-radius: 11px;
   }
 
   .opponent-main {
-    gap: 6px;
+    display: contents;
   }
 
   .opponent .avatar--lg {
-    --avatar-size: 36px;
+    --avatar-size: 70px;
+    grid-area: avatar;
+  }
+
+  .opponent-body {
+    grid-area: body;
   }
 
   .opponent .player-name-row {
@@ -2653,6 +2740,7 @@ button {
   .opponent-status {
     min-height: 14px;
     font-size: 10px;
+    grid-area: status;
   }
 
   .bid-status,
@@ -2672,7 +2760,12 @@ button {
 
   .bottom-card-row {
     gap: calc(3px * var(--card-scale));
-    min-height: calc(82px * var(--card-scale));
+    min-height: 0;
+  }
+
+  .bottom-card-row .card {
+    --card-w: clamp(28px, 4.2vw, 38px);
+    --card-h: calc(var(--card-w) * 1.41);
   }
 
   .table-center {
