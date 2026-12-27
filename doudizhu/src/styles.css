@@ -16,6 +16,7 @@
   --panel-border: rgba(232, 193, 90, 0.22);
   --danger: #ff9a8a;
   --card-scale: 1.5;
+  color-scheme: dark;
 }
 
 *,
@@ -977,6 +978,9 @@ button {
   height: 100%;
   object-fit: fill;
   pointer-events: none;
+  /* 避免部分移动浏览器在夜间模式下自动压暗/反色牌面；牌面下方本来就是白底。 */
+  filter: none !important;
+  forced-color-adjust: none;
 }
 
 .card--back {
@@ -1860,7 +1864,7 @@ button {
 /* 手机竖屏：两列对手、底牌置顶、手牌压缩重叠，控件保证触控尺寸。 */
 @media (max-width: 760px) {
   :root {
-    --card-scale: 0.72;
+    --card-scale: 1;
   }
 
   html,
@@ -2143,7 +2147,17 @@ button {
   }
 
   .table-center .played-cards .card {
-    --card-w: clamp(26px, 8.2vw, 34px);
+    --card-w: clamp(38px, 11.5vw, 54px);
+    --card-h: calc(var(--card-w) * 1.41);
+  }
+
+  .table-center .played-cards--medium .card {
+    --card-w: clamp(26px, 8vw, 38px);
+    --card-h: calc(var(--card-w) * 1.41);
+  }
+
+  .table-center .played-cards--many .card {
+    --card-w: clamp(24px, 7.5vw, 34px);
     --card-h: calc(var(--card-w) * 1.41);
   }
 
@@ -2211,6 +2225,7 @@ button {
   .previous-play {
     margin-top: 8px;
     gap: 4px;
+    opacity: 0.86;
   }
 
   /* 人类信息与手牌 */
@@ -2269,16 +2284,18 @@ button {
   }
 
   .hand {
+    width: 100%;
     min-height: calc(84px * var(--card-scale) + 24px);
     padding: 16px 0 2px;
   }
 
   .hand .card + .card {
-    margin-left: calc(-35px * var(--card-scale));
-  }
-
-  .hand--large .card + .card {
-    margin-left: calc(-40px * var(--card-scale));
+    margin-left: calc(-46px * var(--card-scale));
+    /* 手牌按张数自动摊开：刚好填满可用宽度；只用少量牌时 margin 为正，min() 将其压回 0。 */
+    margin-left: min(
+      0px,
+      calc((100% - var(--hand-count) * var(--card-w)) / (var(--hand-count) - 1))
+    );
   }
 
   .hand .card.is-selected,
@@ -2450,22 +2467,14 @@ button {
 
 @media (max-width: 359px) {
   :root {
-    --card-scale: 0.66;
-  }
-
-  .hand .card + .card {
-    margin-left: calc(-36px * var(--card-scale));
-  }
-
-  .hand--large .card + .card {
-    margin-left: calc(-40px * var(--card-scale));
+    --card-scale: 0.82;
   }
 }
 
 /* 手机横屏：桌面三列骨架，压缩顶部、面板和手牌，避免纵向被裁切。 */
 @media (orientation: landscape) and (max-height: 560px) and (max-width: 1000px) {
   :root {
-    --card-scale: 0.58;
+    --card-scale: 0.78;
   }
 
   .app {
@@ -2660,7 +2669,17 @@ button {
   }
 
   .table-center .played-cards .card {
-    --card-w: clamp(21px, 4.5vw, 30px);
+    --card-w: clamp(28px, 4.2vw, 38px);
+    --card-h: calc(var(--card-w) * 1.41);
+  }
+
+  .table-center .played-cards--medium .card {
+    --card-w: clamp(24px, 4vw, 32px);
+    --card-h: calc(var(--card-w) * 1.41);
+  }
+
+  .table-center .played-cards--many .card {
+    --card-w: clamp(21px, 4.3vw, 30px);
     --card-h: calc(var(--card-w) * 1.41);
   }
 
@@ -2711,6 +2730,10 @@ button {
     font-size: 9px;
   }
 
+  .previous-play {
+    opacity: 0.86;
+  }
+
   .human-zone {
     gap: 0;
   }
@@ -2742,16 +2765,17 @@ button {
   }
 
   .hand {
-    min-height: calc(84px * var(--card-scale) + 20px);
-    padding: 12px 0 2px;
+    width: 100%;
+    min-height: calc(84px * var(--card-scale) + 16px);
+    padding: 10px 0 2px;
   }
 
   .hand .card + .card {
-    margin-left: calc(-35px * var(--card-scale));
-  }
-
-  .hand--large .card + .card {
-    margin-left: calc(-40px * var(--card-scale));
+    margin-left: calc(-46px * var(--card-scale));
+    margin-left: min(
+      0px,
+      calc((100% - var(--hand-count) * var(--card-w)) / (var(--hand-count) - 1))
+    );
   }
 
   .hand .card.is-selected,

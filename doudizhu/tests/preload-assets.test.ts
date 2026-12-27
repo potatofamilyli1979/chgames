@@ -7,7 +7,7 @@ import { ASSET_GROUPS, ASSET_TOTAL } from "../src/preloadAssets";
 import { LoadingScreen } from "../src/ui/LoadingScreen";
 
 function fileForUrl(url: string): string {
-  return resolve(process.cwd(), "public", url.replace(/^\/+/, ""));
+  return resolve(process.cwd(), "public", url.replace(/^\/+/, "").split("?")[0]!);
 }
 
 describe("启动资源预加载", () => {

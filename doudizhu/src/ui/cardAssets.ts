@@ -29,10 +29,13 @@ export function cardFaceFile(card: number): string {
   return `${SUIT_FILE_NAMES[suitOf(card)]}-${RANK_FILE_NAMES[rankOf(card)]}.webp`;
 }
 
+// 牌面 URL 带版本参数，避免浏览器沿用旧的图片缓存（部署更新后可强制重新取图）。
+const CARD_ASSET_VERSION = "2";
+
 export function cardFaceUrl(
   card: number,
   baseUrl: string = import.meta.env.BASE_URL || "/",
 ): string {
   const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
-  return `${base}cards/${cardFaceFile(card)}`;
+  return `${base}cards/${cardFaceFile(card)}?v=${CARD_ASSET_VERSION}`;
 }

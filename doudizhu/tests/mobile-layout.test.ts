@@ -10,6 +10,7 @@ describe("移动浏览器适配", () => {
   it("允许内容延伸到安全区并声明主题色", () => {
     expect(html).toContain("viewport-fit=cover");
     expect(html).toContain('name="theme-color"');
+    expect(html).toContain('name="color-scheme"');
   });
 
   it("包含竖屏、小屏、横屏、平板断点和动态视口规则", () => {
@@ -29,6 +30,9 @@ describe("移动浏览器适配", () => {
     expect(app).toContain("function handleCardPointerDown");
     expect(app).toContain("长按牌面查看候选");
     expect(app).toContain("hand--large");
+    expect(app).toContain("--hand-count");
+    expect(css).toContain("played-cards--medium");
+    expect(css).toContain("played-cards--many");
     expect(app).toContain("onPointerDown={handleCardPointerDown}");
   });
 });

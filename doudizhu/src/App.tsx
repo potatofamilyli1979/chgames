@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import type {
+  CSSProperties,
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
   WheelEvent as ReactWheelEvent,
@@ -88,6 +89,12 @@ function prefersTouchControls(): boolean {
     typeof window.matchMedia === "function" &&
     window.matchMedia("(hover: none), (pointer: coarse)").matches
   );
+}
+
+function playedCardsClassName(count: number): string {
+  if (count > 10) return "played-cards played-cards--many";
+  if (count > 7) return "played-cards played-cards--medium";
+  return "played-cards";
 }
 
 function fallbackPlaySource(): PlaySource {
@@ -1203,7 +1210,7 @@ export default function App() {
                 <span className="last-play-player">{playerNames[game.lastPlay.player]}</span>
                 <span className="last-play-type">{patternLabel(game.lastPlay.pattern)}</span>
               </div>
-              <div className="played-cards">
+              <div className={playedCardsClassName(game.lastPlay.cards.length)}>
                 {game.lastPlay.cards.map((card) => (
                   <PlayingCard key={card} card={card} size="sm" />
                 ))}
@@ -1221,7 +1228,9 @@ export default function App() {
                     上一手 · {playerNames[previousPlay.player]} ·{" "}
                     {patternLabel(previousPlay.pattern)}
                   </div>
-                  <div className="played-cards previous-cards">
+                  <div
+                    className={`${playedCardsClassName(previousPlay.cards.length)} previous-cards`}
+                  >
                     {previousPlay.cards.map((card) => (
                       <PlayingCard key={card} card={card} size="sm" />
                     ))}
@@ -1304,6 +1313,7 @@ export default function App() {
 
               <div
                 className={`hand ${game.hands[HUMAN].length > 17 ? "hand--large" : ""}`}
+                style={{ "--hand-count": game.hands[HUMAN].length } as CSSProperties}
                 role="group"
                 aria-label="你的手牌"
               >

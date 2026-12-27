@@ -60,8 +60,8 @@ describe("标准牌面素材", () => {
   });
 
   it("牌面 URL 使用当前 BASE_URL", () => {
-    expect(cardFaceUrl(CARD_10_HEARTS, "/")).toBe("/cards/hearts-10.webp");
-    expect(cardFaceUrl(CARD_10_HEARTS, "/app/")).toBe("/app/cards/hearts-10.webp");
+    expect(cardFaceUrl(CARD_10_HEARTS, "/")).toBe("/cards/hearts-10.webp?v=2");
+    expect(cardFaceUrl(CARD_10_HEARTS, "/app/")).toBe("/app/cards/hearts-10.webp?v=2");
   });
 });
 
