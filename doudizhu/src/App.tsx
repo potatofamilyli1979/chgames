@@ -82,6 +82,14 @@ function roleFor(game: GameState, player: number): "landlord" | "farmer" | null 
   return game.landlord === player ? "landlord" : "farmer";
 }
 
+function prefersTouchControls(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(hover: none), (pointer: coarse)").matches
+  );
+}
+
 function fallbackPlaySource(): PlaySource {
   return {
     x: window.innerWidth / 2,
@@ -174,6 +182,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [hintCursor, setHintCursor] = useState(0);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(loadAudioSettings);
+  const [touchUi] = useState(prefersTouchControls);
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [restorePrompt, setRestorePrompt] = useState(boot.restorePrompt);
   const [assetsReady, setAssetsReady] = useState(false);
@@ -219,11 +228,20 @@ export default function App() {
   const introRoundRef = useRef<number | null>(boot.restored ? dealId : null);
   const hoverTimerRef = useRef<number | null>(null);
   const hoverCardRef = useRef<number | null>(null);
+  const touchHoldRef = useRef<{ card: number; timer: number } | null>(null);
+  const lastLongPressRef = useRef(0);
 
   function clearHoverTimer(): void {
     if (hoverTimerRef.current !== null) {
       window.clearTimeout(hoverTimerRef.current);
       hoverTimerRef.current = null;
+    }
+  }
+
+  function clearTouchHold(): void {
+    if (touchHoldRef.current !== null) {
+      window.clearTimeout(touchHoldRef.current.timer);
+      touchHoldRef.current = null;
     }
   }
 
@@ -257,6 +275,7 @@ export default function App() {
   // 每次轮次、阶段或牌局变化时清空选择、候选与错误提示
   useEffect(() => {
     clearHoverTimer();
+    clearTouchHold();
     hoverCardRef.current = null;
     setSelected([]);
     setPreview(null);
@@ -275,7 +294,10 @@ export default function App() {
   }, [canSelect]);
 
   useEffect(() => {
-    return () => clearHoverTimer();
+    return () => {
+      clearHoverTimer();
+      clearTouchHold();
+    };
   }, []);
 
   // 首次点击/按键后才允许播放动态音频；之后的点击也用于恢复被浏览器暂停的 BGM
@@ -543,11 +565,19 @@ export default function App() {
       if (candidate) {
         const ordinal = activeBarOrdinal >= 0 ? activeBarOrdinal : locked.index;
         return candidate.pendingAttachment
-          ? `已锁定 ${ordinal + 1}/${activeBarEntries.length}：${candidate.label}（待带牌，点击手牌补带；Esc 取消）`
-          : `已锁定 ${ordinal + 1}/${activeBarEntries.length}：${candidate.label}（点击牌面可增减，Esc 取消）`;
+          ? touchUi
+            ? `已锁定 ${ordinal + 1}/${activeBarEntries.length}：${candidate.label}（待带牌，点击手牌补带）`
+            : `已锁定 ${ordinal + 1}/${activeBarEntries.length}：${candidate.label}（待带牌，点击手牌补带；Esc 取消）`
+          : touchUi
+            ? `已锁定 ${ordinal + 1}/${activeBarEntries.length}：${candidate.label}（点击候选切换，点击牌面增减）`
+            : `已锁定 ${ordinal + 1}/${activeBarEntries.length}：${candidate.label}（点击牌面可增减，Esc 取消）`;
       }
     }
-    if (selected.length === 0) return "悬停手牌查看候选，点击牌面锁定";
+    if (selected.length === 0) {
+      return touchUi
+        ? "点击手牌选择；长按牌面查看候选"
+        : "悬停手牌查看候选，点击牌面锁定";
+    }
     if (!selectedPattern) return "所选牌不构成合法牌型";
     if (game.lastPlay && !beats(selectedPattern, game.lastPlay.pattern)) {
       return `这手${patternLabel(selectedPattern)}压不过上一手`;
@@ -586,6 +616,7 @@ export default function App() {
 
   function resetAutoSelection(): void {
     clearHoverTimer();
+    clearTouchHold();
     hoverCardRef.current = null;
     setPreview(null);
     setLocked(null);
@@ -724,6 +755,7 @@ export default function App() {
     card: number,
     event: ReactPointerEvent<HTMLButtonElement>,
   ): void {
+    if (event.pointerType === "touch") return;
     if (!canSelect || selected.length > 0 || locked) return;
     clearHoverTimer();
     hoverCardRef.current = card;
@@ -738,11 +770,39 @@ export default function App() {
     }, HOVER_DELAY_MS);
   }
 
+  function handleCardPointerDown(
+    card: number,
+    event: ReactPointerEvent<HTMLButtonElement>,
+  ): void {
+    // 新的一次触摸/点击开始，清掉上一次长按抑制；确保不会误吞下一次点击。
+    lastLongPressRef.current = 0;
+    if (event.pointerType !== "touch") return;
+    if (!canSelect || selected.length > 0 || locked || preview) return;
+    clearTouchHold();
+    const timer = window.setTimeout(() => {
+      touchHoldRef.current = null;
+      if (!canSelect) return;
+      const candidates = candidatePlaysFor(card, null);
+      if (candidates.length === 0) return;
+      lastLongPressRef.current = Date.now();
+      setSelected(candidates[0].cards);
+      setLocked({ anchor: card, candidates, index: 0 });
+      setPreview(null);
+      setError(null);
+      setHintCursor(0);
+    }, 420);
+    touchHoldRef.current = { card, timer };
+  }
+
   function handleCardClick(
     card: number,
     event: ReactMouseEvent<HTMLButtonElement>,
   ): void {
     if (!canSelect) return;
+    if (lastLongPressRef.current !== 0) {
+      lastLongPressRef.current = 0;
+      return;
+    }
     setError(null);
     if (event.ctrlKey || event.metaKey) {
       const base = preview?.candidates[preview.index]?.cards ?? selected;
@@ -784,6 +844,7 @@ export default function App() {
 
   function handleHandPointerLeave(): void {
     clearHoverTimer();
+    clearTouchHold();
     hoverCardRef.current = null;
     if (!locked) setPreview(null);
   }
@@ -797,6 +858,11 @@ export default function App() {
 
   function handleHandContextMenu(event: ReactMouseEvent<HTMLDivElement>): void {
     if (!canSelect) return;
+    // 触屏长按只用来出候选，不打开浏览器菜单，也不切换候选。
+    if (touchUi) {
+      event.preventDefault();
+      return;
+    }
     const session = locked ?? preview;
     if (!session || session.candidates.length === 0) return;
     event.preventDefault();
@@ -1035,7 +1101,7 @@ export default function App() {
                 <p className="audio-note">
                   其他玩家各用自己角色的专属声线。
                 </p>
-                <p className="audio-note">语音由 DeepSeek TTS 预生成</p>
+                <p className="audio-note">语音为本地预生成文件</p>
               </div>
             )}
           </div>
@@ -1236,7 +1302,11 @@ export default function App() {
               {humanTurn && <span className="turn-dot" aria-hidden="true" />}
             </div>
 
-              <div className="hand" role="group" aria-label="你的手牌">
+              <div
+                className={`hand ${game.hands[HUMAN].length > 17 ? "hand--large" : ""}`}
+                role="group"
+                aria-label="你的手牌"
+              >
                 {game.hands[HUMAN].map((card) => (
                   <PlayingCard
                     key={card}
@@ -1247,6 +1317,9 @@ export default function App() {
                     anchor={activeAnchor === card}
                     onClick={handleCardClick}
                     onPointerEnter={handleCardHover}
+                    onPointerDown={handleCardPointerDown}
+                    onPointerUp={clearTouchHold}
+                    onPointerCancel={clearTouchHold}
                   />
                 ))}
               </div>

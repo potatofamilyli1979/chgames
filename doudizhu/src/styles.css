@@ -867,6 +867,11 @@ button {
   margin-left: calc(-26px * var(--card-scale));
 }
 
+/* 人类成为地主后有 20 张手牌，增加重叠，避免在窄桌面/平板上横向溢出。 */
+.hand--large .card + .card {
+  margin-left: calc(-36px * var(--card-scale));
+}
+
 .hand .card {
   flex: 0 0 auto;
 }
@@ -1784,5 +1789,1079 @@ button {
 
   .avatar--lg {
     --avatar-size: 96px;
+  }
+}
+
+/* ---------- 移动版浏览器 ---------- */
+
+/* 平板竖屏：保持三列桌面结构，但按宽度缩小牌面，避免手牌横向溢出。 */
+@media (min-width: 761px) and (max-width: 1000px) {
+  :root {
+    --card-scale: 1.05;
+  }
+
+  .topbar {
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding: 6px 16px;
+  }
+
+  .brand {
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+  }
+
+  .brand-text span {
+    display: none;
+  }
+
+  .brand-text h1 {
+    font-size: 18px;
+  }
+
+  .topbar-right {
+    gap: 8px;
+  }
+
+  .topbar-right .turn-status {
+    display: none;
+  }
+
+  .topbar .btn {
+    padding: 8px 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .score-strip {
+    flex: 0 1 auto;
+    gap: 6px;
+  }
+
+  .score-chip {
+    padding: 6px 8px;
+  }
+
+  .score-chip span {
+    font-size: 10px;
+  }
+
+  .score-chip strong {
+    font-size: 15px;
+  }
+}
+
+/* 手机竖屏：两列对手、底牌置顶、手牌压缩重叠，控件保证触控尺寸。 */
+@media (max-width: 760px) {
+  :root {
+    --card-scale: 0.72;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .app {
+    height: 100%;
+    height: 100dvh;
+  }
+
+  .btn,
+  .card,
+  .candidate {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .hand {
+    -webkit-touch-callout: none;
+  }
+
+  /* 顶栏：品牌与按钮一行，分数条单独一行，避免 360px 宽度溢出。 */
+  .topbar {
+    flex-wrap: wrap;
+    gap: 5px 8px;
+    padding:
+      calc(6px + env(safe-area-inset-top))
+      calc(12px + env(safe-area-inset-right))
+      6px
+      calc(12px + env(safe-area-inset-left));
+  }
+
+  .brand {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+  }
+
+  .brand-text h1 {
+    font-size: 18px;
+    letter-spacing: 1px;
+  }
+
+  .brand-text span {
+    display: none;
+  }
+
+  .topbar-right {
+    flex: 0 0 auto;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .topbar-right .turn-status {
+    display: none;
+  }
+
+  .topbar-right > .btn {
+    order: 0;
+  }
+
+  .topbar-right > .audio-menu {
+    order: 1;
+  }
+
+  .topbar .btn {
+    min-height: 38px;
+    padding: 7px 10px;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+  }
+
+  .score-strip {
+    order: 3;
+    flex: 1 1 100%;
+    gap: 5px;
+  }
+
+  .score-chip {
+    flex: 1 1 0;
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
+    padding: 5px 8px;
+    border-radius: 9px;
+  }
+
+  .score-chip span {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+
+  .score-chip strong {
+    font-size: 14px;
+  }
+
+  .audio-panel {
+    top: calc(100% + 6px);
+    width: min(236px, calc(100vw - 24px));
+    padding: 10px 12px 8px;
+    border-radius: 14px;
+  }
+
+  .audio-panel-title {
+    font-size: 11px;
+  }
+
+  .audio-option {
+    gap: 10px;
+    padding: 6px 0;
+    font-size: 12px;
+  }
+
+  .voice-picker {
+    margin-top: 8px;
+    padding: 6px 8px 8px;
+  }
+
+  .voice-option {
+    font-size: 12px;
+  }
+
+  .audio-note {
+    margin-top: 7px;
+    font-size: 9px;
+  }
+
+  /* 牌桌：底部三张牌提到最上方，对手两列并排。 */
+  .board {
+    gap: 2px;
+    padding:
+      5px
+      calc(10px + env(safe-area-inset-right))
+      calc(6px + env(safe-area-inset-bottom))
+      calc(10px + env(safe-area-inset-left));
+  }
+
+  .top-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 5px 6px;
+  }
+
+  .top-row > .bottom-cards {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .top-row > .opponent--left {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .top-row > .opponent--right {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .bottom-cards {
+    gap: 1px;
+    padding-top: 0;
+  }
+
+  .bottom-label {
+    font-size: 9px;
+    letter-spacing: 2px;
+  }
+
+  .bottom-card-row {
+    gap: calc(3px * var(--card-scale));
+    min-height: calc(82px * var(--card-scale));
+  }
+
+  .opponent {
+    max-width: none;
+    gap: 4px;
+    padding: 6px 8px;
+    border-radius: 13px;
+  }
+
+  .opponent-main {
+    gap: 6px;
+  }
+
+  .opponent .avatar--lg {
+    --avatar-size: 42px;
+  }
+
+  .opponent .player-name-row {
+    min-height: 16px;
+    gap: 4px;
+  }
+
+  .opponent-name {
+    font-size: 13px;
+  }
+
+  .opponent .player-meta {
+    gap: 4px;
+  }
+
+  .opponent .player-score {
+    font-size: 11px;
+  }
+
+  .opponent .player-record {
+    display: none;
+  }
+
+  .opponent .role-tag {
+    padding: 1px 5px;
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+
+  .opponent .card-back-stack {
+    display: none;
+  }
+
+  .opponent-cards {
+    gap: 4px;
+    justify-content: flex-start;
+  }
+
+  .count-badge {
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+
+  .opponent-status {
+    min-height: 16px;
+    font-size: 11px;
+  }
+
+  .bid-status,
+  .thinking {
+    font-size: 11px;
+  }
+
+  /* 桌面中央：牌面再小一档，给 20 张的飞机带翅膀留出换行空间。 */
+  .table-center {
+    --card-scale: 0.62;
+    min-height: 0;
+  }
+
+  .last-play {
+    gap: 3px;
+    max-width: 100%;
+    padding: 4px 8px 5px;
+    border-radius: 12px;
+  }
+
+  .last-play-caption {
+    gap: 6px;
+    font-size: 10px;
+  }
+
+  .last-play-type {
+    padding: 0 5px;
+    font-size: 9px;
+  }
+
+  .played-cards {
+    gap: calc(3px * var(--card-scale));
+    max-width: 100%;
+  }
+
+  .table-center .played-cards .card {
+    --card-w: clamp(26px, 8.2vw, 34px);
+    --card-h: calc(var(--card-w) * 1.41);
+  }
+
+  .bidding-center {
+    gap: 6px;
+    width: 100%;
+  }
+
+  .bidding-order {
+    width: 100%;
+    max-width: 340px;
+    gap: 4px;
+  }
+
+  .bid-entry {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 1px;
+    padding: 5px 4px;
+    border-radius: 10px;
+  }
+
+  .bid-entry-name {
+    font-size: 10px;
+  }
+
+  .bid-entry-value {
+    font-size: 12px;
+  }
+
+  .bidding-tip {
+    font-size: 10px;
+  }
+
+  .doubling-center {
+    max-width: 100%;
+    gap: 4px;
+    padding: 10px 14px 12px;
+    border-radius: 16px;
+  }
+
+  .doubling-kicker {
+    font-size: 9px;
+    letter-spacing: 2px;
+  }
+
+  .doubling-title {
+    font-size: 20px;
+  }
+
+  .doubling-tip {
+    font-size: 10px;
+  }
+
+  .round-start-title {
+    font-size: 18px;
+    letter-spacing: 5px;
+  }
+
+  .round-start-sub,
+  .previous-play-caption {
+    font-size: 10px;
+  }
+
+  .previous-play {
+    margin-top: 8px;
+    gap: 4px;
+  }
+
+  /* 人类信息与手牌 */
+  .human-zone {
+    gap: 1px;
+  }
+
+  .human-info {
+    min-height: 42px;
+    max-width: 100%;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: 14px;
+  }
+
+  .human-info .avatar {
+    --avatar-size: 38px;
+  }
+
+  .human-info .player-name {
+    font-size: 13px;
+  }
+
+  .human-info .player-score {
+    font-size: 11px;
+  }
+
+  .human-info .player-record {
+    display: none;
+  }
+
+  .human-info .player-meta {
+    gap: 4px;
+  }
+
+  .human-info .role-tag {
+    padding: 1px 5px;
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+
+  .human-info .bid-status {
+    display: none;
+  }
+
+  .human-status {
+    gap: 4px;
+  }
+
+  .human-info .turn-dot {
+    margin-left: 0;
+  }
+
+  .hand-picker {
+    gap: 0;
+  }
+
+  .hand {
+    min-height: calc(84px * var(--card-scale) + 24px);
+    padding: 16px 0 2px;
+  }
+
+  .hand .card + .card {
+    margin-left: calc(-35px * var(--card-scale));
+  }
+
+  .hand--large .card + .card {
+    margin-left: calc(-40px * var(--card-scale));
+  }
+
+  .hand .card.is-selected,
+  .hand .card.is-selected:hover {
+    transform: translateY(-14px);
+  }
+
+  .hand .card.is-preview,
+  .hand .card.is-preview:hover {
+    transform: translateY(-10px);
+  }
+
+  .candidate-bar {
+    max-width: calc(100% - 20px);
+    gap: 4px;
+    padding: 4px 5px;
+    border-radius: 10px;
+    bottom: calc(100% - 1px);
+  }
+
+  .candidate {
+    gap: 4px;
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+
+  .candidate-index {
+    min-width: 14px;
+    height: 14px;
+    font-size: 9px;
+  }
+
+  .feedback {
+    min-height: 16px;
+    padding: 0 4px;
+    font-size: 11px;
+    line-height: 1.3;
+    letter-spacing: 0;
+  }
+
+  .controls {
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: 100%;
+    min-height: 40px;
+  }
+
+  .controls .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 6px;
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+
+  /* 弹窗与结算 */
+  .overlay,
+  .loading-overlay {
+    padding:
+      calc(12px + env(safe-area-inset-top))
+      calc(12px + env(safe-area-inset-right))
+      calc(12px + env(safe-area-inset-bottom))
+      calc(12px + env(safe-area-inset-left));
+  }
+
+  .loading-panel {
+    width: min(420px, 100%);
+    padding: 24px 18px 22px;
+    border-radius: 20px;
+  }
+
+  .loading-logo-wrap {
+    width: 72px;
+    height: 72px;
+    margin-bottom: 12px;
+  }
+
+  .loading-panel h1 {
+    margin-bottom: 16px;
+    font-size: 30px;
+  }
+
+  .restore-modal {
+    width: min(440px, 100%);
+    padding: 20px 16px 18px;
+    border-radius: 18px;
+  }
+
+  .restore-modal h2 {
+    font-size: 26px;
+  }
+
+  .result-modal {
+    width: min(500px, 100%);
+    padding: 20px 14px;
+    border-radius: 20px;
+  }
+
+  .result-stage {
+    gap: 10px;
+    width: 100%;
+  }
+
+  .result-modal h2 {
+    font-size: 28px;
+    letter-spacing: 2px;
+  }
+
+  .result-medal {
+    width: 64px;
+  }
+
+  .session-table {
+    margin: 12px 0 10px;
+    gap: 4px;
+  }
+
+  .session-table-head,
+  .session-table-row {
+    grid-template-columns: minmax(64px, 1.4fr) 40px 48px 57px;
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .session-cell-player {
+    gap: 5px;
+    font-size: 12px;
+  }
+
+  .session-player-text small {
+    font-size: 9px;
+  }
+
+  .score-delta {
+    font-size: 14px;
+  }
+
+  .session-cell-balance {
+    font-size: 14px;
+  }
+
+  .session-cell-record {
+    font-size: 9px;
+  }
+
+  .result-remaining {
+    width: 100%;
+    max-width: none;
+    padding: 10px;
+    border-radius: 16px;
+  }
+
+  .result-remaining-cards {
+    --card-scale: 0.8;
+  }
+
+  .result-actions {
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .result-restart {
+    min-width: 0;
+    padding: 10px 18px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 359px) {
+  :root {
+    --card-scale: 0.66;
+  }
+
+  .hand .card + .card {
+    margin-left: calc(-36px * var(--card-scale));
+  }
+
+  .hand--large .card + .card {
+    margin-left: calc(-40px * var(--card-scale));
+  }
+}
+
+/* 手机横屏：桌面三列骨架，压缩顶部、面板和手牌，避免纵向被裁切。 */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 1000px) {
+  :root {
+    --card-scale: 0.58;
+  }
+
+  .app {
+    height: 100%;
+    height: 100dvh;
+  }
+
+  .topbar {
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding:
+      calc(4px + env(safe-area-inset-top))
+      calc(12px + env(safe-area-inset-right))
+      4px
+      calc(12px + env(safe-area-inset-left));
+  }
+
+  .brand {
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+  }
+
+  .brand-text h1 {
+    font-size: 16px;
+    letter-spacing: 1px;
+  }
+
+  .brand-text span,
+  .topbar-right .turn-status {
+    display: none;
+  }
+
+  .topbar-right {
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+
+  .topbar-right > .audio-menu,
+  .topbar-right > .btn {
+    order: 0;
+  }
+
+  .score-strip {
+    order: 0;
+    flex: 0 1 auto;
+    gap: 5px;
+  }
+
+  .score-chip {
+    flex: 0 1 auto;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 4px 7px;
+  }
+
+  .score-chip span {
+    font-size: 9px;
+  }
+
+  .score-chip strong {
+    font-size: 13px;
+  }
+
+  .topbar .btn {
+    min-height: 34px;
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+
+  .board {
+    gap: 2px;
+    padding:
+      4px
+      calc(10px + env(safe-area-inset-right))
+      calc(4px + env(safe-area-inset-bottom))
+      calc(10px + env(safe-area-inset-left));
+  }
+
+  .top-row {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: start;
+    gap: 6px;
+  }
+
+  .top-row > .bottom-cards,
+  .top-row > .opponent--left,
+  .top-row > .opponent--right {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .opponent {
+    max-width: 300px;
+    gap: 3px;
+    padding: 5px 7px;
+    border-radius: 11px;
+  }
+
+  .opponent-main {
+    gap: 6px;
+  }
+
+  .opponent .avatar--lg {
+    --avatar-size: 36px;
+  }
+
+  .opponent .player-name-row {
+    min-height: 14px;
+    gap: 4px;
+  }
+
+  .opponent-name {
+    font-size: 12px;
+  }
+
+  .opponent .player-meta {
+    gap: 4px;
+  }
+
+  .opponent .player-score {
+    font-size: 10px;
+  }
+
+  .opponent .player-record,
+  .opponent .card-back-stack {
+    display: none;
+  }
+
+  .opponent .role-tag,
+  .human-info .role-tag {
+    padding: 1px 4px;
+    font-size: 8px;
+    letter-spacing: 0;
+  }
+
+  .count-badge {
+    padding: 1px 5px;
+    font-size: 9px;
+  }
+
+  .opponent-status {
+    min-height: 14px;
+    font-size: 10px;
+  }
+
+  .bid-status,
+  .thinking {
+    font-size: 10px;
+  }
+
+  .bottom-cards {
+    gap: 1px;
+    padding-top: 0;
+  }
+
+  .bottom-label {
+    font-size: 8px;
+    letter-spacing: 2px;
+  }
+
+  .bottom-card-row {
+    gap: calc(3px * var(--card-scale));
+    min-height: calc(82px * var(--card-scale));
+  }
+
+  .table-center {
+    --card-scale: 0.5;
+    min-height: 0;
+  }
+
+  .last-play {
+    gap: 2px;
+    max-width: 100%;
+    padding: 3px 6px;
+    border-radius: 10px;
+  }
+
+  .last-play-caption {
+    gap: 5px;
+    font-size: 9px;
+  }
+
+  .played-cards {
+    gap: calc(2px * var(--card-scale));
+    max-width: 100%;
+  }
+
+  .table-center .played-cards .card {
+    --card-w: clamp(21px, 4.5vw, 30px);
+    --card-h: calc(var(--card-w) * 1.41);
+  }
+
+  .bidding-center {
+    gap: 4px;
+  }
+
+  .bidding-order {
+    gap: 4px;
+    max-width: 320px;
+  }
+
+  .bid-entry {
+    min-width: 0;
+    padding: 4px 5px;
+  }
+
+  .bid-entry-name,
+  .bidding-tip {
+    font-size: 9px;
+  }
+
+  .bid-entry-value {
+    font-size: 11px;
+  }
+
+  .doubling-center {
+    gap: 3px;
+    padding: 7px 12px 9px;
+    border-radius: 14px;
+  }
+
+  .doubling-title {
+    font-size: 18px;
+  }
+
+  .doubling-kicker,
+  .doubling-tip {
+    font-size: 9px;
+  }
+
+  .round-start-title {
+    font-size: 16px;
+  }
+
+  .round-start-sub,
+  .previous-play-caption {
+    font-size: 9px;
+  }
+
+  .human-zone {
+    gap: 0;
+  }
+
+  .human-info {
+    min-height: 34px;
+    gap: 6px;
+    padding: 2px 8px;
+    border-radius: 12px;
+  }
+
+  .human-info .avatar {
+    --avatar-size: 32px;
+  }
+
+  .human-info .player-name,
+  .human-info .player-score {
+    font-size: 10px;
+  }
+
+  .human-info .player-record,
+  .human-info .bid-status,
+  .human-info .turn-dot {
+    display: none;
+  }
+
+  .human-info .player-meta {
+    gap: 4px;
+  }
+
+  .hand {
+    min-height: calc(84px * var(--card-scale) + 20px);
+    padding: 12px 0 2px;
+  }
+
+  .hand .card + .card {
+    margin-left: calc(-35px * var(--card-scale));
+  }
+
+  .hand--large .card + .card {
+    margin-left: calc(-40px * var(--card-scale));
+  }
+
+  .hand .card.is-selected,
+  .hand .card.is-selected:hover {
+    transform: translateY(-10px);
+  }
+
+  .candidate-bar {
+    max-width: calc(100% - 20px);
+    padding: 3px 5px;
+    gap: 4px;
+  }
+
+  .candidate {
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+
+  .feedback {
+    min-height: 14px;
+    font-size: 10px;
+  }
+
+  .controls {
+    gap: 6px;
+    min-height: 34px;
+  }
+
+  .controls .btn {
+    min-height: 34px;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+
+  .overlay,
+  .loading-overlay {
+    padding:
+      calc(8px + env(safe-area-inset-top))
+      calc(8px + env(safe-area-inset-right))
+      calc(8px + env(safe-area-inset-bottom))
+      calc(8px + env(safe-area-inset-left));
+  }
+
+  .result-overlay {
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  .result-stage {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .result-modal {
+    width: min(500px, 100%);
+    padding: 14px 18px;
+    border-radius: 18px;
+  }
+
+  .result-modal h2 {
+    font-size: 24px;
+  }
+
+  .session-table {
+    margin: 8px 0;
+  }
+
+  .result-medal {
+    width: 54px;
+  }
+
+  .restore-modal {
+    width: min(440px, 100%);
+    padding: 16px 18px;
+  }
+
+  .loading-panel {
+    width: min(360px, 100%);
+    padding: 18px 16px;
+  }
+
+  .audio-panel {
+    top: calc(100% + 4px);
+  }
+}
+
+/* 触屏设备不使用悬停抬牌，避免点击后卡片卡在悬停状态。 */
+@media (hover: none) {
+  .hand .card.is-interactive:hover:not(.is-selected):not(.is-preview) {
+    transform: none;
+  }
+}
+
+/* 特别矮的手机横屏（例如 568×320）：改为可纵向滚动，避免叫分/出牌区互相覆盖。 */
+@media (orientation: landscape) and (max-height: 360px) and (max-width: 700px) {
+  body {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .app {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .board {
+    flex: 0 0 auto;
+  }
+
+  .table-center {
+    flex: 0 0 auto;
   }
 }

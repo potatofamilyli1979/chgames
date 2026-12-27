@@ -13,6 +13,9 @@ interface PlayingCardProps {
   interactive?: boolean;
   onClick?: (card: number, event: MouseEvent<HTMLButtonElement>) => void;
   onPointerEnter?: (card: number, event: PointerEvent<HTMLButtonElement>) => void;
+  onPointerDown?: (card: number, event: PointerEvent<HTMLButtonElement>) => void;
+  onPointerUp?: (card: number, event: PointerEvent<HTMLButtonElement>) => void;
+  onPointerCancel?: (card: number, event: PointerEvent<HTMLButtonElement>) => void;
   onContextMenu?: (card: number, event: MouseEvent<HTMLButtonElement>) => void;
 }
 
@@ -25,6 +28,9 @@ export function PlayingCard({
   interactive = false,
   onClick,
   onPointerEnter,
+  onPointerDown,
+  onPointerUp,
+  onPointerCancel,
   onContextMenu,
 }: PlayingCardProps) {
   const classes = [
@@ -56,6 +62,9 @@ export function PlayingCard({
         className={classes}
         onClick={(event) => onClick?.(card, event)}
         onPointerEnter={(event) => onPointerEnter?.(card, event)}
+        onPointerDown={(event) => onPointerDown?.(card, event)}
+        onPointerUp={(event) => onPointerUp?.(card, event)}
+        onPointerCancel={(event) => onPointerCancel?.(card, event)}
         onContextMenu={(event) => onContextMenu?.(card, event)}
         aria-label={cardLabel(card)}
         aria-pressed={selected}
