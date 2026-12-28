@@ -1,0 +1,783 @@
+#!/usr/bin/env node
+/**
+ * 国标麻将浏览器冒烟测试（Chrome DevTools Protocol）。
+ *
+ * 验证：
+ * - 从大厅点击「麻将」进入 /mahjong/；
+ * - 320×568、360×640、390×844、568×320、667×375、844×390、768×1024、1024×768、1280×800
+ *   九个视口无横向溢出，手牌、四家信息、圈风/门风、牌河与操作栏在视口内；
+ * - 竖屏手牌两行（7 列），横屏/宽屏手牌单行；
+ * - 移动端触摸点击选牌/出牌、桌面端拖拽出牌、电脑应手；
+ * - 未完成对局的“继续上一局”提示与恢复；
+ * - 背景音乐与音效开关分离、实际播放、跨刷新记忆；
+ * - 无 console error、无 404。
+ *
+ * 用法：
+ *   google-chrome --headless=new --remote-debugging-port=9222 \
+ *     --user-data-dir=/tmp/chrome-mj --no-sandbox about:blank &
+ *   cd mahjong && pnpm build:web
+ *   把 dist/ 放到 /tmp/mj-preview/mahjong/，大厅放到 /tmp/mj-preview/
+ *   (cd /tmp/mj-preview && python3 -m http.server 8090)
+ *   BASE_URL=http://127.0.0.1:8090/ node scripts/e2e-cdp.mjs
+ *
+ * 可选环境变量：CDP_URL、BASE_URL、SCREENSHOT_DIR。
+ */
+import { readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+const CDP_URL = process.env.CDP_URL ?? "http://127.0.0.1:9222";
+const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:8090/";
+const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR;
+
+const APP_URL = new URL("mahjong/", BASE_URL).href;
+const ORIGIN = new URL(BASE_URL).origin;
+const SAVED_GAME_KEY = "mahjong:saved-game:v1";
+const AUDIO_SETTINGS_KEY = "mahjong:audio:v1";
+const DIFFICULTY_KEY = "mahjong:difficulty:v1";
+
+const VIEWPORTS = [
+  { width: 320, height: 568, label: "320x568", rows: 2 },
+  { width: 360, height: 640, label: "360x640", rows: 2 },
+  { width: 390, height: 844, label: "390x844", rows: 2 },
+  { width: 568, height: 320, label: "568x320", rows: 1 },
+  { width: 667, height: 375, label: "667x375", rows: 1 },
+  { width: 844, height: 390, label: "844x390", rows: 1 },
+  { width: 768, height: 1024, label: "768x1024", rows: 1 },
+  { width: 1024, height: 768, label: "1024x768", rows: 1 },
+  { width: 1280, height: 800, label: "1280x800", rows: 1 },
+];
+
+const failures = [];
+const consoleErrors = [];
+const networkErrors = [];
+let navToken = 0;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function check(condition, message) {
+  if (!condition) {
+    failures.push(message);
+    console.log(`  ✗ ${message}`);
+  }
+}
+
+function section(title) {
+  console.log(`\n== ${title} ==`);
+}
+
+async function connect() {
+  const response = await fetch(`${CDP_URL}/json/new?about:blank`, { method: "PUT" });
+  if (!response.ok) throw new Error(`无法创建 CDP 页面：HTTP ${response.status}`);
+  const target = await response.json();
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    socket.addEventListener("open", resolve, { once: true });
+    socket.addEventListener("error", reject, { once: true });
+  });
+
+  let nextId = 1;
+  const pending = new Map();
+
+  socket.addEventListener("message", (event) => {
+    const message = JSON.parse(event.data);
+    if (message.id && pending.has(message.id)) {
+      const { resolve, reject } = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) reject(new Error(`${message.error.message} (${message.error.code})`));
+      else resolve(message.result);
+      return;
+    }
+    if (message.method === "Runtime.exceptionThrown") {
+      const details = message.params.exceptionDetails;
+      consoleErrors.push(details.exception?.description ?? details.text ?? "page exception");
+    } else if (
+      message.method === "Runtime.consoleAPICalled" &&
+      (message.params.type === "error" || message.params.type === "assert")
+    ) {
+      consoleErrors.push(
+        message.params.args.map((arg) => arg.value ?? arg.description ?? "").join(" "),
+      );
+    } else if (message.method === "Log.entryAdded" && message.params.entry.level === "error") {
+      consoleErrors.push(message.params.entry.text);
+    } else if (message.method === "Network.responseReceived") {
+      const response = message.params.response;
+      if (response.status >= 400) networkErrors.push(`${response.status} ${response.url}`);
+    } else if (message.method === "Network.loadingFailed") {
+      if (message.params.errorText !== "net::ERR_ABORTED") {
+        networkErrors.push(
+          `loadingFailed ${message.params.errorText} ${message.params.requestId}`,
+        );
+      }
+    }
+  });
+
+  function send(method, params = {}) {
+    const id = nextId++;
+    socket.send(JSON.stringify({ id, method, params }));
+    return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+  }
+
+  async function evaluate(expression) {
+    const response = await send("Runtime.evaluate", {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    if (response.exceptionDetails) {
+      throw new Error(
+        `页面脚本出错：${response.exceptionDetails.exception?.description ?? response.exceptionDetails.text}`,
+      );
+    }
+    return response.result.value;
+  }
+
+  await send("Runtime.enable");
+  await send("Page.enable");
+  await send("Log.enable");
+  await send("Network.enable");
+  return { target, socket, send, evaluate };
+}
+
+async function waitFor(evaluate, expression, timeoutMs = 15000) {
+  const started = Date.now();
+  for (;;) {
+    try {
+      const value = await evaluate(expression);
+      if (value) return value;
+    } catch {
+      /* 导航过程中 execution context 可能暂时不可用 */
+    }
+    if (Date.now() - started >= timeoutMs) return null;
+    await sleep(80);
+  }
+}
+
+async function clearOriginStorage(cdp) {
+  try {
+    await cdp.send("Storage.clearDataForOrigin", {
+      origin: ORIGIN,
+      storageTypes: "local_storage",
+    });
+  } catch {
+    try {
+      await cdp.evaluate("localStorage.clear()");
+    } catch {
+      /* 当前页面可能还没有可用的 localStorage */
+    }
+  }
+}
+
+async function setViewport(cdp, width, height) {
+  const mobile = width < 768;
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width,
+    height,
+    deviceScaleFactor: 1,
+    mobile,
+    screenOrientation: width > height
+      ? { type: "landscapePrimary", angle: 90 }
+      : { type: "portraitPrimary", angle: 0 },
+  });
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: mobile });
+}
+
+async function navigate(cdp, url, selector, options = {}) {
+  const target = new URL(url);
+  const token = `${Date.now()}-${(navToken += 1)}`;
+  target.searchParams.set("e2e", token);
+  if (!options.preserveStorage) {
+    // 先离开当前页面，unload 旧 React 树，避免旧页面的保存 effect 在清理后再次写档。
+    await cdp.send("Page.navigate", { url: "about:blank" });
+    await waitFor(
+      cdp.evaluate,
+      'location.href === "about:blank" && document.readyState === "complete"',
+      5000,
+    );
+    await clearOriginStorage(cdp);
+  }
+  await cdp.send("Page.navigate", { url: target.href });
+  const loaded = await waitFor(
+    cdp.evaluate,
+    `location.search.includes(${JSON.stringify(token)}) && document.readyState === "complete"`,
+  );
+  if (!loaded) throw new Error(`导航超时：${url}`);
+  if (selector) {
+    const found = await waitFor(
+      cdp.evaluate,
+      `Boolean(document.querySelector(${JSON.stringify(selector)}))`,
+    );
+    if (!found) throw new Error(`导航后找不到 ${selector}：${url}`);
+  }
+  await sleep(160);
+  await cdp.evaluate(
+    "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
+  );
+}
+
+async function clickSelector(cdp, selector) {
+  const ok = await cdp.evaluate(`(() => {
+    const element = document.querySelector(${JSON.stringify(selector)});
+    if (!element) return false;
+    element.click();
+    return true;
+  })()`);
+  if (!ok) throw new Error(`找不到可点击元素：${selector}`);
+}
+
+async function waitSelectorEnabled(cdp, selector, timeoutMs = 10000) {
+  return waitFor(
+    cdp.evaluate,
+    `(() => {
+      const element = document.querySelector(${JSON.stringify(selector)});
+      return Boolean(element && !element.disabled);
+    })()`,
+    timeoutMs,
+  );
+}
+
+async function readSaved(cdp) {
+  return cdp.evaluate(`(() => {
+    const raw = localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)});
+    return raw ? JSON.parse(raw) : null;
+  })()`);
+}
+
+async function currentHumanState(cdp) {
+  return waitFor(
+    cdp.evaluate,
+    `(() => {
+      if (document.querySelector('[data-testid="result-modal"]')) return 'result';
+      if (document.querySelector('[data-action="pass"]')) return 'pending';
+      if (document.querySelector('[data-action="discard"]')) return 'turn';
+      return null;
+    })()`,
+    20000,
+  );
+}
+
+async function playHumanActions(cdp, count, options = {}) {
+  let performed = 0;
+  while (performed < count) {
+    const phase = await currentHumanState(cdp);
+    if (!phase) throw new Error("等待人类回合超时");
+    if (phase === "result") break;
+    if (phase === "pending") {
+      await clickSelector(cdp, '[data-action="pass"]');
+      performed += 1;
+    } else {
+      const tile = await cdp.evaluate(
+        'document.querySelector(".mj-hand button:not([disabled])") ? true : false',
+      );
+      if (!tile) throw new Error("人类回合没有可选的手牌");
+      await clickSelector(cdp, ".mj-hand button:not([disabled])");
+      await waitSelectorEnabled(cdp, '[data-action="discard"]');
+      if (options.touch) {
+        await tapSelector(cdp, '[data-action="discard"]');
+      } else {
+        await clickSelector(cdp, '[data-action="discard"]');
+      }
+      performed += 1;
+    }
+    await sleep(180);
+  }
+  return performed;
+}
+
+async function selectorRect(cdp, selector) {
+  const rect = await cdp.evaluate(`(() => {
+    const element = document.querySelector(${JSON.stringify(selector)});
+    if (!element) return null;
+    const box = element.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2, width: box.width, height: box.height, top: box.top, bottom: box.bottom };
+  })()`);
+  if (!rect) throw new Error(`找不到元素：${selector}`);
+  return rect;
+}
+
+async function tapSelector(cdp, selector) {
+  const rect = await selectorRect(cdp, selector);
+  const point = { x: rect.x, y: rect.y, radiusX: 2, radiusY: 2, force: 1, id: 1 };
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+async function mouseClickSelector(cdp, selector) {
+  const rect = await selectorRect(cdp, selector);
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    x: rect.x,
+    y: rect.y,
+    button: "left",
+    buttons: 1,
+    clickCount: 1,
+  });
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    x: rect.x,
+    y: rect.y,
+    button: "left",
+    buttons: 0,
+    clickCount: 1,
+  });
+}
+
+async function dragTileOut(cdp) {
+  const selector = ".mj-hand button:not([disabled])";
+  const rect = await selectorRect(cdp, selector);
+  const start = { x: rect.x, y: rect.y };
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    x: start.x,
+    y: start.y,
+    button: "left",
+    buttons: 1,
+    clickCount: 1,
+  });
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mouseMoved",
+    x: start.x,
+    y: start.y - 8,
+    button: "left",
+    buttons: 1,
+  });
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mouseMoved",
+    x: start.x,
+    y: start.y - 34,
+    button: "left",
+    buttons: 1,
+  });
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    x: start.x,
+    y: start.y - 34,
+    button: "left",
+    buttons: 0,
+    clickCount: 1,
+  });
+}
+
+function diagnosticsExpression() {
+  return `(() => {
+    const visible = (element) => {
+      if (!element) return false;
+      const style = getComputedStyle(element);
+      return element.getClientRects().length > 0 && style.display !== "none" && style.visibility !== "hidden";
+    };
+    const rect = (element) => {
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      return { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height };
+    };
+    const hand = document.querySelector(".mj-hand");
+    const tiles = [...document.querySelectorAll(".mj-hand .mj-tile")];
+    const actions = document.querySelector(".mj-actions");
+    const centerRound = document.querySelector(".mj-center__round");
+    const human = document.querySelector(".mj-human");
+    return {
+      innerWidth,
+      innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      scrollHeight: document.documentElement.scrollHeight,
+      hand: rect(hand),
+      actions: rect(actions),
+      human: rect(human),
+      center: rect(document.querySelector(".mj-center")),
+      centerRoundText: centerRound?.textContent ?? "",
+      centerRoundVisible: visible(centerRound),
+      seatCount: document.querySelectorAll(".mj-seat").length,
+      handTileCount: tiles.length,
+      handRows: new Set(tiles.map((tile) => Math.round(tile.getBoundingClientRect().top))).size,
+      enabledHandTiles: [...document.querySelectorAll(".mj-hand button:not([disabled])")].length,
+      tileBounds: tiles.map(rect),
+      handGap: hand && actions ? rect(actions).top - rect(hand).bottom : null,
+      actionLabels: [...document.querySelectorAll(".mj-actions button")].map((button) => button.textContent?.trim()),
+      hasResultModal: Boolean(document.querySelector('[data-testid="result-modal"]')),
+      hasSettingsModal: Boolean(document.querySelector('[data-testid="settings-modal"]')),
+      hasResumeModal: Boolean(document.querySelector('[data-testid="resume-modal"]')),
+      audio: (() => {
+        const element = document.querySelector('audio[data-mahjong-music]');
+        return element ? { exists: true, paused: element.paused, currentTime: element.currentTime } : { exists: false };
+      })(),
+      audioSettings: localStorage.getItem(${JSON.stringify(AUDIO_SETTINGS_KEY)}),
+      savedGame: Boolean(localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)})),
+      bodyOverflow: document.body.style.overflow,
+    };
+  })()`;
+}
+
+function lobbyLayoutExpression() {
+  return `(() => {
+    const cards = [...document.querySelectorAll(".game-card")];
+    const footer = document.querySelector("footer");
+    const paragraphs = [...document.querySelectorAll(".card-body p")];
+    return {
+      innerWidth,
+      innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      scrollHeight: document.documentElement.scrollHeight,
+      cardCount: cards.length,
+      hrefs: cards.map((card) => card.getAttribute("href")),
+      cardDirections: cards.map((card) => getComputedStyle(card).flexDirection),
+      mainDirection: getComputedStyle(document.querySelector("main")).flexDirection,
+      footerPosition: getComputedStyle(footer).position,
+      visibleNav: [...document.querySelectorAll(".nav-item")].filter((item) => getComputedStyle(item).display !== "none").length,
+      paragraphsHidden: paragraphs.every((paragraph) => getComputedStyle(paragraph).display === "none"),
+      footerBottom: footer.getBoundingClientRect().bottom,
+      footerTop: footer.getBoundingClientRect().top,
+    };
+  })()`;
+}
+
+function checkLayout(diagnostics, viewport) {
+  const label = viewport.label;
+  check(diagnostics.scrollWidth <= diagnostics.innerWidth + 1, `${label}: 无横向溢出`);
+  check(diagnostics.seatCount === 3, `${label}: 显示三家电脑信息`);
+  check(Boolean(diagnostics.human), `${label}: 显示玩家自己的信息与手牌`);
+  check(diagnostics.handTileCount === 14, `${label}: 开局 14 张手牌`);
+  check(
+    diagnostics.handRows === viewport.rows,
+    `${label}: 手牌应为 ${viewport.rows} 行（实际 ${diagnostics.handRows}）`,
+  );
+  check(
+    diagnostics.hand &&
+      diagnostics.hand.top >= -1 &&
+      diagnostics.hand.bottom <= diagnostics.innerHeight + 1,
+    `${label}: 手牌完整落在视口内`,
+  );
+  check(
+    diagnostics.actions &&
+      diagnostics.actions.top >= -1 &&
+      diagnostics.actions.bottom <= diagnostics.innerHeight + 1,
+    `${label}: 操作栏完整落在视口内`,
+  );
+  check(
+    diagnostics.hand && diagnostics.actions && diagnostics.actions.top >= diagnostics.hand.bottom - 1,
+    `${label}: 手牌与操作栏不重叠`,
+  );
+  check(
+    diagnostics.tileBounds.every((tile) => tile && tile.left >= -1 && tile.right <= diagnostics.innerWidth + 1),
+    `${label}: 手牌不横向裁切`,
+  );
+  check(
+    diagnostics.centerRoundVisible &&
+      diagnostics.centerRoundText.includes("圈风") &&
+      diagnostics.centerRoundText.includes("你"),
+    `${label}: 圈风/门风提示可见`,
+  );
+  check(diagnostics.centerRoundText.includes("圈风东"), `${label}: 默认圈风为东`);
+  check(
+    diagnostics.hand && diagnostics.actions && (diagnostics.handGap ?? 0) >= 0,
+    `${label}: 牌桌没有覆盖操作栏`,
+  );
+}
+
+async function main() {
+  if (SCREENSHOT_DIR) await mkdir(SCREENSHOT_DIR, { recursive: true });
+  const cdp = await connect();
+
+  section("大厅入口");
+  await setViewport(cdp, 1280, 800);
+  await navigate(cdp, BASE_URL, "main");
+  const lobby = await cdp.evaluate(`(() => {
+    const card = document.querySelector('a[href="mahjong/"]');
+    return {
+      hasCard: Boolean(card),
+      text: card?.textContent?.replace(/\\s+/g, " ").trim() ?? "",
+      description: document.querySelector('meta[name="description"]')?.getAttribute("content") ?? "",
+      href: card?.getAttribute("href") ?? "",
+      doudizhu: Boolean(document.querySelector('a[href="doudizhu/"]')),
+      xiangqi: Boolean(document.querySelector('a[href="xiangqi/"]')),
+    };
+  })()`);
+  check(lobby.hasCard && lobby.href === "mahjong/", "大厅存在麻将链接");
+  check(lobby.text.includes("国标麻将") && lobby.text.includes("开始游戏"), "大厅麻将卡片使用国标文案");
+  check(lobby.description.includes("三款游戏已开放"), "大厅 meta 描述已更新");
+  check(lobby.doudizhu && lobby.xiangqi, "大厅保留斗地主与象棋入口");
+  if (SCREENSHOT_DIR) {
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(SCREENSHOT_DIR, "lobby-1280x800.png"), Buffer.from(shot.data, "base64"));
+  }
+  await setViewport(cdp, 320, 568);
+  await navigate(cdp, BASE_URL, ".game-card");
+  const lobbyMobile = await cdp.evaluate(lobbyLayoutExpression());
+  check(lobbyMobile.scrollWidth <= lobbyMobile.innerWidth + 1, "大厅 320×568: 无横向溢出");
+  check(lobbyMobile.cardCount === 3 && lobbyMobile.hrefs.join(",") === "doudizhu/,mahjong/,xiangqi/", "大厅 320×568: 三张卡片链接正确");
+  check(
+    lobbyMobile.mainDirection === "column" && lobbyMobile.cardDirections.every((value) => value === "row"),
+    "大厅 320×568: 卡片左图右文纵向排列",
+  );
+  check(lobbyMobile.footerPosition === "fixed" && lobbyMobile.visibleNav === 3, "大厅 320×568: 底部导航吸底且只显示三项");
+  check(Math.abs(lobbyMobile.footerBottom - lobbyMobile.innerHeight) <= 2, "大厅 320×568: 底部导航贴近视口底部");
+  if (SCREENSHOT_DIR) {
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(SCREENSHOT_DIR, "lobby-320x568.png"), Buffer.from(shot.data, "base64"));
+  }
+  await setViewport(cdp, 568, 320);
+  await navigate(cdp, BASE_URL, ".game-card");
+  const lobbyLandscape = await cdp.evaluate(lobbyLayoutExpression());
+  check(lobbyLandscape.scrollWidth <= lobbyLandscape.innerWidth + 1, "大厅 568×320: 无横向溢出");
+  check(
+    lobbyLandscape.mainDirection === "row" && lobbyLandscape.cardDirections.every((value) => value === "column"),
+    "大厅 568×320: 横屏三列竖卡",
+  );
+  check(lobbyLandscape.footerPosition === "static" && lobbyLandscape.visibleNav === 5, "大厅 568×320: 导航为静态五项");
+  check(lobbyLandscape.paragraphsHidden, "大厅 568×320: 矮横屏隐藏卡片说明文字");
+  if (SCREENSHOT_DIR) {
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(SCREENSHOT_DIR, "lobby-568x320.png"), Buffer.from(shot.data, "base64"));
+  }
+  await setViewport(cdp, 1280, 800);
+  await navigate(cdp, BASE_URL, ".game-card");
+  await mouseClickSelector(cdp, 'a[href="mahjong/"]');
+  const entered = await waitFor(
+    cdp.evaluate,
+    `location.pathname.endsWith("/mahjong/") && Boolean(document.querySelector(".mj-hand"))`,
+    15000,
+  );
+  check(Boolean(entered), "从大厅点击麻将进入 /mahjong/");
+
+  section("九个视口布局");
+  for (const viewport of VIEWPORTS) {
+    await setViewport(cdp, viewport.width, viewport.height);
+    await navigate(cdp, APP_URL, ".mj-hand");
+    const diagnostics = await cdp.evaluate(diagnosticsExpression());
+    checkLayout(diagnostics, viewport);
+    console.log(`  · ${viewport.label}: ${diagnostics.handTileCount} 张手牌 / ${diagnostics.handRows} 行`);
+    if (SCREENSHOT_DIR) {
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      await writeFile(
+        join(SCREENSHOT_DIR, `${viewport.label}.png`),
+        Buffer.from(shot.data, "base64"),
+      );
+    }
+  }
+
+  section("竖屏点击出牌与电脑应手");
+  await setViewport(cdp, 390, 844);
+  await navigate(cdp, APP_URL, ".mj-hand");
+  const beforePortrait = await readSaved(cdp);
+  const portraitActions = await playHumanActions(cdp, 3);
+  await sleep(500);
+  const afterPortrait = await cdp.evaluate('document.querySelector(\'[data-testid="result-modal"]\') ? { ended: true } : { ended: false }');
+  const portraitDiagnostics = await cdp.evaluate(diagnosticsExpression());
+  check(portraitActions > 0, "390×844: 人类完成点击选牌/出牌");
+  check(
+    afterPortrait.ended || (afterPortrait && beforePortrait),
+    "390×844: 对局继续或正常结算",
+  );
+  check(portraitDiagnostics.scrollWidth <= portraitDiagnostics.innerWidth + 1, "390×844: 交互后仍无横向溢出");
+  if (SCREENSHOT_DIR) {
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(SCREENSHOT_DIR, "portrait-play.png"), Buffer.from(shot.data, "base64"));
+  }
+
+  section("横屏触摸点击出牌");
+  await setViewport(cdp, 568, 320);
+  await navigate(cdp, APP_URL, ".mj-hand");
+  const tileBeforeTouch = await cdp.evaluate(`(() => {
+    const tile = document.querySelector('.mj-hand button:not([disabled])');
+    return Boolean(tile);
+  })()`);
+  check(tileBeforeTouch, "568×320: 存在可选中的手牌");
+  await tapSelector(cdp, ".mj-hand button:not([disabled])");
+  const selectedTouch = await waitFor(
+    cdp.evaluate,
+    `Boolean(document.querySelector('.mj-hand button[aria-pressed="true"]'))`,
+    3000,
+  );
+  check(Boolean(selectedTouch), "568×320: 触摸点击可选中手牌");
+  if (selectedTouch) {
+    await tapSelector(cdp, '[data-action="discard"]');
+    const changed = await waitFor(
+      cdp.evaluate,
+      `(() => {
+        const raw = localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)});
+        if (!raw) return document.querySelector('[data-testid="result-modal"]') ? "result" : false;
+        const state = JSON.parse(raw);
+        return state.log?.some((entry) => entry.text.includes("打出")) || "result";
+      })()`,
+      10000,
+    );
+    check(Boolean(changed), "568×320: 触摸出牌后状态发生变化");
+  }
+  if (SCREENSHOT_DIR) {
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(SCREENSHOT_DIR, "landscape-touch.png"), Buffer.from(shot.data, "base64"));
+  }
+
+  section("桌面拖拽出牌");
+  await setViewport(cdp, 1280, 800);
+  await navigate(cdp, APP_URL, ".mj-hand");
+  await waitFor(cdp.evaluate, `Boolean(document.querySelector('.mj-hand button:not([disabled])'))`, 10000);
+  await dragTileOut(cdp);
+  const dragged = await waitFor(
+    cdp.evaluate,
+    `(() => {
+      const raw = localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)});
+      if (!raw) return document.querySelector('[data-testid="result-modal"]') ? "result" : false;
+      const state = JSON.parse(raw);
+      return state.log?.some((entry) => entry.text.includes("打出")) || "result";
+    })()`,
+    10000,
+  );
+  check(Boolean(dragged), "1280×800: 向上拖动麻将牌可以出牌");
+
+  section("续玩提示与恢复");
+  await setViewport(cdp, 1024, 768);
+  await navigate(cdp, APP_URL, ".mj-hand");
+  await playHumanActions(cdp, 1);
+  const resumePhase = await currentHumanState(cdp);
+  check(resumePhase !== "result", "1024×768: 续玩测试前未意外结束");
+  const savedBeforeReload = await readSaved(cdp);
+  check(Boolean(savedBeforeReload), "1024×768: 未完成对局已写入 localStorage");
+  await navigate(cdp, APP_URL, '[data-testid="resume-modal"]', { preserveStorage: true });
+  const resumeTitle = await cdp.evaluate(
+    `document.querySelector('[data-testid="resume-modal"]')?.textContent?.replace(/\\s+/g, " ").trim() ?? ""`,
+  );
+  check(resumeTitle.includes("发现未完成的对局"), "刷新后出现续玩提示");
+  check(resumeTitle.includes("继续上一局") && resumeTitle.includes("新开一局"), "续玩提示提供继续/新开");
+  await clickSelector(cdp, '[data-action="resume"]');
+  const resumed = await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 10000);
+  const savedAfterResume = await readSaved(cdp);
+  check(Boolean(resumed), "点击继续后返回牌桌");
+  check(
+    savedAfterResume &&
+      savedBeforeReload &&
+      savedAfterResume.wall.length === savedBeforeReload.wall.length &&
+      JSON.stringify(savedAfterResume.players.map((player) => player.hand)) ===
+        JSON.stringify(savedBeforeReload.players.map((player) => player.hand)),
+    "续玩后牌墙与手牌恢复到刷新前",
+  );
+  if (SCREENSHOT_DIR) {
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(SCREENSHOT_DIR, "resumed-1024x768.png"), Buffer.from(shot.data, "base64"));
+  }
+
+  section("和牌结算弹窗");
+  const winningFixture = JSON.parse(
+    readFileSync(new URL("../tests/fixtures/win-state.json", import.meta.url), "utf8"),
+  );
+  await setViewport(cdp, 390, 844);
+  await navigate(cdp, BASE_URL, "main", { clearStorage: true });
+  await cdp.evaluate(
+    `localStorage.setItem(${JSON.stringify(SAVED_GAME_KEY)}, ${JSON.stringify(JSON.stringify(winningFixture))})`,
+  );
+  await navigate(cdp, APP_URL, '[data-testid="resume-modal"]', { preserveStorage: true });
+  await clickSelector(cdp, '[data-action="resume"]');
+  await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 10000);
+  const huButton = await waitFor(
+    cdp.evaluate,
+    `Boolean(document.querySelector('[data-action="hu"]'))`,
+    10000,
+  );
+  check(Boolean(huButton), "测试夹具恢复后出现自摸胡牌按钮");
+  if (huButton) {
+    await clickSelector(cdp, '[data-action="hu"]');
+    const resultVisible = await waitFor(
+      cdp.evaluate,
+      `Boolean(document.querySelector('[data-testid="result-modal"]'))`,
+      10000,
+    );
+    check(Boolean(resultVisible), "自摸后显示和牌结算弹窗");
+    const resultText = await cdp.evaluate(
+      `document.querySelector('[data-testid="result-modal"]')?.textContent?.replace(/\\s+/g, " ").trim() ?? ""`,
+    );
+    check(resultText.includes("自摸"), "结算弹窗显示自摸");
+    check(resultText.includes("清龙"), "结算弹窗显示清龙番种");
+    check(resultText.includes("起和番（不含花牌）"), "结算弹窗区分起和番与花牌");
+    check(resultText.includes("花牌"), "结算弹窗显示花牌");
+    check(resultText.includes("累计"), "结算弹窗显示累计分");
+    const resultActionsVisible = await cdp.evaluate(`(() => {
+      const buttons = [...document.querySelectorAll('[data-testid="result-modal"] .mj-modal__actions button')];
+      return buttons.length > 0 && buttons.every((button) => {
+        const box = button.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= innerHeight;
+      });
+    })()`);
+    check(Boolean(resultActionsVisible), "390×844: 结算弹窗按钮完整在视口内");
+    if (SCREENSHOT_DIR) {
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(SCREENSHOT_DIR, "result-390x844.png"), Buffer.from(shot.data, "base64"));
+    }
+  }
+
+  section("背景音乐/音效分离开关与记忆");
+  await setViewport(cdp, 1280, 800);
+  await navigate(cdp, APP_URL, ".mj-hand");
+  await waitFor(cdp.evaluate, `Boolean(document.querySelector('audio[data-mahjong-music]'))`, 8000);
+  const audioInitial = await cdp.evaluate(diagnosticsExpression());
+  check(audioInitial.audio.exists, "页面创建背景音乐音频元素");
+  await clickSelector(cdp, '[data-action="settings"]');
+  await waitFor(cdp.evaluate, `Boolean(document.querySelector('[data-testid="settings-modal"]'))`, 5000);
+  await clickSelector(cdp, '[data-difficulty="hard"]');
+  await clickSelector(cdp, '[data-audio="bgm-setting"]');
+  await clickSelector(cdp, '[data-audio="sfx-setting"]');
+  const settingsBeforeReload = await cdp.evaluate(`({
+    audio: localStorage.getItem(${JSON.stringify(AUDIO_SETTINGS_KEY)}),
+    difficulty: localStorage.getItem(${JSON.stringify(DIFFICULTY_KEY)}),
+  })`);
+  check(settingsBeforeReload.audio?.includes('"bgm":false'), "设置弹窗可关闭背景音乐");
+  check(settingsBeforeReload.audio?.includes('"sfx":false'), "设置弹窗可关闭音效");
+  check(settingsBeforeReload.difficulty === '"hard"', "设置弹窗可切换困难难度");
+  await clickSelector(cdp, '[data-action="close-settings"]');
+  await waitFor(cdp.evaluate, `!document.querySelector('[data-testid="settings-modal"]')`, 5000);
+  await sleep(300);
+  const audioOff = await cdp.evaluate(diagnosticsExpression());
+  check(audioOff.audio.exists && audioOff.audio.paused, "关闭背景音乐后音频暂停");
+  await navigate(cdp, APP_URL, '[data-testid="resume-modal"]', { preserveStorage: true });
+  await clickSelector(cdp, '[data-action="resume"]');
+  await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 10000);
+  const persisted = await cdp.evaluate(`({
+    bgm: document.querySelector('[data-audio="bgm"]')?.getAttribute("aria-pressed"),
+    sfx: document.querySelector('[data-audio="sfx"]')?.getAttribute("aria-pressed"),
+    difficulty: localStorage.getItem(${JSON.stringify(DIFFICULTY_KEY)}),
+  })`);
+  check(persisted.bgm === "false" && persisted.sfx === "false", "音频开关跨刷新保持关闭");
+  check(persisted.difficulty === '"hard"', "难度选择跨刷新保持");
+  // 用真实鼠标点击，触发浏览器的用户手势；DOM click 不会解锁自动播放。
+  await mouseClickSelector(cdp, '[data-audio="bgm"]');
+  const bgmOn = await waitFor(
+    cdp.evaluate,
+    `(() => {
+      const audio = document.querySelector('audio[data-mahjong-music]');
+      return audio && !audio.paused;
+    })()`,
+    5000,
+  );
+  check(Boolean(bgmOn), "重新打开背景音乐后音频开始播放");
+  const audioReloaded = await cdp.evaluate(`localStorage.getItem(${JSON.stringify(AUDIO_SETTINGS_KEY)})`);
+  check(audioReloaded?.includes('"bgm":true'), "重新打开背景音乐后写入设置");
+  if (SCREENSHOT_DIR) {
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(SCREENSHOT_DIR, "audio-settings-1280x800.png"), Buffer.from(shot.data, "base64"));
+  }
+
+  await sleep(250);
+  check(consoleErrors.length === 0, `无 console error（${consoleErrors.slice(0, 3).join(" | ")}）`);
+  check(networkErrors.length === 0, `无 404/网络失败（${networkErrors.slice(0, 3).join(" | ")}）`);
+
+  console.log("\n== 结果 ==");
+  if (failures.length === 0 && consoleErrors.length === 0 && networkErrors.length === 0) {
+    console.log("✓ 全部浏览器冒烟断言通过");
+  } else {
+    console.log(`✗ 失败断言 ${failures.length} 项，console error ${consoleErrors.length} 项，网络错误 ${networkErrors.length} 项`);
+    for (const failure of failures) console.log(`  - ${failure}`);
+    for (const error of consoleErrors) console.log(`  console: ${error}`);
+    for (const error of networkErrors) console.log(`  network: ${error}`);
+    process.exitCode = 1;
+  }
+
+  try {
+    await cdp.send("Target.closeTarget", { targetId: cdp.target.id });
+  } catch {
+    /* ignore */
+  }
+  cdp.socket.close();
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

@@ -1,0 +1,154 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+function read(file: string): string {
+  return readFileSync(resolve(process.cwd(), file), "utf8");
+}
+
+function readParent(file: string): string {
+  return readFileSync(resolve(process.cwd(), "..", file), "utf8");
+}
+
+describe("移动端、桌面端与大厅集成静态回归", () => {
+  const css = read("src/styles.css");
+  const html = read("index.html");
+  const app = read("src/App.tsx");
+  const modals = read("src/ui/Modals.tsx");
+  const audio = read("src/audio/audio.ts");
+  const vite = read("vite.config.ts");
+  const tauri = read("src-tauri/tauri.conf.json");
+  const pkg = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
+  const lobby = readParent("game_lobby/index.html");
+  const rootReadme = readParent("README.md");
+  const lobbyReadme = readParent("game_lobby/README.txt");
+  const voicePlan = read("docs/voice-plan.md");
+  const voiceLines = JSON.parse(read("docs/voice-lines.json")) as Array<{
+    id: string;
+    source: string;
+  }>;
+
+  it("声明安全区、动态视口和主题色", () => {
+    expect(html).toContain("viewport-fit=cover");
+    expect(html).toContain('name="theme-color"');
+    expect(html).toContain('name="color-scheme"');
+    expect(css).toContain("env(safe-area-inset-top");
+    expect(css).toContain("env(safe-area-inset-bottom");
+    expect(css).toContain("env(safe-area-inset-left");
+    expect(css).toContain("env(safe-area-inset-right");
+    expect(css).toContain("--dvh: 100vh");
+    expect(css).toContain("--dvh: 100dvh");
+    expect(css).not.toContain("min-height: 700px");
+  });
+
+  it("覆盖手机竖屏、手机横屏和平板/小桌面断点", () => {
+    expect(css).toContain("@media (max-width: 600px)");
+    expect(css).toContain("(orientation: landscape) and (max-height: 560px) and (max-width: 1000px)");
+    expect(css).toContain("@media (min-width: 769px) and (max-width: 1100px)");
+    expect(css).toContain("@media (max-width: 380px)");
+    expect(css).toContain("@supports (height: 100dvh)");
+    // 手机竖屏手牌两行（7 列），横屏/宽屏单行。
+    expect(css).toContain("grid-template-columns: repeat(7, minmax(0, 1fr))");
+    expect(css).toContain("flex-wrap: nowrap");
+  });
+
+  it("不依赖 hover，使用触屏点击/拖动且没有全屏毛玻璃、无限动画", () => {
+    expect(app).toContain("HandTileButton");
+    expect(app).toContain("onSelect");
+    expect(app).toContain("onDiscard");
+    expect(app).not.toContain("onMouseEnter");
+    expect(app).not.toContain("onMouseOver");
+    expect(css).not.toContain("backdrop-filter");
+    expect(css).not.toContain("@keyframes");
+    expect(css).not.toContain("animation:");
+    expect(css).not.toContain("infinite");
+    expect(css).toContain("touch-action: none");
+    expect(css).toContain("aspect-ratio: 3 / 4");
+    expect(css).toContain(".mj-btn {\n  min-height: 44px;");
+    expect(css).toContain("min-height: 44px;");
+  });
+
+  it("背景音乐和音效分开开关并分别记忆", () => {
+    expect(app).toContain('data-audio="bgm"');
+    expect(app).toContain('data-audio="sfx"');
+    expect(app).toContain("aria-label=\"背景音乐开关\"");
+    expect(app).toContain("aria-label=\"音效开关\"");
+    expect(modals).toContain('data-audio="bgm-setting"');
+    expect(modals).toContain('data-audio="sfx-setting"');
+    expect(audio).toContain("bgm.mp3");
+    expect(audio).toContain('data-mahjong-music');
+    expect(audio).toContain("this.settings.bgm");
+    expect(audio).toContain("this.settings.sfx");
+    expect(audio).toContain("pointerdown");
+    expect(audio).toContain("touchstart");
+  });
+
+  it("牌局提供新局、续玩、难度、胡牌结算与最近出牌", () => {
+    expect(app).toContain("新局");
+    expect(modals).toContain("继续上一局");
+    expect(modals).toContain("新开一局");
+    expect(modals).toContain("发现未完成的对局");
+    expect(modals).toContain("aria-label=\"电脑难度\"");
+    expect(modals).toContain("DIFFICULTY_OPTIONS");
+    expect(app).toContain("牌谱");
+    expect(app).toContain("data-action=\"hu\"");
+    expect(app).toContain("data-action=\"discard\"");
+    expect(modals).toContain("番种明细");
+    expect(modals).toContain("起和番（不含花牌）");
+    expect(modals).toContain("荒牌流局");
+    expect(modals).toContain("再来一局");
+    expect(modals).toContain("重置比分");
+    expect(app).toContain("saveGame");
+    expect(app).toContain("loadSavedGame");
+    expect(app).toContain("clearSavedGame");
+  });
+
+  it("网页返回大厅使用相对路径，桌面端不显示大厅入口", () => {
+    expect(app).toContain("isTauriRuntime");
+    expect(app).toContain('href="../"');
+    expect(app).toContain("返回棋牌大厅");
+  });
+
+  it("Tauri 使用独立标识、端口 1440 和四麻窗口尺寸", () => {
+    expect(tauri).toContain('"productName": "mahjong"');
+    expect(tauri).toContain('"identifier": "com.david.mahjong"');
+    expect(tauri).toContain('"devUrl": "http://localhost:1440"');
+    expect(tauri).toContain('"title": "国标麻将 · 单机版"');
+    expect(tauri).toContain('"width": 1280');
+    expect(tauri).toContain('"height": 800');
+    expect(tauri).toContain('"minWidth": 1024');
+    expect(tauri).toContain('"minHeight": 720');
+    expect(vite).toContain("port: 1440");
+    expect(vite).toContain("port: 1441");
+  });
+
+  it("网页构建使用 /mahjong/ 子路径，桌面构建使用根路径", () => {
+    expect(pkg.scripts["build:web"]).toContain("vite build --base=/mahjong/");
+    expect(pkg.scripts.build).not.toContain("--base=/mahjong/");
+  });
+
+  it("大厅麻将卡片已是可点击的国标入口，并同步文案", () => {
+    expect(lobby).toContain('href="mahjong/"');
+    expect(lobby).not.toContain('class="game-card is-coming"');
+    expect(lobby).not.toContain("血流不止");
+    expect(lobby).toContain("国标麻将 · 八番起和 截和制");
+    expect(lobby).toContain("斗地主、中国象棋、麻将三款游戏已开放");
+    expect(lobby).toContain('href="doudizhu/"');
+    expect(lobby).toContain('href="xiangqi/"');
+    expect(rootReadme).toContain("mahjong/README.md");
+    expect(rootReadme).toContain("麻将");
+    expect(rootReadme).not.toContain("麻将卡片显示「敬请期待」");
+    expect(lobbyReadme).toContain("mahjong/");
+    expect(lobbyReadme).not.toContain("「麻将」不是链接");
+  });
+
+  it("15 位水浒人物语音包统计与清单一致", () => {
+    expect(voiceLines).toHaveLength(28);
+    expect(voiceLines.filter((line) => line.source === "doudizhu")).toHaveLength(8);
+    expect(voiceLines.filter((line) => line.source === "generate")).toHaveLength(20);
+    expect(voicePlan).toContain("每个角色 28 种");
+    expect(voicePlan).toContain("15 个角色");
+    expect(voicePlan).toContain("120 个文件");
+    expect(voicePlan).toContain("300 个文件");
+  });
+});
