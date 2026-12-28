@@ -4,6 +4,9 @@
  *
  * 验证：
  * - 从大厅点击「麻将」进入 /mahjong/；
+ * - 开局先掷两枚骰子、按点数起牌，再播放 53 张发牌动画；
+ * - 上/下/左/右四家各有水浒头像与各自的牌河，牌面为万/筒/条/字牌 SVG；
+ * - 打牌飞到本家牌河，人类听牌提示与胡牌动作特效；
  * - 320×568、360×640、390×844、568×320、667×375、844×390、768×1024、1024×768、1280×800
  *   九个视口无横向溢出，手牌、四家信息、圈风/门风、牌河与操作栏在视口内；
  * - 竖屏手牌两行（7 列），横屏/宽屏手牌单行；
@@ -202,6 +205,7 @@ async function navigate(cdp, url, selector, options = {}) {
     `location.search.includes(${JSON.stringify(token)}) && document.readyState === "complete"`,
   );
   if (!loaded) throw new Error(`导航超时：${url}`);
+  if (!options.keepIntro && selector === ".mj-hand") await skipIntro(cdp);
   if (selector) {
     const found = await waitFor(
       cdp.evaluate,
@@ -213,6 +217,23 @@ async function navigate(cdp, url, selector, options = {}) {
   await cdp.evaluate(
     "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
   );
+}
+
+async function skipIntro(cdp) {
+  const intro = await waitFor(
+    cdp.evaluate,
+    `Boolean(document.querySelector('[data-testid="intro"]'))`,
+    2500,
+  );
+  if (!intro) return false;
+  await clickSelector(cdp, '[data-action="skip-intro"]');
+  await waitFor(
+    cdp.evaluate,
+    `!document.querySelector('[data-testid="intro"]')`,
+    5000,
+  );
+  await sleep(80);
+  return true;
 }
 
 async function clickSelector(cdp, selector) {
@@ -384,9 +405,18 @@ function diagnosticsExpression() {
       actions: rect(actions),
       human: rect(human),
       center: rect(document.querySelector(".mj-center")),
+      topSeat: rect(document.querySelector(".mj-seat--top")),
+      leftSeat: rect(document.querySelector(".mj-seat--left")),
+      rightSeat: rect(document.querySelector(".mj-seat--right")),
       centerRoundText: centerRound?.textContent ?? "",
       centerRoundVisible: visible(centerRound),
       seatCount: document.querySelectorAll(".mj-seat").length,
+      riverCount: document.querySelectorAll(".mj-river").length,
+      avatarCount: document.querySelectorAll(".mj-avatar img").length,
+      avatarsLoaded: [...document.querySelectorAll(".mj-avatar img")].every(
+        (img) => img.complete && img.naturalWidth > 0,
+      ),
+      tileArtCount: document.querySelectorAll(".mj-hand .mj-tile-art").length,
       handTileCount: tiles.length,
       handRows: new Set(tiles.map((tile) => Math.round(tile.getBoundingClientRect().top))).size,
       enabledHandTiles: [...document.querySelectorAll(".mj-hand button:not([disabled])")].length,
@@ -434,6 +464,15 @@ function checkLayout(diagnostics, viewport) {
   const label = viewport.label;
   check(diagnostics.scrollWidth <= diagnostics.innerWidth + 1, `${label}: 无横向溢出`);
   check(diagnostics.seatCount === 3, `${label}: 显示三家电脑信息`);
+  check(diagnostics.riverCount === 4, `${label}: 四家都有自己的牌河区域`);
+  check(
+    diagnostics.avatarCount === 4 && diagnostics.avatarsLoaded,
+    `${label}: 四家头像都已加载`,
+  );
+  check(
+    diagnostics.tileArtCount === diagnostics.handTileCount,
+    `${label}: 每张手牌都使用标准 SVG 牌面`,
+  );
   check(Boolean(diagnostics.human), `${label}: 显示玩家自己的信息与手牌`);
   check(diagnostics.handTileCount === 14, `${label}: 开局 14 张手牌`);
   check(
@@ -468,6 +507,22 @@ function checkLayout(diagnostics, viewport) {
   );
   check(diagnostics.centerRoundText.includes("圈风东"), `${label}: 默认圈风为东`);
   check(
+    diagnostics.topSeat &&
+      diagnostics.leftSeat &&
+      diagnostics.rightSeat &&
+      diagnostics.center &&
+      diagnostics.topSeat.bottom <= diagnostics.leftSeat.top + 1 &&
+      diagnostics.leftSeat.right <= diagnostics.center.left + 1 &&
+      diagnostics.center.right <= diagnostics.rightSeat.left + 1,
+    `${label}: 对家在上、上家在左、下家在右`,
+  );
+  check(
+    diagnostics.center &&
+      diagnostics.human &&
+      diagnostics.human.top >= diagnostics.center.bottom - 1,
+    `${label}: 自己在下方`,
+  );
+  check(
     diagnostics.hand && diagnostics.actions && (diagnostics.handGap ?? 0) >= 0,
     `${label}: 牌桌没有覆盖操作栏`,
   );
@@ -476,6 +531,12 @@ function checkLayout(diagnostics, viewport) {
 async function main() {
   if (SCREENSHOT_DIR) await mkdir(SCREENSHOT_DIR, { recursive: true });
   const cdp = await connect();
+  const winningFixture = JSON.parse(
+    readFileSync(new URL("../tests/fixtures/win-state.json", import.meta.url), "utf8"),
+  );
+  const discardFixture = JSON.parse(
+    readFileSync(new URL("../tests/fixtures/discard-state.json", import.meta.url), "utf8"),
+  );
 
   section("大厅入口");
   await setViewport(cdp, 1280, 800);
@@ -537,11 +598,79 @@ async function main() {
     15000,
   );
   check(Boolean(entered), "从大厅点击麻将进入 /mahjong/");
+  await skipIntro(cdp);
+
+  section("开局掷骰与发牌动画");
+  await setViewport(cdp, 390, 844);
+  await navigate(cdp, APP_URL, '[data-testid="intro"]', { keepIntro: true });
+  const introStart = await cdp.evaluate(`(() => {
+    const intro = document.querySelector('[data-testid="intro"]');
+    return {
+      phase: intro?.getAttribute("data-phase") ?? "",
+      dice: document.querySelectorAll(".mj-intro__dice .mj-die").length,
+      seats: document.querySelectorAll(".mj-intro__seat").length,
+    };
+  })()`);
+  check(
+    introStart.phase === "dice" && introStart.dice === 2 && introStart.seats === 4,
+    "开局先显示两枚骰子和四家座位",
+  );
+  if (SCREENSHOT_DIR) {
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(SCREENSHOT_DIR, "intro-dice.png"), Buffer.from(shot.data, "base64"));
+  }
+  const dealPhase = await waitFor(
+    cdp.evaluate,
+    `document.querySelector('[data-testid="intro"]')?.getAttribute("data-phase") === "deal"`,
+    6000,
+  );
+  check(Boolean(dealPhase), "掷骰结束后进入发牌阶段");
+  const deal = await cdp.evaluate(`(() => {
+    const cards = [...document.querySelectorAll(".mj-deal-card")];
+    const raw = localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)});
+    const state = raw ? JSON.parse(raw) : null;
+    return {
+      phase: document.querySelector('[data-testid="intro"]')?.getAttribute("data-phase") ?? "",
+      cards: cards.length,
+      seats: document.querySelectorAll(".mj-intro__seat").length,
+      avatars: document.querySelectorAll(".mj-intro__seat .mj-avatar img").length,
+      startSeats: document.querySelectorAll(".mj-intro__seat.is-start").length,
+      animation: cards[0] ? getComputedStyle(cards[0]).animationName : "",
+      result: document.querySelector(".mj-intro__result")?.textContent?.replace(/\\s+/g, " ").trim() ?? "",
+      opening: state?.opening ?? null,
+    };
+  })()`);
+  check(deal.phase === "deal" && deal.cards === 53, "发牌阶段按顺序显示 53 张发牌动画");
+  check(deal.seats === 4 && deal.avatars >= 4, "发牌动画显示四家水浒头像");
+  check(deal.startSeats === 1, "发牌动画标出骰子确定的起牌座位");
+  check(deal.animation.includes("mj-deal-fly"), "发牌卡使用飞行动画");
+  check(
+    deal.opening &&
+      deal.result.includes(
+        `${deal.opening.dice[0]} + ${deal.opening.dice[1]} = ${deal.opening.total}`,
+      ) &&
+      deal.result.includes("起牌"),
+    "动画中的骰子点数与牌局实际起牌一致",
+  );
+  if (SCREENSHOT_DIR) {
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(SCREENSHOT_DIR, "intro-deal.png"), Buffer.from(shot.data, "base64"));
+  }
+  await skipIntro(cdp);
+  await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 10000);
 
   section("九个视口布局");
   for (const viewport of VIEWPORTS) {
     await setViewport(cdp, viewport.width, viewport.height);
     await navigate(cdp, APP_URL, ".mj-hand");
+    await waitFor(
+      cdp.evaluate,
+      `[...document.querySelectorAll(".mj-avatar img")].length >= 4 &&
+        [...document.querySelectorAll(".mj-avatar img")].every(
+          (img) => img.complete && img.naturalWidth > 0,
+        )`,
+      8000,
+    );
     const diagnostics = await cdp.evaluate(diagnosticsExpression());
     checkLayout(diagnostics, viewport);
     console.log(`  · ${viewport.label}: ${diagnostics.handTileCount} 张手牌 / ${diagnostics.handRows} 行`);
@@ -552,6 +681,90 @@ async function main() {
         Buffer.from(shot.data, "base64"),
       );
     }
+  }
+
+  section("出牌飞出与牌河分区");
+  await setViewport(cdp, 390, 844);
+  await navigate(cdp, BASE_URL, "main", { clearStorage: true });
+  await cdp.evaluate(
+    `localStorage.setItem(${JSON.stringify(SAVED_GAME_KEY)}, ${JSON.stringify(JSON.stringify(discardFixture))})`,
+  );
+  await navigate(cdp, APP_URL, '[data-testid="resume-modal"]', { preserveStorage: true });
+  await clickSelector(cdp, '[data-action="resume"]');
+  await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 10000);
+  const oneBall = await waitFor(
+    cdp.evaluate,
+    `Boolean(document.querySelector('.mj-hand button[data-tile="1z"]:not([disabled])'))`,
+    5000,
+  );
+  check(Boolean(oneBall), "出牌测试夹具中东风可以选中");
+  if (oneBall) {
+    await clickSelector(cdp, '.mj-hand button[data-tile="1z"]');
+    await waitSelectorEnabled(cdp, '[data-action="discard"]');
+    await clickSelector(cdp, '[data-action="discard"]');
+    const discardVisual = await waitFor(
+      cdp.evaluate,
+      `(() => {
+        const element = document.querySelector(".mj-human .mj-river .is-discard-latest");
+        if (!element) return null;
+        return {
+          className: element.className,
+          animation: getComputedStyle(element).animationName,
+          label: element.getAttribute("aria-label"),
+          riverTiles: document.querySelectorAll(".mj-human .mj-river .mj-tile").length,
+        };
+      })()`,
+      1200,
+    );
+    check(
+      Boolean(discardVisual) &&
+        discardVisual.animation.includes("mj-discard-from-bottom") &&
+        discardVisual.riverTiles === 1,
+      "打出的牌飞入自己方向的牌河区域",
+    );
+    if (SCREENSHOT_DIR) {
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(SCREENSHOT_DIR, "discard-fly.png"), Buffer.from(shot.data, "base64"));
+    }
+  }
+
+  section("新局确认与动画重播");
+  await setViewport(cdp, 390, 844);
+  await navigate(cdp, APP_URL, ".mj-hand");
+  await clickSelector(cdp, '.mj-topbar [data-action="new-game"]');
+  const confirmNew = await waitFor(
+    cdp.evaluate,
+    `Boolean(document.querySelector('[data-action="confirm-new"]'))`,
+    3000,
+  );
+  check(Boolean(confirmNew), "牌局中点击新局先弹出确认");
+  if (confirmNew) {
+    await clickSelector(cdp, '[data-action="confirm-new"]');
+    const newIntro = await waitFor(
+      cdp.evaluate,
+      `Boolean(document.querySelector('[data-testid="intro"]'))`,
+      5000,
+    );
+    check(Boolean(newIntro), "确认新局后重新播放掷骰/发牌动画");
+    await skipIntro(cdp);
+    await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 5000);
+    const resetState = await cdp.evaluate(`(() => {
+      const raw = localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)});
+      if (!raw) return null;
+      const state = JSON.parse(raw);
+      return {
+        handNumber: state.handNumber,
+        scores: state.players.map((player) => player.score),
+        opening: Boolean(state.opening),
+      };
+    })()`);
+    check(
+      Boolean(resetState) &&
+        resetState.handNumber === 1 &&
+        resetState.scores.every((score) => score === 0) &&
+        resetState.opening,
+      "确认新局后重置比分并记录新的骰子",
+    );
   }
 
   section("竖屏点击出牌与电脑应手");
@@ -655,10 +868,56 @@ async function main() {
     await writeFile(join(SCREENSHOT_DIR, "resumed-1024x768.png"), Buffer.from(shot.data, "base64"));
   }
 
-  section("和牌结算弹窗");
-  const winningFixture = JSON.parse(
-    readFileSync(new URL("../tests/fixtures/win-state.json", import.meta.url), "utf8"),
+  section("人类听牌提示与听特效");
+  await setViewport(cdp, 390, 844);
+  await navigate(cdp, BASE_URL, "main", { clearStorage: true });
+  const tenpaiFixture = JSON.parse(JSON.stringify(winningFixture));
+  const tenpaiHand = tenpaiFixture.players[0].hand;
+  const winningIndex = tenpaiHand.lastIndexOf("3m");
+  if (winningIndex >= 0) {
+    tenpaiHand.splice(winningIndex, 1);
+    tenpaiFixture.wall.push("3m");
+    tenpaiFixture.current = 0;
+    tenpaiFixture.phase = "discard";
+    tenpaiFixture.drawnTile = null;
+    tenpaiFixture.pending = null;
+    tenpaiFixture.result = null;
+  }
+  check(winningIndex >= 0, "生成 13 张听牌测试状态");
+  await cdp.evaluate(
+    `localStorage.setItem(${JSON.stringify(SAVED_GAME_KEY)}, ${JSON.stringify(JSON.stringify(tenpaiFixture))})`,
   );
+  await navigate(cdp, APP_URL, '[data-testid="resume-modal"]', { preserveStorage: true });
+  await clickSelector(cdp, '[data-action="resume"]');
+  await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 10000);
+  const tenpaiBadge = await waitFor(
+    cdp.evaluate,
+    `Boolean(document.querySelector('[data-testid="tenpai"]'))`,
+    4000,
+  );
+  check(Boolean(tenpaiBadge), "人类听牌时显示听牌标记");
+  const tingEffect = await waitFor(
+    cdp.evaluate,
+    `(() => {
+      const element = document.querySelector('[data-testid="effect"]');
+      if (!element) return null;
+      return {
+        kind: element.getAttribute("data-kind"),
+        text: element.textContent?.replace(/\\s+/g, " ").trim() ?? "",
+      };
+    })()`,
+    3000,
+  );
+  check(
+    Boolean(tingEffect) && tingEffect.kind === "ting" && tingEffect.text.includes("听"),
+    "听牌时播放听特效",
+  );
+  if (SCREENSHOT_DIR) {
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(SCREENSHOT_DIR, "tenpai-390x844.png"), Buffer.from(shot.data, "base64"));
+  }
+
+  section("和牌结算弹窗");
   await setViewport(cdp, 390, 844);
   await navigate(cdp, BASE_URL, "main", { clearStorage: true });
   await cdp.evaluate(
@@ -675,6 +934,25 @@ async function main() {
   check(Boolean(huButton), "测试夹具恢复后出现自摸胡牌按钮");
   if (huButton) {
     await clickSelector(cdp, '[data-action="hu"]');
+    const huEffect = await waitFor(
+      cdp.evaluate,
+      `(() => {
+        const element = document.querySelector('[data-testid="effect"]');
+        if (!element) return null;
+        return {
+          kind: element.getAttribute("data-kind"),
+          text: element.textContent?.replace(/\\s+/g, " ").trim() ?? "",
+        };
+      })()`,
+      3000,
+    );
+    check(
+      Boolean(huEffect) &&
+        huEffect.kind === "hu" &&
+        huEffect.text.includes("胡") &&
+        huEffect.text.includes("自摸"),
+      "自摸后播放胡牌特效",
+    );
     const resultVisible = await waitFor(
       cdp.evaluate,
       `Boolean(document.querySelector('[data-testid="result-modal"]'))`,
@@ -701,6 +979,15 @@ async function main() {
       const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
       await writeFile(join(SCREENSHOT_DIR, "result-390x844.png"), Buffer.from(shot.data, "base64"));
     }
+    await clickSelector(cdp, '[data-action="next-hand"]');
+    const nextHandIntro = await waitFor(
+      cdp.evaluate,
+      `Boolean(document.querySelector('[data-testid="intro"]'))`,
+      5000,
+    );
+    check(Boolean(nextHandIntro), "再来一局后重新播放掷骰/发牌动画");
+    await skipIntro(cdp);
+    await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 5000);
   }
 
   section("背景音乐/音效分离开关与记忆");

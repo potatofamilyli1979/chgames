@@ -1,4 +1,5 @@
 import type { TileId } from "./tiles";
+import type { CharacterId } from "../characters";
 
 export type Seat = 0 | 1 | 2 | 3;
 export type Wind = 0 | 1 | 2 | 3;
@@ -21,6 +22,8 @@ export interface PlayerState {
   seat: Seat;
   name: string;
   isHuman: boolean;
+  /** 复用的水浒人物 id；旧存档没有该字段时在加载时补齐。 */
+  characterId?: CharacterId;
   hand: TileId[];
   melds: Meld[];
   discards: TileId[];
@@ -128,6 +131,13 @@ export interface DrawInfo {
   flowersReplaced: number;
 }
 
+export interface OpeningRoll {
+  dice: [number, number];
+  total: number;
+  /** 骰子总点数从庄家起数后确定的起牌座位。 */
+  startSeat: Seat;
+}
+
 export interface SelfKongOption {
   type: "concealed" | "added";
   tile: TileId;
@@ -171,6 +181,7 @@ export interface GameState {
   /** 当前玩家本回合摸到的牌；吃/碰后为 null。 */
   drawnTile: TileId | null;
   drawInfo: DrawInfo | null;
+  opening?: OpeningRoll;
   pending: PendingHuman | null;
   lastDiscard: { seat: Seat; tile: TileId } | null;
   handNumber: number;

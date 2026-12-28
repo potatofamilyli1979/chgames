@@ -1,6 +1,13 @@
 import { decideAiClaim } from "../ai/decision";
+import {
+  characterName,
+  pickWaterMarginCharacters,
+  validCharacterSet,
+  type CharacterId,
+} from "../characters";
 import { claimPriority, rawClaimOptions } from "./claims";
 import { getRuleSet } from "./rule-set";
+import { rollOpening } from "./opening";
 import { nextRandom, shuffleWithState } from "./rng";
 import type {
   AiClaim,
@@ -33,9 +40,6 @@ import {
 } from "./tiles";
 import type { TileId } from "./tiles";
 
-const AI_NAMES = ["电脑·小竹", "电脑·阿松", "电脑·墨兰", "电脑·听雨"];
-const HUMAN_NAME = "你";
-
 export interface CreateGameOptions {
   seed?: number;
   dealer?: Seat;
@@ -45,7 +49,8 @@ export interface CreateGameOptions {
   difficulty?: Difficulty;
   /** 默认 0；传 null 可让四个座位都由 AI 控制（测试/演示）。 */
   humanSeat?: Seat | null;
-  names?: string[];
+  /** 下一局沿用同一桌角色；不传则按 seed 随机抽 4 位水浒人物。 */
+  characterIds?: CharacterId[];
 }
 
 function normalizeSeed(seed: number | undefined): number {
@@ -80,27 +85,18 @@ function addLog(
   state.lastAction = text;
 }
 
-function namesFor(humanSeat: Seat | null, custom?: string[]): string[] {
-  const names: string[] = [];
-  let aiIndex = 0;
-  for (let seat = 0; seat < 4; seat += 1) {
-    if (custom?.[seat]) {
-      names.push(custom[seat]);
-    } else if (humanSeat === seat) {
-      names.push(HUMAN_NAME);
-    } else {
-      names.push(AI_NAMES[aiIndex % AI_NAMES.length]);
-      aiIndex += 1;
-    }
-  }
-  return names;
-}
-
-function newPlayer(seat: Seat, name: string, isHuman: boolean, score: number): PlayerState {
+function newPlayer(
+  seat: Seat,
+  name: string,
+  isHuman: boolean,
+  score: number,
+  characterId: CharacterId,
+): PlayerState {
   return {
     seat,
     name,
     isHuman,
+    characterId,
     hand: [],
     melds: [],
     discards: [],
@@ -120,7 +116,13 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   const humanSeat = options.humanSeat === undefined ? 0 : options.humanSeat;
   const dealer = asSeat(options.dealer ?? 0);
   const roundWind = asWind(options.roundWind ?? 0);
-  const names = namesFor(humanSeat, options.names);
+  const opening = rollOpening(seed, dealer);
+  const characterIds = validCharacterSet(options.characterIds)
+    ? options.characterIds
+    : pickWaterMarginCharacters(seed);
+  const names = characterIds.map((characterId, seat) =>
+    humanSeat === seat ? "你" : characterName(characterId),
+  );
   const scores = [0, 1, 2, 3].map((seat) => options.scores?.[seat] ?? 0);
   const players = [0, 1, 2, 3].map((seat) =>
     newPlayer(
@@ -128,6 +130,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
       names[seat],
       humanSeat === seat,
       scores[seat],
+      characterIds[seat],
     ),
   );
 
@@ -138,7 +141,8 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   const flowers: TileId[][] = [[], [], [], []];
 
   for (let round = 0; round < 13; round += 1) {
-    for (let seat = 0; seat < 4; seat += 1) {
+    for (let offset = 0; offset < 4; offset += 1) {
+      const seat = asSeat(opening.startSeat + offset);
       hands[seat].push(wall.shift() as TileId);
     }
   }
@@ -188,6 +192,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
     phase: "discard",
     drawnTile: lastDealTile,
     drawInfo,
+    opening,
     pending: null,
     lastDiscard: null,
     handNumber: options.handNumber ?? 1,
@@ -201,6 +206,10 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   addLog(
     state,
     `第 ${state.handNumber} 局开始：${windName(seatWind(state.dealer, state.dealer))}家坐庄，圈风${windName(state.roundWind)}`,
+  );
+  addLog(
+    state,
+    `掷骰：${opening.dice[0]} + ${opening.dice[1]} = ${opening.total}，从${playerName(state, opening.startSeat)}起牌`,
   );
   if (flowersReplaced > 0) {
     addLog(state, `开局补花 ${flowersReplaced} 张`);
@@ -941,6 +950,7 @@ export function createNextHand(
     state.roundWind + (dealer === 0 && state.dealer === 3 && !dealerStays ? 1 : 0),
   );
   const humanSeat = getHumanSeat(state);
+  const characterIds = state.players.map((player) => player.characterId);
   return createGame({
     seed: options.seed,
     dealer,
@@ -949,7 +959,7 @@ export function createNextHand(
     scores: state.result?.scores ?? state.players.map((player) => player.score),
     difficulty: state.difficulty,
     humanSeat,
-    names: state.players.map((player) => player.name),
+    characterIds: validCharacterSet(characterIds) ? characterIds : undefined,
   });
 }
 
@@ -962,7 +972,6 @@ export function resetToNewGame(state: GameState, seed?: number): GameState {
     scores: [0, 0, 0, 0],
     difficulty: state.difficulty,
     humanSeat: getHumanSeat(state),
-    names: state.players.map((player) => player.name),
   });
 }
 

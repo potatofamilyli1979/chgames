@@ -1,4 +1,10 @@
 import type { GameState, Meld, PendingHuman, PlayerState, Seat } from "./core/types";
+import {
+  characterName,
+  isCharacterId,
+  pickWaterMarginCharacters,
+  validCharacterSet,
+} from "./characters";
 
 export const SAVED_GAME_KEY = "mahjong:saved-game:v1";
 
@@ -48,6 +54,7 @@ function isPlayer(value: unknown): value is PlayerState {
     isSeat(value.seat) &&
     typeof value.name === "string" &&
     typeof value.isHuman === "boolean" &&
+    (value.characterId === undefined || isCharacterId(value.characterId)) &&
     isTileArray(value.hand) &&
     Array.isArray(value.melds) &&
     value.melds.every(isMeld) &&
@@ -135,6 +142,18 @@ export function deserializeGame(raw: string): GameState | null {
   }
 }
 
+/** 旧版存档没有角色 id；按存档种子补上 4 位水浒人物，并把 AI 名字同步成角色名。 */
+export function ensurePlayerCharacters(state: GameState): GameState {
+  const ids = state.players.map((player) => player.characterId);
+  if (validCharacterSet(ids)) return state;
+  const characterIds = pickWaterMarginCharacters(state.seed);
+  state.players.forEach((player, index) => {
+    player.characterId = characterIds[index];
+    player.name = player.isHuman ? "你" : characterName(characterIds[index]);
+  });
+  return state;
+}
+
 export function saveGame(
   state: GameState,
   storage: StorageLike | null = storageOrNull(),
@@ -153,7 +172,8 @@ export function loadSavedGame(
   if (!storage) return null;
   try {
     const raw = storage.getItem(SAVED_GAME_KEY);
-    return raw ? deserializeGame(raw) : null;
+    const state = raw ? deserializeGame(raw) : null;
+    return state ? ensurePlayerCharacters(state) : null;
   } catch {
     return null;
   }

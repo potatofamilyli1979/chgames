@@ -2,14 +2,13 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import {
   isFlower,
   isHonor,
-  rankLabel,
   sortTiles,
-  suitLabel,
   tileName,
   tileSuit,
 } from "../core/tiles";
 import type { TileId } from "../core/tiles";
 import type { Meld } from "../core/types";
+import { TileArt } from "./TileArt";
 
 export function TileVisual({
   tile,
@@ -31,8 +30,7 @@ export function TileVisual({
       role="img"
       aria-label={tileName(tile)}
     >
-      <span className="mj-tile__rank">{rankLabel(tile)}</span>
-      {!honor && <span className="mj-tile__suit">{suitLabel(tile)}</span>}
+      <TileArt tile={tile} />
     </span>
   );
 }
@@ -79,9 +77,11 @@ export function MeldRow({
 export function RiverRow({
   tiles,
   label = "牌河",
+  latestPosition,
 }: {
   tiles: TileId[];
   label?: string;
+  latestPosition?: "top" | "right" | "bottom" | "left" | null;
 }) {
   if (tiles.length === 0) {
     return <div className="mj-river mj-river--empty" aria-label={`${label}为空`}>—</div>;
@@ -89,7 +89,15 @@ export function RiverRow({
   return (
     <div className="mj-river" aria-label={`${label}，共 ${tiles.length} 张`}>
       {tiles.map((tile, index) => (
-        <TileVisual key={`${tile}-${index}`} tile={tile} />
+        <TileVisual
+          key={`${tile}-${index}`}
+          tile={tile}
+          className={
+            latestPosition && index === tiles.length - 1
+              ? `is-discard-latest is-discard-from-${latestPosition}`
+              : ""
+          }
+        />
       ))}
     </div>
   );
@@ -218,10 +226,7 @@ export function HandTileButton({
       onPointerCancel={reset}
       onLostPointerCapture={reset}
     >
-      <span className="mj-tile__rank">{rankLabel(tile)}</span>
-      {!isHonor(tile) && !isFlower(tile) && (
-        <span className="mj-tile__suit">{suitLabel(tile)}</span>
-      )}
+      <TileArt tile={tile} />
     </button>
   );
 }

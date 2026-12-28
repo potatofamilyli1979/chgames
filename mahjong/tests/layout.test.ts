@@ -15,6 +15,11 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
   const html = read("index.html");
   const app = read("src/App.tsx");
   const modals = read("src/ui/Modals.tsx");
+  const seatPanel = read("src/ui/SeatPanel.tsx");
+  const intro = read("src/ui/TableIntro.tsx");
+  const tileArt = read("src/ui/TileArt.tsx");
+  const characters = read("src/characters.ts");
+  const effects = read("src/ui/effects.ts");
   const audio = read("src/audio/audio.ts");
   const vite = read("vite.config.ts");
   const tauri = read("src-tauri/tauri.conf.json");
@@ -52,20 +57,94 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).toContain("flex-wrap: nowrap");
   });
 
-  it("不依赖 hover，使用触屏点击/拖动且没有全屏毛玻璃、无限动画", () => {
+  it("不依赖 hover，使用触屏点击/拖动，动画均为有限时长且没有全屏毛玻璃", () => {
     expect(app).toContain("HandTileButton");
     expect(app).toContain("onSelect");
     expect(app).toContain("onDiscard");
     expect(app).not.toContain("onMouseEnter");
     expect(app).not.toContain("onMouseOver");
     expect(css).not.toContain("backdrop-filter");
-    expect(css).not.toContain("@keyframes");
-    expect(css).not.toContain("animation:");
     expect(css).not.toContain("infinite");
+    // 掷骰、发牌、出牌和动作特效使用有限的关键帧动画。
+    expect(css).toContain("@keyframes mj-die-roll");
+    expect(css).toContain("@keyframes mj-deal-fly");
+    expect(css).toContain("@keyframes mj-discard-from-bottom");
+    expect(css).toContain("@keyframes mj-effect-pop");
+    expect(css).toContain("animation: mj-die-roll");
+    expect(css).toContain("animation: mj-deal-fly");
+    expect(css).toContain("animation: mj-effect-pop");
     expect(css).toContain("touch-action: none");
     expect(css).toContain("aspect-ratio: 3 / 4");
     expect(css).toContain(".mj-btn {\n  min-height: 44px;");
     expect(css).toContain("min-height: 44px;");
+  });
+
+  it("牌桌是上/下/左/右四方向，四家都有头像和各自牌河", () => {
+    expect(app).toContain("SeatPanel");
+    expect(app).toContain("TableIntro");
+    expect(app).toContain("PlayerAvatar");
+    expect(app).not.toContain("PlayerPanel");
+    expect(seatPanel).toContain('data-position={position}');
+    expect(seatPanel).toContain("RiverRow");
+    expect(seatPanel).toContain("latestPosition");
+    expect(seatPanel).toContain("PlayerAvatar");
+    expect(css).toContain("grid-template-areas:");
+    expect(css).toContain('"top top top"');
+    expect(css).toContain('"left center right"');
+    expect(css).toContain('"bottom bottom bottom"');
+    expect(css).toContain(".mj-seat--top");
+    expect(css).toContain(".mj-seat--left");
+    expect(css).toContain(".mj-seat--right");
+    expect(css).toContain(".mj-human");
+    expect(css).toContain(".mj-river .mj-tile");
+    expect(characters).toContain("WATER_MARGIN_NAMES");
+    expect(characters).toContain("pickWaterMarginCharacters");
+    expect(seatPanel).toContain("characterId");
+  });
+
+  it("标准牌面使用 SVG 万/筒/条/字牌，开局与动作特效均已接入", () => {
+    expect(tileArt).toContain("萬");
+    expect(tileArt).toContain("東");
+    expect(tileArt).toContain("發");
+    expect(tileArt).toContain("Flower");
+    expect(tileArt).toContain("Dots");
+    expect(tileArt).toContain("Sticks");
+    expect(tileArt).toContain("Bird");
+    expect(tileArt).toContain("Rosette");
+    expect(tileArt).toContain("BambooStick");
+    expect(tileArt).toContain("MGlyph");
+    expect(tileArt).toContain("Chrysanthemum");
+    expect(tileArt).toContain("Lotus");
+    expect(tileArt).toContain("data-flower");
+    expect(css).toContain(".mj-tile-art");
+    expect(css).toContain(".mj-tile-art__text");
+    expect(css).toContain(".mj-avatar");
+    expect(css).toContain(".mj-avatar__wind");
+    expect(css).toContain(".mj-compass");
+    expect(css).toContain(".mj-intro");
+    expect(css).toContain(".mj-effect");
+    expect(css).toContain(".mj-effect--chi");
+    expect(css).toContain(".mj-effect--peng");
+    expect(css).toContain(".mj-effect--gang");
+    expect(css).toContain(".mj-effect--hu");
+    expect(css).toContain(".mj-effect--ting");
+    expect(css).toContain(".mj-effect--liuju");
+    expect(css).toContain("pointer-events: none");
+    expect(intro).toContain('data-testid="intro"');
+    expect(intro).toContain('data-phase={phase}');
+    expect(intro).toContain('data-action="skip-intro"');
+    expect(intro).toContain("mj-deal-card");
+    expect(intro).toContain("openingDealOrder");
+    expect(intro).toContain("mj-die");
+    expect(app).toContain("effectFromLog");
+    expect(app).toContain("data-testid=\"effect\"");
+    expect(app).toContain("shantenOf");
+    expect(app).toContain("data-testid=\"tenpai\"");
+    expect(effects).toContain('kind: "chi"');
+    expect(effects).toContain('kind: "peng"');
+    expect(effects).toContain('word: "杠"');
+    expect(effects).toContain('kind: "hu"');
+    expect(effects).toContain('kind: "liuju"');
   });
 
   it("背景音乐和音效分开开关并分别记忆", () => {
