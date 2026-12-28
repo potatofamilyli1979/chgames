@@ -1,0 +1,647 @@
+:root {
+  color-scheme: dark;
+  --dvh: 100vh;
+  --bg: #06110e;
+  --bg-2: #0b211a;
+  --panel: rgba(11, 34, 27, 0.9);
+  --panel-border: rgba(232, 194, 106, 0.24);
+  --gold: #e8c26a;
+  --gold-light: #f6dfa4;
+  --text: #f2ead8;
+  --text-dim: rgba(242, 234, 216, 0.64);
+  --red: #d4382c;
+  --ink: #1d1510;
+  --ok: #4fb78a;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --dvh: 100dvh;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: var(--dvh);
+  background:
+    radial-gradient(1100px 680px at 50% -12%, rgba(46, 112, 84, 0.36), transparent 62%),
+    radial-gradient(900px 600px at 92% 112%, rgba(124, 94, 38, 0.24), transparent 62%),
+    linear-gradient(160deg, #0a1d17 0%, #06110e 62%, #0b1b15 100%);
+  color: var(--text);
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Micro Hei", sans-serif;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: hidden;
+}
+
+button {
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  min-height: var(--dvh);
+}
+
+.xq-app {
+  min-height: 100vh;
+  min-height: var(--dvh);
+  display: flex;
+  flex-direction: column;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* ============ 顶栏 ============ */
+.xq-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px clamp(12px, 2vw, 28px);
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  border-bottom: 1px solid rgba(232, 194, 106, 0.18);
+  background: rgba(5, 18, 14, 0.55);
+}
+
+.xq-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.xq-seal {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 34% 28%, #2e6047, #0c2018);
+  color: var(--gold-light);
+  font-family: "STKaiti", "KaiTi", "Noto Serif CJK SC", "Songti SC", serif;
+  font-size: 21px;
+  font-weight: 700;
+  box-shadow: inset 0 0 12px rgba(232, 194, 106, 0.26);
+}
+
+.xq-brand-text h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  line-height: 1.15;
+  background: linear-gradient(180deg, var(--gold-light), #c79b3e);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.xq-brand-text p {
+  margin: 3px 0 0;
+  color: var(--text-dim);
+  font-size: 11px;
+  letter-spacing: 1.5px;
+}
+
+.xq-lobby-link {
+  flex: 0 0 auto;
+  padding: 7px 13px;
+  border: 1px solid rgba(232, 194, 106, 0.35);
+  border-radius: 999px;
+  color: var(--gold-light);
+  font-size: 13px;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.xq-lobby-link:focus-visible,
+.xq-action:focus-visible,
+.xq-seg button:focus-visible {
+  outline: 2px solid var(--gold-light);
+  outline-offset: 2px;
+}
+
+/* ============ 主布局：窄屏纵向，宽屏左右 ============ */
+.xq-main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  min-height: 0;
+}
+
+.xq-board-column {
+  width: 100%;
+  max-width: 540px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.xq-board-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.xq-side {
+  width: 100%;
+  max-width: 540px;
+  min-width: 0;
+}
+
+.xq-status-slot--board {
+  width: 100%;
+}
+
+.xq-status-slot--panel {
+  display: none;
+}
+
+/* ============ 状态栏 ============ */
+.xq-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 1px solid rgba(232, 194, 106, 0.22);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(17, 46, 38, 0.92), rgba(8, 24, 19, 0.92));
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.4px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.xq-status-text {
+  min-width: 0;
+}
+
+.xq-status--check {
+  border-color: rgba(224, 90, 75, 0.58);
+  color: #ffd9d2;
+}
+
+.xq-status--result {
+  border-color: rgba(232, 194, 106, 0.68);
+  color: var(--gold-light);
+}
+
+.xq-turn-dot {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 auto;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+}
+
+.xq-turn-dot--red {
+  background: var(--red);
+}
+
+.xq-turn-dot--black {
+  background: #1b1511;
+  border-color: #c9b998;
+}
+
+/* ============ 棋盘 ============ */
+.xq-board {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9 / 10;
+  border-radius: 18px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(232, 194, 106, 0.35);
+}
+
+.xq-piece-text,
+.xq-river-text {
+  font-family: "STKaiti", "KaiTi", "Noto Serif CJK SC", "Songti SC", "Noto Serif CJK TC", serif;
+}
+
+.xq-piece-text {
+  font-size: 54px;
+  font-weight: 700;
+}
+
+.xq-river-text {
+  font-size: 50px;
+  font-weight: 600;
+  letter-spacing: 8px;
+  fill: rgba(101, 69, 36, 0.7);
+}
+
+/* ============ 操作面板 ============ */
+.xq-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(15, 42, 34, 0.9), rgba(7, 23, 18, 0.94));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+}
+
+.xq-panel-row--segments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.xq-seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(232, 194, 106, 0.14);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.26);
+}
+
+.xq-seg button {
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.xq-seg button.is-active {
+  background: linear-gradient(180deg, var(--gold), #c39a3c);
+  color: #3b2a0a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.xq-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.xq-action {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 8px;
+  border: 1px solid rgba(232, 194, 106, 0.3);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.xq-action--primary {
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--gold), #c39a3c);
+  color: #3b2a0a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.xq-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.xq-seg button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.xq-message {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.xq-message--error {
+  border: 1px solid rgba(224, 90, 75, 0.4);
+  background: rgba(180, 50, 40, 0.24);
+  color: #ffd4cd;
+}
+
+.xq-message--notice {
+  border: 1px solid rgba(107, 160, 214, 0.35);
+  background: rgba(43, 108, 176, 0.22);
+  color: #e6f1ff;
+}
+
+/* ============ 棋谱 ============ */
+.xq-moves {
+  padding-top: 8px;
+  border-top: 1px solid rgba(232, 194, 106, 0.14);
+}
+
+.xq-moves-title {
+  margin-bottom: 5px;
+  color: var(--text-dim);
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+.xq-move-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  height: 92px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+
+.xq-move-row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.xq-move-index {
+  color: rgba(242, 234, 216, 0.45);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.xq-move {
+  padding: 2px 4px;
+  border-radius: 6px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.xq-move.is-last {
+  background: rgba(232, 194, 106, 0.12);
+  color: var(--gold-light);
+  font-weight: 700;
+}
+
+.xq-move-empty {
+  margin: 0;
+  padding: 6px 2px;
+  color: rgba(242, 234, 216, 0.4);
+  font-size: 12px;
+}
+
+.xq-help {
+  margin: 0;
+  color: rgba(242, 234, 216, 0.5);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* ============ 桌面/小桌面：棋盘在左，操作面板在右 ============ */
+@media (min-width: 900px) {
+  .xq-main {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(16px, 2vw, 28px);
+    padding: 12px clamp(12px, 2vw, 28px) calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .xq-board-column {
+    flex: 0 1 auto;
+    width: min(560px, calc((var(--dvh) - 170px) * 0.9), calc(100vw - 400px));
+    max-width: none;
+  }
+
+  .xq-side {
+    flex: 0 0 auto;
+    width: clamp(260px, 24vw, 320px);
+    max-width: none;
+  }
+}
+
+/* ============ 手机竖屏 ============ */
+@media (max-width: 600px) {
+  .xq-header {
+    padding: 8px 12px;
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  }
+
+  .xq-seal {
+    width: 34px;
+    height: 34px;
+    font-size: 17px;
+  }
+
+  .xq-brand-text h1 {
+    font-size: 17px;
+    letter-spacing: 2px;
+  }
+
+  .xq-brand-text p {
+    display: none;
+  }
+
+  .xq-lobby-link {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .xq-main {
+    gap: 8px;
+    padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .xq-board-column {
+    gap: 6px;
+  }
+
+  .xq-status {
+    min-height: 34px;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+
+  .xq-panel {
+    gap: 8px;
+    padding: 10px;
+    border-radius: 14px;
+  }
+
+  .xq-moves,
+  .xq-help {
+    display: none;
+  }
+}
+
+/* ============ 手机横屏：棋盘利用高度，面板在右侧 ============ */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 1000px) {
+  .xq-header {
+    padding: 4px 12px;
+    padding-top: calc(4px + env(safe-area-inset-top, 0px));
+  }
+
+  .xq-seal {
+    width: 28px;
+    height: 28px;
+    border-width: 1.5px;
+    font-size: 14px;
+  }
+
+  .xq-brand {
+    gap: 8px;
+  }
+
+  .xq-brand-text h1 {
+    font-size: 16px;
+    letter-spacing: 2px;
+  }
+
+  .xq-brand-text p {
+    display: none;
+  }
+
+  .xq-lobby-link {
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+
+  .xq-main {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 4px 10px 6px;
+  }
+
+  .xq-board-column {
+    flex: 0 0 auto;
+    width: min(calc(100vw - 270px), calc((var(--dvh) - 54px) * 0.9));
+    max-width: none;
+    gap: 0;
+  }
+
+  .xq-status-slot--board {
+    display: none;
+  }
+
+  .xq-status-slot--panel {
+    display: block;
+    width: 100%;
+  }
+
+  .xq-side {
+    flex: 0 1 auto;
+    width: clamp(205px, 40vw, 260px);
+    max-width: none;
+    max-height: calc(var(--dvh) - 70px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .xq-panel {
+    gap: 6px;
+    padding: 8px;
+    border-radius: 12px;
+  }
+
+  .xq-panel-row--segments {
+    gap: 6px;
+  }
+
+  .xq-seg {
+    padding: 2px;
+  }
+
+  .xq-seg button {
+    min-height: 34px;
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+
+  .xq-action {
+    min-height: 38px;
+    padding: 6px 6px;
+    font-size: 12px;
+  }
+
+  .xq-status {
+    min-height: 28px;
+    padding: 4px 9px;
+    gap: 7px;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+
+  .xq-turn-dot {
+    width: 9px;
+    height: 9px;
+  }
+
+  .xq-moves,
+  .xq-help {
+    display: none;
+  }
+
+  .xq-message {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+}
+
+/* ============ 矮屏：需要时允许纵向滚动，但绝不互相遮挡 ============ */
+@media (max-height: 520px) and (orientation: portrait) {
+  .xq-main {
+    justify-content: flex-start;
+  }
+}
+
+@media (hover: hover) {
+  .xq-lobby-link:hover {
+    background: rgba(232, 194, 106, 0.1);
+  }
+
+  .xq-action:not(:disabled):hover {
+    border-color: rgba(232, 194, 106, 0.55);
+  }
+
+  .xq-action--primary:hover {
+    border-color: transparent;
+    filter: brightness(1.04);
+  }
+
+  .xq-seg button:not(:disabled):hover {
+    color: var(--text);
+  }
+
+  .xq-seg button.is-active:hover {
+    color: #3b2a0a;
+  }
+}
