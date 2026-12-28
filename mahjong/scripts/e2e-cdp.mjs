@@ -5,11 +5,12 @@
  * 验证：
  * - 从大厅点击「麻将」进入 /mahjong/；
  * - 开局先掷两枚骰子、按点数起牌，再播放 53 张发牌动画；
- * - 上/下/左/右四家各有水浒头像与各自的牌河，牌面为万/筒/条/字牌 SVG；
+ * - 俯视牌桌：对家立牌在上、上家/下家在左右，四家头像与各自牌河，牌面为万/筒/条/字牌 SVG；
  * - 打牌飞到本家牌河，人类听牌提示与胡牌动作特效；
  * - 320×568、360×640、390×844、568×320、667×375、844×390、768×1024、1024×768、1280×800
  *   九个视口无横向溢出，手牌、四家信息、圈风/门风、牌河与操作栏在视口内；
- * - 竖屏手牌两行（7 列），横屏/宽屏手牌单行；
+ * - 手牌单行；牌墙按真实未抓张数/摞数计数，横屏在左右、竖屏在上下，
+ *   每侧最多 20 摞，放不下时只绘制容量内的方块；
  * - 移动端触摸点击选牌/出牌、桌面端拖拽出牌、电脑应手；
  * - 未完成对局的“继续上一局”提示与恢复；
  * - 背景音乐与音效开关分离、实际播放、跨刷新记忆；
@@ -40,9 +41,9 @@ const AUDIO_SETTINGS_KEY = "mahjong:audio:v1";
 const DIFFICULTY_KEY = "mahjong:difficulty:v1";
 
 const VIEWPORTS = [
-  { width: 320, height: 568, label: "320x568", rows: 2 },
-  { width: 360, height: 640, label: "360x640", rows: 2 },
-  { width: 390, height: 844, label: "390x844", rows: 2 },
+  { width: 320, height: 568, label: "320x568", rows: 1 },
+  { width: 360, height: 640, label: "360x640", rows: 1 },
+  { width: 390, height: 844, label: "390x844", rows: 1 },
   { width: 568, height: 320, label: "568x320", rows: 1 },
   { width: 667, height: 375, label: "667x375", rows: 1 },
   { width: 844, height: 390, label: "844x390", rows: 1 },
@@ -394,23 +395,27 @@ function diagnosticsExpression() {
     const hand = document.querySelector(".mj-hand");
     const tiles = [...document.querySelectorAll(".mj-hand .mj-tile")];
     const actions = document.querySelector(".mj-actions");
-    const centerRound = document.querySelector(".mj-center__round");
-    const human = document.querySelector(".mj-human");
+    const centerRound = document.querySelector(".mj-center-mark");
+    const human = document.querySelector(".mj-own");
+    const wall = document.querySelector(".mj-wall");
+    const wallA = document.querySelector(".mj-wall-group--a");
+    const wallB = document.querySelector(".mj-wall-group--b");
     return {
       innerWidth,
       innerHeight,
+      portrait: window.matchMedia("(orientation: portrait)").matches,
       scrollWidth: document.documentElement.scrollWidth,
       scrollHeight: document.documentElement.scrollHeight,
       hand: rect(hand),
       actions: rect(actions),
       human: rect(human),
-      center: rect(document.querySelector(".mj-center")),
-      topSeat: rect(document.querySelector(".mj-seat--top")),
-      leftSeat: rect(document.querySelector(".mj-seat--left")),
-      rightSeat: rect(document.querySelector(".mj-seat--right")),
-      centerRoundText: centerRound?.textContent ?? "",
+      center: rect(centerRound),
+      topHand: rect(document.querySelector(".mj-standing-hands--top")),
+      leftHand: rect(document.querySelector(".mj-standing-hands--left")),
+      rightHand: rect(document.querySelector(".mj-standing-hands--right")),
+      centerRoundText: centerRound?.getAttribute("aria-label") ?? "",
       centerRoundVisible: visible(centerRound),
-      seatCount: document.querySelectorAll(".mj-seat").length,
+      seatCount: document.querySelectorAll(".mj-zone").length,
       riverCount: document.querySelectorAll(".mj-river").length,
       avatarCount: document.querySelectorAll(".mj-avatar img").length,
       avatarsLoaded: [...document.querySelectorAll(".mj-avatar img")].every(
@@ -421,7 +426,18 @@ function diagnosticsExpression() {
       handRows: new Set(tiles.map((tile) => Math.round(tile.getBoundingClientRect().top))).size,
       enabledHandTiles: [...document.querySelectorAll(".mj-hand button:not([disabled])")].length,
       tileBounds: tiles.map(rect),
-      handGap: hand && actions ? rect(actions).top - rect(hand).bottom : null,
+      handGap: hand && actions ? rect(hand).top - rect(actions).bottom : null,
+      wallA: rect(wallA),
+      wallB: rect(wallB),
+      wallRemaining: Number(wall?.dataset.remaining ?? Number.NaN),
+      wallStacks: Number(wall?.dataset.stacks ?? Number.NaN),
+      wallDisplayed: Number(wall?.dataset.displayed ?? Number.NaN),
+      wallCapacity: Number(wall?.dataset.capacity ?? Number.NaN),
+      wallStackA: wallA ? wallA.querySelectorAll(".mj-wall-stack").length : 0,
+      wallStackB: wallB ? wallB.querySelectorAll(".mj-wall-stack").length : 0,
+      wallAria: wall?.getAttribute("aria-label") ?? "",
+      wallSummary: wall?.querySelector(".mj-wall-summary")?.textContent ?? "",
+      meta: document.querySelector(".mj-topbar__meta")?.textContent ?? "",
       actionLabels: [...document.querySelectorAll(".mj-actions button")].map((button) => button.textContent?.trim()),
       hasResultModal: Boolean(document.querySelector('[data-testid="result-modal"]')),
       hasSettingsModal: Boolean(document.querySelector('[data-testid="settings-modal"]')),
@@ -492,8 +508,8 @@ function checkLayout(diagnostics, viewport) {
     `${label}: 操作栏完整落在视口内`,
   );
   check(
-    diagnostics.hand && diagnostics.actions && diagnostics.actions.top >= diagnostics.hand.bottom - 1,
-    `${label}: 手牌与操作栏不重叠`,
+    diagnostics.hand && diagnostics.actions && diagnostics.actions.bottom <= diagnostics.hand.top + 1,
+    `${label}: 操作栏在手牌上方且不重叠`,
   );
   check(
     diagnostics.tileBounds.every((tile) => tile && tile.left >= -1 && tile.right <= diagnostics.innerWidth + 1),
@@ -507,24 +523,107 @@ function checkLayout(diagnostics, viewport) {
   );
   check(diagnostics.centerRoundText.includes("圈风东"), `${label}: 默认圈风为东`);
   check(
-    diagnostics.topSeat &&
-      diagnostics.leftSeat &&
-      diagnostics.rightSeat &&
+    diagnostics.topHand &&
+      diagnostics.leftHand &&
+      diagnostics.rightHand &&
       diagnostics.center &&
-      diagnostics.topSeat.bottom <= diagnostics.leftSeat.top + 1 &&
-      diagnostics.leftSeat.right <= diagnostics.center.left + 1 &&
-      diagnostics.center.right <= diagnostics.rightSeat.left + 1,
-    `${label}: 对家在上、上家在左、下家在右`,
+      diagnostics.topHand.bottom <= diagnostics.center.top + 1 &&
+      diagnostics.leftHand.right <= diagnostics.center.left + 1 &&
+      diagnostics.center.right <= diagnostics.rightHand.left + 1,
+    `${label}: 对家立牌在上、上家在左、下家在右`,
   );
   check(
     diagnostics.center &&
-      diagnostics.human &&
-      diagnostics.human.top >= diagnostics.center.bottom - 1,
-    `${label}: 自己在下方`,
+      diagnostics.hand &&
+      diagnostics.hand.top >= diagnostics.center.bottom - 1,
+    `${label}: 自己的手牌在罗盘下方`,
   );
   check(
-    diagnostics.hand && diagnostics.actions && (diagnostics.handGap ?? 0) >= 0,
-    `${label}: 牌桌没有覆盖操作栏`,
+    diagnostics.hand && diagnostics.actions && (diagnostics.handGap ?? -1) >= -1,
+    `${label}: 操作栏与手牌间距正常`,
+  );
+
+  // 牌墙：横屏在左右两列，竖屏在上下两排；每侧最多 20 摞。
+  if (diagnostics.portrait) {
+    check(
+      diagnostics.wallA &&
+        diagnostics.wallB &&
+        diagnostics.center &&
+        diagnostics.wallA.bottom <= diagnostics.center.top + 1 &&
+        diagnostics.wallB.top >= diagnostics.center.bottom - 1,
+      `${label}: 竖屏牌墙在上下两侧`,
+    );
+  } else {
+    check(
+      diagnostics.wallA &&
+        diagnostics.wallB &&
+        diagnostics.center &&
+        diagnostics.wallA.right <= diagnostics.center.left + 1 &&
+        diagnostics.wallB.left >= diagnostics.center.right - 1,
+      `${label}: 横屏牌墙在左右两侧`,
+    );
+  }
+  check(
+    diagnostics.wallA &&
+      diagnostics.wallB &&
+      diagnostics.wallA.top >= -1 &&
+      diagnostics.wallA.left >= -1 &&
+      diagnostics.wallA.bottom <= diagnostics.innerHeight + 1 &&
+      diagnostics.wallB.top >= -1 &&
+      diagnostics.wallB.bottom <= diagnostics.innerHeight + 1 &&
+      diagnostics.wallB.right <= diagnostics.innerWidth + 1,
+    `${label}: 牌墙完整落在视口内`,
+  );
+  const overlaps = (a, b) =>
+    Boolean(
+      a &&
+        b &&
+        a.left < b.right - 1 &&
+        b.left < a.right - 1 &&
+        a.top < b.bottom - 1 &&
+        b.top < a.bottom - 1,
+    );
+  check(
+    !overlaps(diagnostics.wallA, diagnostics.hand) &&
+      !overlaps(diagnostics.wallB, diagnostics.hand) &&
+      !overlaps(diagnostics.wallA, diagnostics.actions) &&
+      !overlaps(diagnostics.wallB, diagnostics.actions),
+    `${label}: 牌墙不遮挡手牌与操作栏`,
+  );
+  check(
+    diagnostics.wallRemaining > 0 &&
+      diagnostics.wallStacks === Math.ceil(diagnostics.wallRemaining / 2),
+    `${label}: 未抓张数与摞数一致（${diagnostics.wallRemaining} 张 → ${diagnostics.wallStacks} 摞）`,
+  );
+  check(
+    diagnostics.wallCapacity >= 1 &&
+      diagnostics.wallCapacity <= 20 &&
+      diagnostics.wallDisplayed ===
+        Math.min(diagnostics.wallStacks, diagnostics.wallCapacity * 2) &&
+      diagnostics.wallStackA + diagnostics.wallStackB === diagnostics.wallDisplayed &&
+      diagnostics.wallStackA <= 20 &&
+      diagnostics.wallStackB <= 20,
+    `${label}: 牌墙按每侧容量绘制，超出部分隐藏`,
+  );
+  check(
+    diagnostics.wallAria.includes(`未抓 ${diagnostics.wallRemaining} 张`) &&
+      diagnostics.wallAria.includes(`共 ${diagnostics.wallStacks} 摞`),
+    `${label}: 牌墙说明与真实数量一致`,
+  );
+  const drawnMatch = /已抓(\d+)/.exec(diagnostics.meta);
+  const remainingMatch = /未抓(\d+)张/.exec(diagnostics.meta);
+  const stacksMatch = /(\d+)摞/.exec(diagnostics.meta);
+  check(
+    diagnostics.meta.includes("总144") &&
+      Boolean(drawnMatch && remainingMatch && stacksMatch),
+    `${label}: 顶栏列出总张数、已抓、未抓和摞数`,
+  );
+  check(
+    Boolean(drawnMatch && remainingMatch && stacksMatch) &&
+      Number(drawnMatch[1]) + Number(remainingMatch[1]) === 144 &&
+      Number(remainingMatch[1]) === diagnostics.wallRemaining &&
+      Number(stacksMatch[1]) === diagnostics.wallStacks,
+    `${label}: 已抓 + 未抓 = 144，顶栏计数与牌墙一致`,
   );
 }
 
@@ -705,13 +804,13 @@ async function main() {
     const discardVisual = await waitFor(
       cdp.evaluate,
       `(() => {
-        const element = document.querySelector(".mj-human .mj-river .is-discard-latest");
+        const element = document.querySelector(".mj-own__river .mj-river .is-discard-latest");
         if (!element) return null;
         return {
           className: element.className,
           animation: getComputedStyle(element).animationName,
           label: element.getAttribute("aria-label"),
-          riverTiles: document.querySelectorAll(".mj-human .mj-river .mj-tile").length,
+          riverTiles: document.querySelectorAll(".mj-own__river .mj-river .mj-tile").length,
         };
       })()`,
       1200,

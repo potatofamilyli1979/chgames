@@ -29,64 +29,64 @@ interface DotSpec {
 /** 各点数的标准筒子排布与配色。 */
 const DOT_LAYOUTS: Record<number, DotSpec[]> = {
   2: [
-    { x: 30, y: 23, r: 12, color: BLUE },
-    { x: 30, y: 57, r: 12, color: GREEN },
+    { x: 30, y: 22, r: 11.5, color: BLUE },
+    { x: 30, y: 58, r: 11.5, color: GREEN },
   ],
   3: [
-    { x: 19, y: 20, r: 11, color: BLUE },
-    { x: 30, y: 40, r: 11, color: RED },
-    { x: 41, y: 60, r: 11, color: GREEN },
+    { x: 17, y: 17, r: 9.5, color: BLUE },
+    { x: 30, y: 40, r: 9.5, color: RED },
+    { x: 43, y: 63, r: 9.5, color: GREEN },
   ],
   4: [
-    { x: 20, y: 22, r: 11, color: GREEN },
-    { x: 40, y: 22, r: 11, color: BLUE },
-    { x: 20, y: 58, r: 11, color: BLUE },
-    { x: 40, y: 58, r: 11, color: GREEN },
+    { x: 17, y: 21, r: 9, color: GREEN },
+    { x: 43, y: 21, r: 9, color: BLUE },
+    { x: 17, y: 59, r: 9, color: BLUE },
+    { x: 43, y: 59, r: 9, color: GREEN },
   ],
   5: [
-    { x: 18, y: 19, r: 10, color: GREEN },
-    { x: 42, y: 19, r: 10, color: BLUE },
-    { x: 30, y: 40, r: 10, color: RED },
-    { x: 18, y: 61, r: 10, color: BLUE },
-    { x: 42, y: 61, r: 10, color: GREEN },
+    { x: 16, y: 18, r: 8.4, color: GREEN },
+    { x: 44, y: 18, r: 8.4, color: BLUE },
+    { x: 30, y: 40, r: 9, color: RED },
+    { x: 16, y: 62, r: 8.4, color: BLUE },
+    { x: 44, y: 62, r: 8.4, color: GREEN },
   ],
   6: [
-    { x: 21, y: 15, r: 9, color: GREEN },
-    { x: 39, y: 15, r: 9, color: GREEN },
-    { x: 20, y: 43, r: 9, color: RED },
-    { x: 40, y: 43, r: 9, color: RED },
-    { x: 20, y: 65, r: 9, color: RED },
-    { x: 40, y: 65, r: 9, color: RED },
+    { x: 18, y: 18, r: 7.6, color: GREEN },
+    { x: 42, y: 18, r: 7.6, color: GREEN },
+    { x: 18, y: 40, r: 7.6, color: RED },
+    { x: 42, y: 40, r: 7.6, color: RED },
+    { x: 18, y: 62, r: 7.6, color: RED },
+    { x: 42, y: 62, r: 7.6, color: RED },
   ],
   7: [
-    { x: 17, y: 14, r: 8, color: GREEN },
-    { x: 30, y: 24, r: 8, color: GREEN },
-    { x: 43, y: 34, r: 8, color: GREEN },
-    { x: 20, y: 53, r: 8, color: RED },
-    { x: 40, y: 53, r: 8, color: RED },
-    { x: 20, y: 68, r: 8, color: RED },
-    { x: 40, y: 68, r: 8, color: RED },
+    { x: 17, y: 14, r: 6, color: GREEN },
+    { x: 30, y: 26, r: 6, color: GREEN },
+    { x: 43, y: 38, r: 6, color: GREEN },
+    { x: 17, y: 53, r: 6, color: RED },
+    { x: 43, y: 53, r: 6, color: RED },
+    { x: 17, y: 68, r: 6, color: RED },
+    { x: 43, y: 68, r: 6, color: RED },
   ],
   8: [
-    { x: 20, y: 11, r: 8.5, color: BLUE },
-    { x: 40, y: 11, r: 8.5, color: BLUE },
-    { x: 20, y: 29, r: 8.5, color: BLUE },
-    { x: 40, y: 29, r: 8.5, color: BLUE },
-    { x: 20, y: 47, r: 8.5, color: BLUE },
-    { x: 40, y: 47, r: 8.5, color: BLUE },
-    { x: 20, y: 65, r: 8.5, color: BLUE },
-    { x: 40, y: 65, r: 8.5, color: BLUE },
+    { x: 18, y: 16, r: 6.5, color: BLUE },
+    { x: 42, y: 16, r: 6.5, color: BLUE },
+    { x: 18, y: 32, r: 6.5, color: BLUE },
+    { x: 42, y: 32, r: 6.5, color: BLUE },
+    { x: 18, y: 48, r: 6.5, color: BLUE },
+    { x: 42, y: 48, r: 6.5, color: BLUE },
+    { x: 18, y: 64, r: 6.5, color: BLUE },
+    { x: 42, y: 64, r: 6.5, color: BLUE },
   ],
   9: [
-    { x: 17, y: 17, r: 8, color: BLUE },
-    { x: 30, y: 17, r: 8, color: BLUE },
-    { x: 43, y: 17, r: 8, color: BLUE },
-    { x: 17, y: 40, r: 8, color: RED },
-    { x: 30, y: 40, r: 8, color: RED },
-    { x: 43, y: 40, r: 8, color: RED },
-    { x: 17, y: 63, r: 8, color: GREEN },
-    { x: 30, y: 63, r: 8, color: GREEN },
-    { x: 43, y: 63, r: 8, color: GREEN },
+    { x: 14, y: 17, r: 6.2, color: BLUE },
+    { x: 30, y: 17, r: 6.2, color: BLUE },
+    { x: 46, y: 17, r: 6.2, color: BLUE },
+    { x: 14, y: 40, r: 6.2, color: RED },
+    { x: 30, y: 40, r: 6.2, color: RED },
+    { x: 46, y: 40, r: 6.2, color: RED },
+    { x: 14, y: 63, r: 6.2, color: GREEN },
+    { x: 30, y: 63, r: 6.2, color: GREEN },
+    { x: 46, y: 63, r: 6.2, color: GREEN },
   ],
 };
 
@@ -329,16 +329,17 @@ function Bird() {
   );
 }
 
-/** 八条的上下两个竹节 “M”。 */
-function MGlyph({ top }: { top: number }) {
+/** 八条的上下两个竹节：上 W、下 M，方向相反。 */
+function MGlyph({ top, inverted = false }: { top: number; inverted?: boolean }) {
   const bottom = top + 21;
-  const peak = top + 3;
+  const diagonalBase = inverted ? top : bottom;
+  const peak = inverted ? bottom - 3 : top + 3;
   return (
     <>
       <BambooBetween x1={17} y1={top} x2={17} y2={bottom} color={GREEN} width={2.8} />
       <BambooBetween x1={43} y1={top} x2={43} y2={bottom} color={GREEN} width={2.8} />
-      <BambooBetween x1={17} y1={bottom} x2={30} y2={peak} color={GREEN} width={2.8} />
-      <BambooBetween x1={30} y1={peak} x2={43} y2={bottom} color={GREEN} width={2.8} />
+      <BambooBetween x1={17} y1={diagonalBase} x2={30} y2={peak} color={GREEN} width={2.8} />
+      <BambooBetween x1={30} y1={peak} x2={43} y2={diagonalBase} color={GREEN} width={2.8} />
     </>
   );
 }
@@ -425,7 +426,7 @@ function Sticks({ rank }: { rank: number }) {
   if (rank === 8) {
     return (
       <>
-        <MGlyph top={13} />
+        <MGlyph top={13} inverted />
         <MGlyph top={43} />
       </>
     );

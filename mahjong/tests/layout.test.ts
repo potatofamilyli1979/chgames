@@ -16,6 +16,8 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
   const app = read("src/App.tsx");
   const modals = read("src/ui/Modals.tsx");
   const seatPanel = read("src/ui/SeatPanel.tsx");
+  const playerChip = read("src/ui/PlayerChip.tsx");
+  const tableWall = read("src/ui/TableWall.tsx");
   const intro = read("src/ui/TableIntro.tsx");
   const tileArt = read("src/ui/TileArt.tsx");
   const characters = read("src/characters.ts");
@@ -36,6 +38,7 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
   it("声明安全区、动态视口和主题色", () => {
     expect(html).toContain("viewport-fit=cover");
     expect(html).toContain('name="theme-color"');
+    expect(html).toContain('content="#071a3e"');
     expect(html).toContain('name="color-scheme"');
     expect(css).toContain("env(safe-area-inset-top");
     expect(css).toContain("env(safe-area-inset-bottom");
@@ -51,10 +54,13 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).toContain("(orientation: landscape) and (max-height: 560px) and (max-width: 1000px)");
     expect(css).toContain("@media (min-width: 769px) and (max-width: 1100px)");
     expect(css).toContain("@media (max-width: 380px)");
+    expect(css).toContain("@media (orientation: portrait)");
+    expect(css).toContain("@media (orientation: portrait) and (max-height: 720px)");
+    expect(css).toContain("@media (orientation: landscape) and (max-height: 560px)");
     expect(css).toContain("@supports (height: 100dvh)");
-    // 手机竖屏手牌两行（7 列），横屏/宽屏单行。
-    expect(css).toContain("grid-template-columns: repeat(7, minmax(0, 1fr))");
+    // 新版俯视牌桌的手牌始终单行，宽度不足时按比例收缩。
     expect(css).toContain("flex-wrap: nowrap");
+    expect(css).toContain("width: min(840px, calc(100vw - 420px))");
   });
 
   it("不依赖 hover，使用触屏点击/拖动，动画均为有限时长且没有全屏毛玻璃", () => {
@@ -79,27 +85,37 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).toContain("min-height: 44px;");
   });
 
-  it("牌桌是上/下/左/右四方向，四家都有头像和各自牌河", () => {
+  it("俯视牌桌保留四方向手牌、头像、牌河与左右/上下牌墙", () => {
     expect(app).toContain("SeatPanel");
+    expect(app).toContain("PlayerChip");
+    expect(app).toContain("TableWall");
     expect(app).toContain("TableIntro");
-    expect(app).toContain("PlayerAvatar");
     expect(app).not.toContain("PlayerPanel");
     expect(seatPanel).toContain('data-position={position}');
     expect(seatPanel).toContain("RiverRow");
     expect(seatPanel).toContain("latestPosition");
-    expect(seatPanel).toContain("PlayerAvatar");
-    expect(css).toContain("grid-template-areas:");
-    expect(css).toContain('"top top top"');
-    expect(css).toContain('"left center right"');
-    expect(css).toContain('"bottom bottom bottom"');
-    expect(css).toContain(".mj-seat--top");
-    expect(css).toContain(".mj-seat--left");
-    expect(css).toContain(".mj-seat--right");
-    expect(css).toContain(".mj-human");
+    expect(seatPanel).toContain("mj-standing");
+    expect(playerChip).toContain("PlayerAvatar");
+    expect(playerChip).toContain('data-testid="tenpai"');
+    expect(playerChip).toContain("characterId");
+    expect(tableWall).toContain("WALL_SIDE_CAPACITY");
+    expect(tableWall).toContain("wallStats");
+    expect(tableWall).toContain("未抓");
+    expect(tableWall).toContain("已抓");
+    expect(tableWall).toContain("总");
+    expect(css).toContain(".mj-table");
+    expect(css).toContain(".mj-zone--top");
+    expect(css).toContain(".mj-zone--left");
+    expect(css).toContain(".mj-zone--right");
+    expect(css).toContain(".mj-player-chip");
+    expect(css).toContain(".mj-wall-group");
+    expect(css).toContain(".mj-center-mark");
+    expect(css).toContain(".mj-own");
     expect(css).toContain(".mj-river .mj-tile");
+    // 牌河/副露与手牌共用同一牌面宽度。
+    expect(css).toContain("--face-w: clamp(");
     expect(characters).toContain("WATER_MARGIN_NAMES");
     expect(characters).toContain("pickWaterMarginCharacters");
-    expect(seatPanel).toContain("characterId");
   });
 
   it("标准牌面使用 SVG 万/筒/条/字牌，开局与动作特效均已接入", () => {
@@ -139,7 +155,7 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(app).toContain("effectFromLog");
     expect(app).toContain("data-testid=\"effect\"");
     expect(app).toContain("shantenOf");
-    expect(app).toContain("data-testid=\"tenpai\"");
+    expect(playerChip).toContain("data-testid=\"tenpai\"");
     expect(effects).toContain('kind: "chi"');
     expect(effects).toContain('kind: "peng"');
     expect(effects).toContain('word: "杠"');

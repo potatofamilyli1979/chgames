@@ -21,13 +21,13 @@ import {
 } from "./core/game";
 import { seatWind, tileName, windName, type TileId } from "./core/tiles";
 import type { Difficulty, GameState, HumanAction, Seat } from "./core/types";
-import { characterName } from "./characters";
 import { clearSavedGame, loadSavedGame, saveGame } from "./persistence";
 import { isTauriRuntime } from "./runtime";
 import { loadDifficulty, saveDifficulty } from "./settings";
 import { ConfirmNewModal, ResumeModal, ResultModal, SettingsModal } from "./ui/Modals";
-import { PlayerAvatar } from "./ui/PlayerAvatar";
+import { PlayerChip } from "./ui/PlayerChip";
 import { SeatPanel } from "./ui/SeatPanel";
+import { TableWall, wallStats } from "./ui/TableWall";
 import { TableIntro } from "./ui/TableIntro";
 import { effectFromLog, type EffectSignal } from "./ui/effects";
 import {
@@ -35,7 +35,6 @@ import {
   MeldRow,
   movedToEnd,
   RiverRow,
-  TileVisual,
 } from "./ui/TileFace";
 
 const AI_DELAY_MS = 320;
@@ -208,6 +207,7 @@ export default function App() {
   const human = state && humanSeat !== null ? state.players[humanSeat] : null;
   const humanWind = state && humanSeat !== null ? seatWind(humanSeat, state.dealer) : 0;
   const roundWind = state?.roundWind ?? 0;
+  const wallInfo = state ? wallStats(state.wall.length) : null;
   const bottomSeat = (humanSeat ?? 0) as Seat;
   const rightSeat = offsetSeat(bottomSeat, 1);
   const topSeat = offsetSeat(bottomSeat, 2);
@@ -359,20 +359,6 @@ export default function App() {
     setSelectedTile(null);
   };
 
-  const statusText = state
-    ? state.result
-      ? "本局结束"
-      : pending
-        ? pending.kind === "robbed-kong"
-          ? "等待你决定是否抢杠和"
-          : "等待你决定是否鸣牌"
-        : state.phase === "discard"
-          ? humanTurn
-            ? "轮到你出牌"
-            : `${currentPlayer?.name ?? "电脑"} 出牌中`
-          : "正在结算"
-    : "";
-
   const effectPosition = effect?.seat !== null && effect?.seat !== undefined
     ? seatPosition(effect.seat, humanSeat)
     : null;
@@ -392,11 +378,12 @@ export default function App() {
           </div>
         </div>
         <div className="mj-topbar__meta" aria-live="polite">
-          {state && (
+          {state && wallInfo && (
             <>
-              <span>圈风{windName(roundWind)}</span>
-              <span>你{windName(humanWind)}家</span>
-              <span>牌墙 {state.wall.length}</span>
+              <span>总{wallInfo.total}</span>
+              <span>已抓{wallInfo.drawn}</span>
+              <span>未抓{wallInfo.remaining}张</span>
+              <span>{wallInfo.stacks}摞</span>
             </>
           )}
         </div>
@@ -432,6 +419,15 @@ export default function App() {
           <button
             type="button"
             className="mj-btn mj-btn--small"
+            aria-expanded={showLog}
+            onClick={() => setShowLog((value) => !value)}
+            data-action="toggle-log"
+          >
+            {showLog ? "收起牌谱" : "牌谱"}
+          </button>
+          <button
+            type="button"
+            className="mj-btn mj-btn--small"
             onClick={() => {
               if (state && state.phase !== "ended") setConfirmNew(true);
               else startNewGame();
@@ -445,15 +441,17 @@ export default function App() {
 
       {state ? (
         <main className="mj-main">
-          <div className="mj-board" data-testid="board">
-            <div className="mj-board__top">
-              <SeatPanel state={state} seat={topSeat} position="top" />
-            </div>
-            <div className="mj-board__left">
-              <SeatPanel state={state} seat={leftSeat} position="left" />
-            </div>
+          <div className="mj-table" data-testid="board">
+            <SeatPanel state={state} seat={topSeat} position="top" />
+            <SeatPanel state={state} seat={leftSeat} position="left" />
+            <SeatPanel state={state} seat={rightSeat} position="right" />
+            {wallInfo && <TableWall remaining={state.wall.length} />}
 
-            <section className="mj-center" aria-label="牌桌信息" data-testid="center">
+            <section
+              className="mj-center-mark"
+              aria-label={`圈风${windName(roundWind)}，你${windName(humanWind)}家`}
+              data-testid="center"
+            >
               <div className="mj-compass" aria-hidden="true">
                 <span className="mj-compass__wind mj-compass__wind--top">
                   {windName(seatWind(topSeat, state.dealer))}
@@ -469,214 +467,160 @@ export default function App() {
                 </span>
                 <span className="mj-compass__core">{windName(roundWind)}</span>
               </div>
-              <div className="mj-center__status">
-                <span className="mj-center__round">
-                  圈风{windName(roundWind)} · 你{windName(humanWind)}家
-                </span>
-                <strong>{statusText}</strong>
-              </div>
-              <div className="mj-center__wall">
-                <span className="mj-center__label">牌墙</span>
-                <strong>{state.wall.length}</strong>
-                <span className="mj-center__unit">张</span>
-              </div>
-              <div className="mj-center__last">
-                <span className="mj-center__label">最近出牌</span>
-                {state.lastDiscard ? (
-                  <>
-                    <TileVisual tile={state.lastDiscard.tile} />
-                    <span>{state.players[state.lastDiscard.seat].name} 打出</span>
-                  </>
-                ) : (
-                  <span>—</span>
-                )}
-              </div>
-              <button
-                type="button"
-                className="mj-btn mj-btn--small"
-                onClick={() => setShowLog((value) => !value)}
-                aria-expanded={showLog}
-                data-action="toggle-log"
-              >
-                {showLog ? "收起牌谱" : "牌谱"}
-              </button>
             </section>
 
-            <div className="mj-board__right">
-              <SeatPanel state={state} seat={rightSeat} position="right" />
-            </div>
+            <PlayerChip state={state} seat={topSeat} position="top" />
+            <PlayerChip state={state} seat={leftSeat} position="left" />
+            <PlayerChip state={state} seat={rightSeat} position="right" />
+            {human && humanSeat !== null && (
+              <PlayerChip
+                state={state}
+                seat={humanSeat}
+                position="bottom"
+                tenpai={tenpai}
+              />
+            )}
 
-            <div className="mj-board__bottom">
-              {human && humanSeat !== null ? (
-                <section className="mj-human" aria-label="你的牌桌" data-testid="human-area">
-                  <div className="mj-human__head">
-                    <PlayerAvatar
-                      characterId={human.characterId}
-                      name={human.name}
-                      isHuman
-                      wind={humanWind}
-                      active={humanTurn}
-                      size="md"
-                    />
-                    <div className="mj-human__identity">
-                      <div className="mj-human__name">
-                        <strong>你</strong>
-                        {human.characterId && (
-                          <span className="mj-human__character">
-                            {characterName(human.characterId)}
-                          </span>
-                        )}
-                        {state.dealer === humanSeat && <span className="mj-badge">庄</span>}
-                        {humanTurn && <span className="mj-turn-tag">出牌中</span>}
-                        {tenpai && (
-                          <span className="mj-tenpai" data-testid="tenpai">
-                            听牌
-                          </span>
-                        )}
-                      </div>
-                      <div className="mj-human__meta">
-                        <span>{windName(humanWind)}家</span>
-                        <span>{human.score} 分</span>
-                        {human.flowers.length > 0 && (
-                          <span
-                            className="mj-human__flowers"
-                            title={human.flowers.map((tile) => tileName(tile)).join("、")}
-                          >
-                            花牌 {human.flowers.map((tile) => tileName(tile)).join("、")}
-                          </span>
-                        )}
-                        {state.drawnTile && (
-                          <span className="mj-drawn-tag">刚摸 {tileName(state.drawnTile)}</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {human.melds.length > 0 && <MeldRow melds={human.melds} />}
+            {human && humanSeat !== null ? (
+              <section
+                className="mj-own"
+                aria-label="你的牌桌"
+                data-testid="human-area"
+              >
+                <div className="mj-own__river">
                   <RiverRow
                     tiles={human.discards}
                     label="你的牌河"
                     latestPosition="bottom"
                   />
+                </div>
 
-                  <div className="mj-hand-head">
-                    <span>你的手牌</span>
-                    <span>{human.hand.length} 张</span>
-                    <span className="mj-hand-head__hint">点选后按「打出」，或把牌向上拖出</span>
+                {human.melds.length > 0 && (
+                  <div className="mj-own__meld">
+                    <MeldRow melds={human.melds} />
                   </div>
-                  <div className="mj-hand" data-testid="hand" aria-label="你的手牌">
-                    {handTiles.map((tile, index) => {
-                      const drawn = Boolean(
-                        state.drawnTile &&
-                          index === handTiles.length - 1 &&
-                          tile === state.drawnTile,
-                      );
-                      return (
-                        <HandTileButton
-                          key={`${tile}-${index}`}
-                          tile={tile}
-                          selected={selected === tile}
-                          drawn={drawn}
-                          canDiscard={humanTurn}
-                          onSelect={handleSelect}
-                          onDiscard={handleDiscard}
-                        />
-                      );
-                    })}
-                  </div>
+                )}
 
-                  <div className="mj-actions" data-testid="action-bar" aria-live="polite">
-                    {pending ? (
-                      <>
-                        <span className="mj-actions__title">
-                          {state.players[pending.fromSeat].name}{" "}
-                          {pending.kind === "robbed-kong" ? "补杠" : "打出"}{" "}
-                          <strong>{tileName(pending.tile)}</strong>
-                        </span>
-                        {pending.canHu && (
-                          <button
-                            type="button"
-                            className="mj-btn mj-btn--primary"
-                            onClick={() => handleHumanAction({ type: "hu" })}
-                            data-action="hu"
-                          >
-                            胡
-                          </button>
-                        )}
-                        {pending.options.map((option, index) => (
-                          <button
-                            key={`${option.type}-${index}`}
-                            type="button"
-                            className="mj-btn"
-                            onClick={() => handleHumanAction(actionForOption(option))}
-                            data-action={option.type}
-                          >
-                            {option.label}
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          className="mj-btn mj-btn--ghost"
-                          onClick={() => handleHumanAction({ type: "pass" })}
-                          data-action="pass"
-                        >
-                          过
-                        </button>
-                        {pending.aiHuSeats.length > 0 && (
-                          <span className="mj-actions__hint">
-                            截和制：过牌后 {state.players[pending.aiHuSeats[0]].name} 和牌
-                          </span>
-                        )}
-                      </>
-                    ) : humanTurn ? (
-                      <>
-                        {selfWin && (
-                          <button
-                            type="button"
-                            className="mj-btn mj-btn--primary"
-                            onClick={handleWin}
-                            data-action="hu"
-                          >
-                            胡（{selfWin.totalFan} 番）
-                          </button>
-                        )}
-                        {selfKongs.map((option) => (
-                          <button
-                            key={`${option.type}-${option.tile}-${option.meldId ?? ""}`}
-                            type="button"
-                            className="mj-btn"
-                            onClick={() => handleKong(option)}
-                            data-action="self-kong"
-                          >
-                            {option.label}
-                          </button>
-                        ))}
+                <div
+                  className="mj-actions"
+                  data-testid="action-bar"
+                  aria-live="polite"
+                >
+                  {pending ? (
+                    <>
+                      <span className="mj-actions__title">
+                        {state.players[pending.fromSeat].name}{" "}
+                        {pending.kind === "robbed-kong" ? "补杠" : "打出"}{" "}
+                        <strong>{tileName(pending.tile)}</strong>
+                      </span>
+                      {pending.canHu && (
                         <button
                           type="button"
                           className="mj-btn mj-btn--primary"
-                          disabled={!selected}
-                          onClick={() => selected && handleDiscard(selected)}
-                          data-action="discard"
+                          onClick={() => handleHumanAction({ type: "hu" })}
+                          data-action="hu"
                         >
-                          {selected ? `打出 ${tileName(selected)}` : "打出"}
+                          胡
                         </button>
-                        {selfWin && (
-                          <span className="mj-actions__hint">也可以不胡，继续打牌</span>
-                        )}
-                      </>
-                    ) : !state.result ? (
-                      <span className="mj-thinking">
-                        {currentPlayer?.name ?? "电脑"} 思考中…
-                      </span>
-                    ) : null}
-                  </div>
-                </section>
-              ) : (
-                <section className="mj-human mj-human--empty" aria-label="牌桌">
-                  <span>观察模式</span>
-                </section>
-              )}
-            </div>
+                      )}
+                      {pending.options.map((option, index) => (
+                        <button
+                          key={`${option.type}-${index}`}
+                          type="button"
+                          className="mj-btn"
+                          onClick={() => handleHumanAction(actionForOption(option))}
+                          data-action={option.type}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        className="mj-btn mj-btn--ghost"
+                        onClick={() => handleHumanAction({ type: "pass" })}
+                        data-action="pass"
+                      >
+                        过
+                      </button>
+                      {pending.aiHuSeats.length > 0 && (
+                        <span className="mj-actions__hint">
+                          截和制：过牌后 {state.players[pending.aiHuSeats[0]].name} 和牌
+                        </span>
+                      )}
+                    </>
+                  ) : humanTurn ? (
+                    <>
+                      {selfWin && (
+                        <button
+                          type="button"
+                          className="mj-btn mj-btn--primary"
+                          onClick={handleWin}
+                          data-action="hu"
+                        >
+                          胡（{selfWin.totalFan} 番）
+                        </button>
+                      )}
+                      {selfKongs.map((option) => (
+                        <button
+                          key={`${option.type}-${option.tile}-${option.meldId ?? ""}`}
+                          type="button"
+                          className="mj-btn"
+                          onClick={() => handleKong(option)}
+                          data-action="self-kong"
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        className="mj-btn mj-btn--primary"
+                        disabled={!selected}
+                        onClick={() => selected && handleDiscard(selected)}
+                        data-action="discard"
+                      >
+                        {selected ? `打出 ${tileName(selected)}` : "打出"}
+                      </button>
+                      {selfWin && (
+                        <span className="mj-actions__hint">也可以不胡，继续打牌</span>
+                      )}
+                    </>
+                  ) : !state.result ? (
+                    <span className="mj-thinking">
+                      {currentPlayer?.name ?? "电脑"} 思考中…
+                    </span>
+                  ) : null}
+                </div>
+
+                <div
+                  className="mj-hand"
+                  data-testid="hand"
+                  aria-label="你的手牌"
+                >
+                  {handTiles.map((tile, index) => {
+                    const drawn = Boolean(
+                      state.drawnTile &&
+                        index === handTiles.length - 1 &&
+                        tile === state.drawnTile,
+                    );
+                    return (
+                      <HandTileButton
+                        key={`${tile}-${index}`}
+                        tile={tile}
+                        selected={selected === tile}
+                        drawn={drawn}
+                        canDiscard={humanTurn}
+                        onSelect={handleSelect}
+                        onDiscard={handleDiscard}
+                      />
+                    );
+                  })}
+                </div>
+              </section>
+            ) : (
+              <section className="mj-own mj-own--empty" aria-label="牌桌">
+                <span>观察模式</span>
+              </section>
+            )}
           </div>
 
           {showLog && (

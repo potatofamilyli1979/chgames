@@ -10,6 +10,7 @@ export function PlayerAvatar({
   wind,
   active = false,
   size = "md",
+  showWind = true,
 }: {
   characterId?: string;
   name: string;
@@ -17,6 +18,7 @@ export function PlayerAvatar({
   wind: number;
   active?: boolean;
   size?: "sm" | "md" | "lg";
+  showWind?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const url = failed ? null : characterAvatarUrl(characterId);
@@ -40,9 +42,14 @@ export function PlayerAvatar({
           {isHuman ? "你" : name.slice(0, 1)}
         </span>
       )}
-      <span className={`mj-avatar__wind mj-avatar__wind--${wind}`} aria-label={`${windName(wind)}家`}>
-        {windName(wind)}
-      </span>
+      {showWind && (
+        <span
+          className={`mj-avatar__wind mj-avatar__wind--${wind}`}
+          aria-label={`${windName(wind)}家`}
+        >
+          {windName(wind)}
+        </span>
+      )}
     </span>
   );
 }

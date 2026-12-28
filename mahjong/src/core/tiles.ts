@@ -8,6 +8,8 @@ export const DRAGON_TILES = ["5z", "6z", "7z"] as const;
 export const FLOWER_TILES = ["1f", "2f", "3f", "4f", "5f", "6f", "7f", "8f"] as const;
 export const WIND_NAMES = ["东", "南", "西", "北"] as const;
 export const FLOWER_NAMES = ["梅", "兰", "竹", "菊", "春", "夏", "秋", "冬"] as const;
+/** 一副牌共 34 种普通牌 × 4 张 + 8 张花牌。 */
+export const TOTAL_TILES = 34 * 4 + FLOWER_TILES.length;
 
 const NUMBER_ORDER: Record<Suit, number> = { m: 0, p: 1, s: 2, z: 3, f: 4 };
 const CHINESE_NUMBERS = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
