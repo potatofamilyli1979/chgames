@@ -424,6 +424,23 @@ button {
   line-height: 1.5;
 }
 
+.xq-engine-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid rgba(232, 194, 106, 0.28);
+  border-radius: 999px;
+  color: var(--gold-light);
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.xq-engine-badge.is-fallback {
+  border-color: rgba(224, 90, 75, 0.45);
+  color: #ffd4cd;
+}
+
 /* ============ 桌面/小桌面：棋盘在左，操作面板在右 ============ */
 @media (min-width: 900px) {
   .xq-main {

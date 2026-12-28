@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Board } from "./ui/Board";
 import { AiClient, isAbortError } from "./ai/aiClient";
+import { FairyClient } from "./ai/fairyClient";
 import {
   DIFFICULTY_OPTIONS,
   findBestMove,
@@ -46,7 +47,7 @@ function isTauriRuntime(): boolean {
 export default function App() {
   const [game, setGame] = useState<GameState>(() => createGame());
   const [mode, setMode] = useState<Mode>("ai");
-  const [difficulty, setDifficulty] = useState<Difficulty>("normal");
+  const [difficulty, setDifficulty] = useState<Difficulty>("hard");
   const [selected, setSelected] = useState<number | null>(null);
   const [hint, setHint] = useState<Move | null>(null);
   const [hintRequest, setHintRequest] = useState<HintRequest | null>(null);
@@ -54,9 +55,13 @@ export default function App() {
   const [thinking, setThinking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastAiSource, setLastAiSource] = useState<
+    "fairy-stockfish" | "local" | "fallback" | null
+  >(null);
 
   const moveClientRef = useRef<AiClient | null>(null);
   const hintClientRef = useRef<AiClient | null>(null);
+  const fairyClientRef = useRef<FairyClient | null>(null);
   const gameRef = useRef(game);
   gameRef.current = game;
   const moveListRef = useRef<HTMLDivElement | null>(null);
@@ -69,6 +74,10 @@ export default function App() {
   const hintClient = useCallback((): AiClient => {
     if (!hintClientRef.current) hintClientRef.current = new AiClient();
     return hintClientRef.current;
+  }, []);
+  const fairyClient = useCallback((): FairyClient => {
+    if (!fairyClientRef.current) fairyClientRef.current = new FairyClient();
+    return fairyClientRef.current;
   }, []);
 
   // 每次棋局变化都清理选择、提示和上一次搜索的残留状态。
@@ -89,7 +98,8 @@ export default function App() {
     }
     let cancelled = false;
     setThinking(true);
-    const client = moveClient();
+    // 简单/普通使用项目内的快速搜索引擎；困难使用单线程 Fairy-Stockfish。
+    const client = difficulty === "hard" ? fairyClient() : moveClient();
     client
       .search(game.board, game.turn, difficulty)
       .then((result: SearchResult) => {
@@ -104,6 +114,7 @@ export default function App() {
           setThinking(false);
           return;
         }
+        setLastAiSource(difficulty === "hard" ? "fairy-stockfish" : "local");
         setGame((previous) => (previous === game ? makeGameMove(previous, aiMove) : previous));
         setThinking(false);
       })
@@ -115,7 +126,7 @@ export default function App() {
           fallbackMove = findBestMove(
             game.board,
             game.turn,
-            optionsForDifficulty("easy"),
+            optionsForDifficulty(difficulty === "hard" ? "normal" : "easy"),
           ).move;
         } catch {
           fallbackMove = null;
@@ -124,6 +135,7 @@ export default function App() {
           fallbackMove = game.legalMoves[Math.floor(Math.random() * game.legalMoves.length)];
         }
         if (fallbackMove !== null && game.legalMoves.includes(fallbackMove)) {
+          setLastAiSource("fallback");
           setGame((previous) =>
             previous === game ? makeGameMove(previous, fallbackMove as Move) : previous,
           );
@@ -136,14 +148,16 @@ export default function App() {
       cancelled = true;
       client.cancel();
     };
-  }, [difficulty, game, mode, moveClient]);
+  }, [difficulty, fairyClient, game, mode, moveClient]);
 
-  // 走子提示：和电脑走棋分开一个 Worker，避免互相排队。
+  // 走子提示：简单/普通时与电脑走棋分开 Worker，避免互相排队；
+  // 困难时和电脑走棋共用同一个 Fairy-Stockfish Worker。
   useEffect(() => {
     if (!hintRequest) return;
     const { game: targetGame, difficulty: targetDifficulty } = hintRequest;
     let cancelled = false;
-    const client = hintClient();
+    const usingFairy = targetDifficulty === "hard";
+    const client = usingFairy ? fairyClient() : hintClient();
     client
       .search(targetGame.board, targetGame.turn, targetDifficulty)
       .then((result) => {
@@ -162,15 +176,27 @@ export default function App() {
       });
     return () => {
       cancelled = true;
-      client.cancel();
+      // 困难模式下“提示”和“电脑走棋”共用引擎。这里不能无条件 cancel()，
+      // 否则清除旧提示时可能误取消刚刚开始的新一步电脑搜索；新搜索会顶掉旧提示，
+      // 否则让旧提示在 1.5 秒内自然结束，结果会被 cancelled 忽略。
+      if (!usingFairy) client.cancel();
       setHintLoading(false);
     };
-  }, [hintRequest, hintClient]);
+  }, [fairyClient, hintClient, hintRequest]);
 
   useEffect(() => {
     const element = moveListRef.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [game.moves.length]);
+
+  useEffect(
+    () => () => {
+      moveClientRef.current?.cancel();
+      hintClientRef.current?.cancel();
+      fairyClientRef.current?.cancel();
+    },
+    [],
+  );
 
   const gameOver = game.status.type !== "playing";
   const humanTurn = mode === "local" || game.turn === HUMAN_SIDE;
@@ -201,6 +227,7 @@ export default function App() {
   const startNewGame = () => {
     moveClient().cancel();
     hintClient().cancel();
+    fairyClient().cancel();
     setGame(createGame());
   };
 
@@ -242,7 +269,8 @@ export default function App() {
     setNotice(null);
     setError(null);
     setHintLoading(true);
-    setHintRequest({ game, difficulty });
+    // 双人模式没有“电脑难度”，提示使用轻量的内置搜索，不要把强引擎带进来。
+    setHintRequest({ game, difficulty: mode === "local" ? "normal" : difficulty });
   };
 
   const statusText = useMemo(() => {
@@ -300,7 +328,7 @@ export default function App() {
   }
 
   return (
-    <div className="xq-app">
+    <div className="xq-app" data-ai-source={lastAiSource ?? undefined}>
       <header className="xq-header">
         <div className="xq-brand">
           <span className="xq-seal" aria-hidden="true">
@@ -345,6 +373,7 @@ export default function App() {
               <div className="xq-seg" role="group" aria-label="对局模式">
                 <button
                   type="button"
+                  data-mode="ai"
                   className={mode === "ai" ? "is-active" : ""}
                   aria-pressed={mode === "ai"}
                   title="人机对战"
@@ -354,6 +383,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  data-mode="local"
                   className={mode === "local" ? "is-active" : ""}
                   aria-pressed={mode === "local"}
                   title="双人本地对弈"
@@ -368,9 +398,14 @@ export default function App() {
                     <button
                       key={option.id}
                       type="button"
+                      data-difficulty={option.id}
                       className={difficulty === option.id ? "is-active" : ""}
                       aria-pressed={difficulty === option.id}
-                      title={`电脑难度：${option.label}`}
+                      title={
+                        option.id === "hard"
+                          ? "电脑难度：困难（Fairy-Stockfish 引擎）"
+                          : `电脑难度：${option.label}`
+                      }
                       onClick={() => changeDifficulty(option.id)}
                     >
                       {option.label}
@@ -434,6 +469,15 @@ export default function App() {
             <p className="xq-help">
               点击棋子选择，再点落点走棋；也可以直接拖动棋子。当前轮到
               {TURN_ARIA_LABEL[game.turn]}。
+              {mode === "ai" && difficulty === "hard" && (
+                <span
+                  className={`xq-engine-badge${lastAiSource === "fallback" ? " is-fallback" : ""}`}
+                >
+                  {lastAiSource === "fallback"
+                    ? "困难引擎已降级为内置搜索"
+                    : "困难引擎：Fairy-Stockfish"}
+                </span>
+              )}
             </p>
           </div>
         </aside>

@@ -37,7 +37,7 @@ const VIEWPORTS = [
   { width: 667, height: 375, interact: null },
   { width: 844, height: 390, interact: null },
   { width: 768, height: 1024, interact: null },
-  { width: 1024, height: 768, interact: null },
+  { width: 1024, height: 768, interact: "engine" },
   { width: 1280, height: 800, interact: "drag" },
 ];
 
@@ -335,6 +335,14 @@ async function waitForTwoMoves(cdp) {
   );
 }
 
+async function waitForPlies(cdp, count) {
+  return waitFor(
+    cdp.evaluate,
+    `[...document.querySelectorAll(".xq-move")].filter((element) => element.textContent.trim().length > 0).length >= ${count}`,
+    15000,
+  );
+}
+
 async function runClickInteraction(cdp) {
   await selectEasy(cdp);
   await resetScroll(cdp);
@@ -400,6 +408,67 @@ async function runDragInteraction(cdp) {
     `[...document.querySelectorAll(".xq-move-row")].map((row) => row.textContent).join("|")`,
   );
   check(text.includes("马八进七"), `拖动后棋谱没有记录“马八进七”：${text}`);
+}
+
+async function runEngineInteraction(cdp) {
+  const hardButton = await getSelectorCenter(cdp, '[data-difficulty="hard"]');
+  if (!hardButton) throw new Error("找不到困难难度按钮");
+  await mouseClick(cdp, hardButton);
+  const hardPressed = await waitFor(
+    cdp.evaluate,
+    `document.querySelector('[data-difficulty="hard"]')?.getAttribute("aria-pressed") === "true"`,
+  );
+  if (!hardPressed) throw new Error("无法选择困难难度");
+  await resetScroll(cdp);
+
+  const from = await getSquareCenter(cdp, 7, 1);
+  const to = await getSquareCenter(cdp, 7, 4);
+  await mouseClick(cdp, from);
+  await mouseClick(cdp, to);
+  const aiReplied = await waitForTwoMoves(cdp);
+  check(Boolean(aiReplied), "困难模式下电脑没有在 15 秒内应手");
+  const source = await cdp.evaluate(
+    `document.querySelector(".xq-app")?.getAttribute("data-ai-source") ?? null`,
+  );
+  check(
+    source === "fairy-stockfish",
+    `困难模式没有使用 Fairy-Stockfish（实际：${source}）`,
+  );
+  const badge = await cdp.evaluate(
+    `document.querySelector(".xq-engine-badge")?.textContent ?? ""`,
+  );
+  check(badge.includes("Fairy-Stockfish"), `困难模式引擎标识异常：${badge}`);
+  const status = await cdp.evaluate(`document.querySelector(".xq-status-text")?.textContent ?? ""`);
+  check(status.includes("红方走棋"), `困难模式电脑应手后状态异常：${status}`);
+
+  const hintButton = await getSelectorCenter(
+    cdp,
+    '.xq-action[title="显示一步推荐走法"]',
+  );
+  if (hintButton) {
+    await mouseClick(cdp, hintButton);
+    const hinted = await waitFor(
+      cdp.evaluate,
+      `document.querySelector(".xq-message--notice")?.textContent?.startsWith("提示") ?? false`,
+      15000,
+    );
+    check(Boolean(hinted), "困难模式的提示没有显示推荐走法");
+  }
+
+  // 提示仍在/清除后立刻再走一步：提示与电脑搜索共用引擎，不能把电脑新搜索误取消。
+  await resetScroll(cdp);
+  await mouseClick(cdp, await getSquareCenter(cdp, 9, 1)); // 红马八路
+  await mouseClick(cdp, await getSquareCenter(cdp, 7, 2)); // 马八进七
+  const secondReply = await waitForPlies(cdp, 4);
+  check(Boolean(secondReply), "用过提示后电脑没有在 15 秒内继续应手");
+  const sourceAfterHint = await cdp.evaluate(
+    `document.querySelector(".xq-app")?.getAttribute("data-ai-source") ?? null`,
+  );
+  check(
+    sourceAfterHint === "fairy-stockfish",
+    `用过提示后电脑没有继续使用 Fairy-Stockfish（实际：${sourceAfterHint}）`,
+  );
+  console.log("  困难引擎：Fairy-Stockfish 应手 + 提示 + 提示后再走一步");
 }
 
 async function runTouchInteraction(cdp) {
@@ -622,6 +691,9 @@ async function main() {
     } else if (viewport.interact === "drag") {
       console.log(`  交互：拖拽走子`);
       await runDragInteraction(cdp);
+    } else if (viewport.interact === "engine") {
+      console.log(`  交互：困难模式强引擎`);
+      await runEngineInteraction(cdp);
     }
   }
 

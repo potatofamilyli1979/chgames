@@ -14,7 +14,7 @@ Tauri 2 + React 19 + TypeScript + Vite 的中国象棋单机版。网页版部�
 
 - **完整规则**：车、马、炮、相/象、仕/士、帅/将、兵/卒的走法；九宫、河界、蹩马腿、塞象眼、炮架、将帅照面、不可送将、将军、将死、困毙。
 - **对局结果**：将死、困毙、三次重复局面、长将判负、连续 60 回合无吃子判和。
-- **人机对战**：三档难度（简单 / 普通 / 困难），使用 Web Worker 搜索，思考时棋盘和按钮仍可操作。
+- **人机对战**：三档难度。简单/普通使用项目内置搜索，困难使用单线程 Fairy-Stockfish（WebAssembly、经典评估）；默认困难。思考在 Web Worker 中进行，棋盘和按钮仍可操作。
 - **本地双人**：同一设备上红黑双方轮流走棋。
 - **辅助操作**：新局、悔棋、走子提示、合法落点标记、上一步高亮、被将军时的帅/将高亮。
 - **棋谱**：使用中文记谱（如「炮二平五」「马8进7」），同一列有多个同种棋子时自动使用前/后区分。
@@ -32,31 +32,42 @@ Tauri 2 + React 19 + TypeScript + Vite 的中国象棋单机版。网页版部�
 
 ## 电脑棋手
 
-AI 实现位于 `src/ai/`，不依赖后端或外部程序：
+AI 实现位于 `src/ai/`，不依赖后端。分两条路径：
+
+**内置搜索（简单 / 普通，以及困难引擎不可用时的降级）**
 
 - 迭代加深的 Alpha-Beta 搜索；
 - 静态搜索（quiescence）处理吃子，搜索被将军时必须应将；
 - 置换表（Zobrist 双哈希校验）、杀手着法、历史启发、MVV-LVA 着法排序；
 - 子力价值 + 位置价值表评估；
-- 三档难度：简单（深度 2，并带有一定随机选择）、普通（深度 4）、困难（深度 6），均带时间上限；
-- 在 Web Worker 中搜索，重开、悔棋、切换难度时会取消当前搜索；Worker 不可用时自动退回主线程浅层搜索。
+- 简单（深度 2，带一定随机选择）、普通（深度 4）两档；内置搜索也保留深度 6 的困难配置，供测试和后续扩展使用；
+- 在 Web Worker 中搜索，重开、悔棋、切换难度时会取消当前搜索。
 
-当前版本以“单机、离线、零依赖、移动端可快速启动”为目标，棋力是休闲级，不等同于 Pikafish 等专业引擎。
+**Fairy-Stockfish（困难，默认难度）**
+
+- 通过 UCI 在 Web Worker 中驱动单线程 Fairy-Stockfish，每步思考 1.5 秒；
+- 使用经典评估，不包含 NNUE 权重；单线程、普通 Worker，不要求 SharedArrayBuffer/COOP/COEP；
+- 首次使用困难模式时按需加载约 1.1MB 的 WASM（引擎初始内存约 64MB），之后复用已加载的引擎；
+- 困难模式的走子提示也使用同一个引擎；引擎加载失败时自动降级到内置搜索；
+- 引擎文件在 `public/engine/`，来源和版本固定在 `public/engine/SOURCE.md`，采用 GPL-3.0-or-later，许可证见 `public/engine/LICENSE`。
+
+简单/普通是休闲级；困难使用的 Fairy-Stockfish 经典评估版本明显强于原来的本地搜索，但仍不等同于带 NNUE 网络的 Pikafish 专业引擎。
 
 ## 开源中国象棋引擎调研
 
-实现前调研了以下开源项目，均未把其代码或二进制打包进本仓库：
+调研了以下开源项目。最终没有嵌入 Pikafish/ElephantEye 等原生引擎，而是把单线程 Fairy-Stockfish 的 WASM 版本用于困难模式：
 
 | 项目 | 协议 | 语言 / 形态 | 说明 |
 | --- | --- | --- | --- |
 | [Pikafish](https://github.com/official-pikafish/Pikafish) | GPL-3.0 | C++ / UCI 引擎 | Stockfish 衍生的强引擎，支持 NNUE；棋力最强，但需要引擎二进制和权重文件，GPL 和权重许可、包体大小都不适合直接塞进离线网页 + Tauri 移动端。 |
 | [ElephantEye 象眼](https://github.com/xqbase/eleeye) | LGPL-2.1 | C++ / UCCI 引擎 | 经典的开源中国象棋引擎，棋力强；需要编译为原生程序或 WASM，并处理 LGPL 分发要求。 |
 | [pikafish-js](https://github.com/Maicarons/pikafish-js) | AGPL-3.0 | TypeScript + WebAssembly | 把 Pikafish 跑在浏览器 Worker 里的 monorepo，可以作为 WASM + Worker 集成参考；AGPL 和 NNUE 下载体积不适合当前目标。 |
+| [fairy-stockfish-single](https://github.com/VibesDIY/fairy-stockfish-single) / [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish) | GPL-3.0-or-later | C++ → 单线程 WASM | 支持中国象棋等 100 多种变体，经典评估、约 1.1MB WASM、无需 COOP/COEP；**本项目困难模式采用此构建**（固定提交 `2090da95…`）。 |
 | [lhttjdr/xiangqi](https://github.com/lhttjdr/xiangqi) | MIT | TypeScript / Canvas | 带 AI 的 HTML5 中国象棋实现，适合参考界面和搜索思路。 |
 | [jschess](https://github.com/syqking/jschess) | MIT | JavaScript | 较早的 JS 中国象棋 AI 实现，可作为轻量规则/AI 参考。 |
 | [cchess-zero](https://github.com/chengstone/cchess-zero) | MIT | Python / 深度学习 | AlphaZero 风格的中国象棋项目，适合研究，不是浏览器轻量引擎。 |
 
-结论：本项目自己实现规则核心和搜索引擎，原因是网页和 Tauri 桌面端都需要**离线、小体积、无构建期外部依赖**，而且本项目要自己控制规则判定（困毙、长将、60 回合、重复局面）和移动端交互。开源引擎作为思路和协议调研参考，未复制其代码。
+Pikafish 的棋力最高，但其官方 NNUE 网络约 50MB，且有单独的权重许可，不适合移动端首次加载；Fairy-Stockfish 的单线程经典评估版本在 1.1MB 左右、无需跨源隔离，更适合这个网页 + Tauri 项目。规则核心仍由本项目自己实现，确保困毙、长将、60 回合、重复局面等判定和移动端交互完全可控；引擎只负责给出 UCI 走法建议。
 
 ## 代码结构
 
@@ -75,11 +86,13 @@ xiangqi/
 │   │   ├── zobrist.ts   哈希
 │   │   ├── worker.ts    搜索 Worker
 │   │   ├── protocol.ts  Worker 消息类型
-│   │   └── aiClient.ts  Worker 客户端与主线程兜底
+│   │   ├── aiClient.ts  内置搜索 Worker 客户端与主线程兜底
+│   │   └── fairyClient.ts Fairy-Stockfish UCI Worker 客户端
 │   ├── ui/Board.tsx     SVG 棋盘、棋子、点击/拖动交互
 │   ├── App.tsx          对局状态、AI 回合、提示与悔棋
 │   └── styles.css       桌面 / 手机 / 横屏 / 平板样式
-├── tests/               规则、棋谱、AI、布局静态回归
+├── public/engine/       Fairy-Stockfish 单线程 WASM、许可证、来源说明
+├── tests/               规则、棋谱、AI、引擎资源、布局静态回归
 ├── scripts/
 │   ├── e2e-cdp.mjs      Chrome CDP 冒烟测试（九个视口 + 触摸）
 │   └── generate-icon.py 生成 docs/icon-source.png 与 Tauri 图标
@@ -125,6 +138,7 @@ Tauri 窗口默认 1200×860，最小 900×720；`src-tauri/tauri.conf.json` 中
 - 将死、困毙、三次重复、长将判负、60 回合无吃子；
 - 中文棋谱和棋谱消歧；
 - AI 一步将死、吃无根车、被将军时只能应将、搜索不改棋盘、三档难度合法走法、电脑自对弈整局模拟；
+- Fairy-Stockfish 的坐标解析、引擎资源完整性、困难模式接入和默认难度；
 - 移动布局静态回归（竖屏/横屏/平板断点、`100dvh`、安全区、无 `backdrop-filter`、无无限动画、触控目标尺寸等）。
 
 perft 参考值（初始局面）：1 层 44，2 层 1920，3 层 79666；开发时也验证过 4 层 3290240。
@@ -148,7 +162,7 @@ cd xiangqi
 BASE_URL=http://127.0.0.1:8090/ node scripts/e2e-cdp.mjs
 ```
 
-脚本会真实点击大厅里的「中国象棋」卡片，验证 320×568、360×640、390×844、568×320、667×375、844×390、768×1024、1024×768、1280×800 九个视口，并测试点击走子、拖动走子、提示、悔棋、电脑应手、360×640 触摸落子和本地双人模式；只要有 console error、404 或布局断言失败就会以非零状态退出。设置 `SCREENSHOT_DIR` 可以保存各视口截图。
+脚本会真实点击大厅里的「中国象棋」卡片，验证 320×568、360×640、390×844、568×320、667×375、844×390、768×1024、1024×768、1280×800 九个视口，并测试点击走子、拖动走子、困难模式 Fairy-Stockfish 应手与提示、悔棋、360×640 触摸落子和本地双人模式；只要有 console error、404 或布局断言失败就会以非零状态退出。设置 `SCREENSHOT_DIR` 可以保存各视口截图。
 
 ## 网页部署
 
@@ -159,7 +173,18 @@ location = /xiangqi { return 301 /xiangqi/; }
 location / { try_files $uri $uri/ =404; }
 ```
 
-部署时先在服务器上原子替换 `xiangqi/` 目录，再执行 `nginx -t` 和 `systemctl reload nginx`。Vite 构建产物文件名带内容 hash，七天的静态资源缓存不会串版本；如果覆盖旧版本，请整目录替换，避免旧 hash 资源和新 `index.html` 混在一起。
+困难模式引擎位于 `/xiangqi/engine/`，建议保证 `.wasm` 返回 `application/wasm` 并缓存：
+
+```nginx
+location ~* \.wasm$ {
+    default_type application/wasm;
+    expires 7d;
+    add_header Cache-Control "public";
+    try_files $uri =404;
+}
+```
+
+部署时先在服务器上原子替换 `xiangqi/` 目录，再执行 `nginx -t` 和 `systemctl reload nginx`。Vite 构建产物文件名带内容 hash，七天的静态资源缓存不会串版本；引擎文件的 URL 带 `?v=<构建版本>`（当前为 `2090da95`，见 `FAIRY_ASSET_VERSION` 和 `public/engine/SOURCE.md`），换引擎版本时同步更新该值即可绕过旧的 7 天缓存。如果覆盖旧版本，请整目录替换，避免旧 hash 资源和新 `index.html` 混在一起。
 
 ## 桌面安装
 
@@ -188,5 +213,5 @@ exec /home/david/.local/opt/xiangqi/bin/xiangqi "$@"
 
 - 当前不保存中途对局，刷新网页或重新打开桌面版会开新局。
 - 没有计时器、认输按钮、联网对战和开局库。
-- AI 是休闲级启发式搜索，不追求专业引擎棋力。
+- 简单/普通是休闲级；困难模式使用经典评估的 Fairy-Stockfish，仍不等同于带 NNUE 的 Pikafish 专业棋力。
 - 规则覆盖常见判定，但未实现完整亚洲规则的所有长捉/裁定细节。
