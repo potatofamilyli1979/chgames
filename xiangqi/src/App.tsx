@@ -3,6 +3,12 @@ import type { ReactNode } from "react";
 import { Board } from "./ui/Board";
 import { AiClient, isAbortError } from "./ai/aiClient";
 import { FairyClient } from "./ai/fairyClient";
+import { xiangqiAudio } from "./audio/audio";
+import {
+  loadAudioSettings,
+  saveAudioSettings,
+  type AudioSettings,
+} from "./audio/settings";
 import {
   DIFFICULTY_OPTIONS,
   findBestMove,
@@ -18,12 +24,18 @@ import {
 } from "./core/game";
 import { findKing } from "./core/moves";
 import { moveToChineseNotation } from "./core/notation";
+import type { Mode } from "./mode";
+import {
+  clearSavedGame,
+  loadSavedGame,
+  saveGame,
+  type ResumableGame,
+} from "./persistence";
+import { isTauriRuntime } from "./runtime";
 import {
   type Move,
   type Side,
 } from "./core/types";
-
-type Mode = "ai" | "local";
 
 const HUMAN_SIDE: Side = "red";
 const AI_SIDE: Side = "black";
@@ -32,16 +44,6 @@ const TURN_ARIA_LABEL: Record<Side, string> = { red: "红方", black: "黑方" }
 interface HintRequest {
   game: GameState;
   difficulty: Difficulty;
-}
-
-function isTauriRuntime(): boolean {
-  if (typeof window === "undefined") return false;
-  return (
-    "__TAURI_INTERNALS__" in window ||
-    "__TAURI__" in window ||
-    window.location.protocol === "tauri:" ||
-    window.location.hostname === "tauri.localhost"
-  );
 }
 
 export default function App() {
@@ -55,6 +57,13 @@ export default function App() {
   const [thinking, setThinking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resume, setResume] = useState<ResumableGame | null>(() => loadSavedGame());
+  const [persistenceActive, setPersistenceActive] = useState<boolean>(
+    () => resume === null,
+  );
+  const [audioSettings, setAudioSettings] = useState<AudioSettings>(() =>
+    loadAudioSettings(),
+  );
   const [lastAiSource, setLastAiSource] = useState<
     "fairy-stockfish" | "local" | "fallback" | null
   >(null);
@@ -79,6 +88,17 @@ export default function App() {
     if (!fairyClientRef.current) fairyClientRef.current = new FairyClient();
     return fairyClientRef.current;
   }, []);
+
+  useEffect(() => {
+    xiangqiAudio.setSettings(audioSettings);
+    saveAudioSettings(audioSettings);
+  }, [audioSettings]);
+
+  // 只有用户处理完“继续/新开”提示后才写入，避免启动时用空棋盘覆盖存档。
+  useEffect(() => {
+    if (!persistenceActive) return;
+    saveGame(game, mode, difficulty);
+  }, [difficulty, game, mode, persistenceActive]);
 
   // 每次棋局变化都清理选择、提示和上一次搜索的残留状态。
   useEffect(() => {
@@ -115,6 +135,7 @@ export default function App() {
           return;
         }
         setLastAiSource(difficulty === "hard" ? "fairy-stockfish" : "local");
+        xiangqiAudio.playMoveSound();
         setGame((previous) => (previous === game ? makeGameMove(previous, aiMove) : previous));
         setThinking(false);
       })
@@ -136,6 +157,7 @@ export default function App() {
         }
         if (fallbackMove !== null && game.legalMoves.includes(fallbackMove)) {
           setLastAiSource("fallback");
+          xiangqiAudio.playMoveSound();
           setGame((previous) =>
             previous === game ? makeGameMove(previous, fallbackMove as Move) : previous,
           );
@@ -214,21 +236,50 @@ export default function App() {
 
   const handleMove = useCallback(
     (move: Move) => {
-      setGame((previous) => {
-        if (previous.status.type !== "playing") return previous;
-        if (mode === "ai" && previous.turn !== HUMAN_SIDE) return previous;
-        if (!previous.legalMoves.includes(move)) return previous;
-        return makeGameMove(previous, move);
-      });
+      if (game.status.type !== "playing") return;
+      if (mode === "ai" && game.turn !== HUMAN_SIDE) return;
+      if (!game.legalMoves.includes(move)) return;
+      xiangqiAudio.playMoveSound();
+      setGame(makeGameMove(game, move));
     },
-    [mode],
+    [game, mode],
   );
 
   const startNewGame = () => {
     moveClient().cancel();
     hintClient().cancel();
     fairyClient().cancel();
+    clearSavedGame();
     setGame(createGame());
+  };
+
+  const resumeSavedGame = () => {
+    if (!resume) return;
+    setMode(resume.record.mode);
+    setDifficulty(resume.record.difficulty);
+    setGame(resume.state);
+    setResume(null);
+    setPersistenceActive(true);
+  };
+
+  const startNewGameFromResume = () => {
+    const record = resume?.record;
+    clearSavedGame();
+    if (record) {
+      setMode(record.mode);
+      setDifficulty(record.difficulty);
+    }
+    setGame(createGame());
+    setResume(null);
+    setPersistenceActive(true);
+  };
+
+  const toggleMusic = () => {
+    setAudioSettings((previous) => ({ ...previous, music: !previous.music }));
+  };
+
+  const toggleSfx = () => {
+    setAudioSettings((previous) => ({ ...previous, sfx: !previous.sfx }));
   };
 
   const undo = () => {
@@ -327,6 +378,30 @@ export default function App() {
     );
   }
 
+  const resumeDifficultyLabel = resume
+    ? DIFFICULTY_OPTIONS.find((option) => option.id === resume.record.difficulty)
+        ?.label ?? resume.record.difficulty
+    : "";
+  const resumeTurnLabel = resume
+    ? resume.record.mode === "ai"
+      ? resume.state.turn === AI_SIDE
+        ? "电脑"
+        : "你"
+      : TURN_ARIA_LABEL[resume.state.turn]
+    : "";
+  const resumeLastNotation = resume
+    ? resume.state.notations[resume.state.notations.length - 1] ?? ""
+    : "";
+  const resumeDescription = resume
+    ? `上次对局：${
+        resume.record.mode === "ai"
+          ? `人机对战 · ${resumeDifficultyLabel}`
+          : "双人对弈"
+      }，已走 ${resume.state.moves.length} 步，当前轮到${resumeTurnLabel}。${
+        resumeLastNotation ? `最后一步：${resumeLastNotation}。` : ""
+      }`
+    : "";
+
   return (
     <div className="xq-app" data-ai-source={lastAiSource ?? undefined}>
       <header className="xq-header">
@@ -339,11 +414,35 @@ export default function App() {
             <p>单机版 · 楚河汉界</p>
           </div>
         </div>
-        {!isTauri && (
-          <a className="xq-lobby-link" href="../" aria-label="返回棋牌大厅">
-            ← 大厅
-          </a>
-        )}
+        <div className="xq-header-tools">
+          <button
+            type="button"
+            className={`xq-audio-toggle${audioSettings.music ? " is-on" : ""}`}
+            data-audio="music"
+            aria-pressed={audioSettings.music}
+            aria-label="背景音乐"
+            title={audioSettings.music ? "背景音乐：开（点击关闭）" : "背景音乐：关（点击开启）"}
+            onClick={toggleMusic}
+          >
+            乐
+          </button>
+          <button
+            type="button"
+            className={`xq-audio-toggle${audioSettings.sfx ? " is-on" : ""}`}
+            data-audio="sfx"
+            aria-pressed={audioSettings.sfx}
+            aria-label="落子音效"
+            title={audioSettings.sfx ? "落子音效：开（点击关闭）" : "落子音效：关（点击开启）"}
+            onClick={toggleSfx}
+          >
+            效
+          </button>
+          {!isTauri && (
+            <a className="xq-lobby-link" href="../" aria-label="返回棋牌大厅">
+              ← 大厅
+            </a>
+          )}
+        </div>
       </header>
 
       <main className="xq-main">
@@ -482,6 +581,41 @@ export default function App() {
           </div>
         </aside>
       </main>
+
+      {resume && (
+        <div className="xq-resume-backdrop">
+          <div
+            className="xq-resume"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="xq-resume-title"
+            aria-describedby="xq-resume-desc"
+          >
+            <h2 id="xq-resume-title">发现未完成的对局</h2>
+            <p id="xq-resume-desc">{resumeDescription}</p>
+            <p className="xq-resume-question">要继续上一局，还是新开一局？</p>
+            <div className="xq-resume-actions">
+              <button
+                type="button"
+                className="xq-action xq-action--primary"
+                data-action="resume"
+                autoFocus
+                onClick={resumeSavedGame}
+              >
+                继续上一局
+              </button>
+              <button
+                type="button"
+                className="xq-action"
+                data-action="new"
+                onClick={startNewGameFromResume}
+              >
+                新开一局
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

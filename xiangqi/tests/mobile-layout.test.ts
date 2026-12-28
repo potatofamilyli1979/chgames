@@ -10,6 +10,7 @@ describe("移动端与桌面端布局静态回归", () => {
   const css = read("src/styles.css");
   const html = read("index.html");
   const app = read("src/App.tsx");
+  const runtime = read("src/runtime.ts");
   const board = read("src/ui/Board.tsx");
   const vite = read("vite.config.ts");
   const tauri = read("src-tauri/tauri.conf.json");
@@ -81,8 +82,10 @@ describe("移动端与桌面端布局静态回归", () => {
 
   it("网页从大厅返回使用相对路径，桌面端不显示大厅入口", () => {
     expect(app).toContain("isTauriRuntime");
+    expect(app).toContain('from "./runtime"');
     expect(app).toContain('href="../"');
-    expect(app).toContain("__TAURI_INTERNALS__");
+    expect(runtime).toContain("__TAURI_INTERNALS__");
+    expect(runtime).toContain('window.location.protocol === "tauri:"');
     expect(app).toContain("返回棋牌大厅");
   });
 
@@ -100,5 +103,22 @@ describe("移动端与桌面端布局静态回归", () => {
   it("网页构建使用 /xiangqi/ 子路径", () => {
     expect(pkg.scripts["build:web"]).toContain("vite build --base=/xiangqi/");
     expect(pkg.scripts.build).not.toContain("--base=/xiangqi/");
+  });
+
+  it("包含继续对局提示和背景音乐/音效开关", () => {
+    expect(app).toContain("发现未完成的对局");
+    expect(app).toContain("继续上一局");
+    expect(app).toContain("新开一局");
+    expect(app).toContain('data-action="resume"');
+    expect(app).toContain('data-action="new"');
+    expect(app).toContain('data-audio="music"');
+    expect(app).toContain('data-audio="sfx"');
+    expect(app).toContain('aria-label="背景音乐"');
+    expect(app).toContain('aria-label="落子音效"');
+    expect(app).toContain("loadSavedGame");
+    expect(app).toContain("saveGame");
+    expect(css).toContain(".xq-resume-backdrop");
+    expect(css).toContain(".xq-audio-toggle");
+    expect(app).toContain('aria-modal="true"');
   });
 });

@@ -5,6 +5,8 @@
  * - 320×568、360×640、390×844、568×320、667×375、844×390、768×1024、1024×768、1280×800
  *   九个视口下棋盘、状态栏和操作按钮不横向溢出、不互相遮挡；
  * - 鼠标点击走子、拖拽走子、提示、悔棋和电脑应手；
+ * - 未完成对局的“继续上一局 / 新开一局”提示，以及继续后恢复棋谱；
+ * - 背景音乐和落子音效开关、背景音乐实际播放、设置跨刷新保存；
  * - 无 console error、无 404。
  *
  * 用法：
@@ -28,6 +30,9 @@ const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:8090/";
 const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR;
 
 const APP_URL = new URL("xiangqi/", BASE_URL).href;
+const APP_ORIGIN = new URL(APP_URL).origin;
+const SAVED_GAME_KEY = "xiangqi:saved-game:v1";
+const AUDIO_SETTINGS_KEY = "xiangqi:audio:v1";
 
 const VIEWPORTS = [
   { width: 320, height: 568, interact: null },
@@ -147,10 +152,27 @@ async function waitFor(evaluate, expression, timeoutMs = 15000) {
   }
 }
 
-async function navigate(cdp, url, selector) {
+async function clearOriginStorage(cdp) {
+  try {
+    await cdp.send("Storage.clearDataForOrigin", {
+      origin: APP_ORIGIN,
+      storageTypes: "local_storage",
+    });
+  } catch {
+    try {
+      await cdp.evaluate("localStorage.clear()");
+    } catch {
+      /* 当前页面可能还没有可用的 localStorage */
+    }
+  }
+}
+
+async function navigate(cdp, url, selector, options = {}) {
   const target = new URL(url);
   const token = `${Date.now()}-${(navCounter += 1)}`;
   target.searchParams.set("e2e", token);
+  // 每个视口都从干净的本地存档开始；专门验证“继续对局”的刷新会传 preserveStorage。
+  if (!options.preserveStorage) await clearOriginStorage(cdp);
   await cdp.send("Page.navigate", { url: target.href });
   const loaded = await waitFor(
     cdp.evaluate,
@@ -197,6 +219,7 @@ function diagnosticsExpression() {
       boardStatusVisible: visible(document.querySelector(".xq-status-slot--board")),
       panelStatusVisible: visible(document.querySelector(".xq-status-slot--panel")),
       controls: [...document.querySelectorAll(".xq-action, .xq-seg button")]
+        .concat([...document.querySelectorAll(".xq-audio-toggle")])
         .filter(visible)
         .map((element) => ({
           text: element.textContent.trim(),
@@ -347,7 +370,7 @@ async function runClickInteraction(cdp) {
   await selectEasy(cdp);
   await resetScroll(cdp);
   const from = await getSquareCenter(cdp, 7, 1); // 红炮二路
-  const to = await getSquareCenter(cdp, 7, 4); // 炮二平五
+  const to = await getSquareCenter(cdp, 7, 4); // 炮八平五
   const hit = await cdp.evaluate(`(() => {
     const element = document.elementFromPoint(${from.x}, ${from.y});
     return element ? element.tagName + "." + (element.getAttribute("class") ?? "") : null;
@@ -576,6 +599,348 @@ async function runLocalModeInteraction(cdp) {
   console.log("  本地双人：红兵、黑卒、悔棋");
 }
 
+async function setTestViewport(cdp, width, height) {
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width,
+    height,
+    deviceScaleFactor: 1,
+    mobile: false,
+    screenWidth: width,
+    screenHeight: height,
+  });
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await sleep(120);
+}
+
+async function waitForSavedPlies(cdp, expected) {
+  return waitFor(
+    cdp.evaluate,
+    `(() => {
+      try {
+        const raw = localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)});
+        if (!raw) return false;
+        const record = JSON.parse(raw);
+        return Array.isArray(record.moves) && record.moves.length === ${expected};
+      } catch {
+        return false;
+      }
+    })()`,
+    5000,
+  );
+}
+
+async function runResumePromptTest(cdp) {
+  await setTestViewport(cdp, 390, 844);
+  await navigate(cdp, APP_URL, ".xq-board");
+  await cdp.evaluate(`document.querySelector('[data-difficulty="easy"]').click()`);
+  const easyPressed = await waitFor(
+    cdp.evaluate,
+    `document.querySelector('[data-difficulty="easy"]')?.getAttribute("aria-pressed") === "true"`,
+  );
+  if (!easyPressed) throw new Error("续玩测试前无法选择简单难度");
+
+  await resetScroll(cdp);
+  await mouseClick(cdp, await getSquareCenter(cdp, 7, 1)); // 炮八平五
+  await mouseClick(cdp, await getSquareCenter(cdp, 7, 4));
+  const aiReplied = await waitForTwoMoves(cdp);
+  check(Boolean(aiReplied), "续玩测试：电脑没有在 15 秒内应手");
+  const saved = await waitForSavedPlies(cdp, 2);
+  check(Boolean(saved), "续玩测试：走子后没有写入本地存档");
+
+  // 第一次刷新：应出现“继续上一局 / 新开一局”提示。
+  await navigate(cdp, APP_URL, ".xq-board", { preserveStorage: true });
+  const modalShown = await waitFor(
+    cdp.evaluate,
+    `Boolean(document.querySelector(".xq-resume"))`,
+    5000,
+  );
+  check(Boolean(modalShown), "重新进入后没有提示存在未完成的对局");
+  const modal = await cdp.evaluate(`(() => {
+    const dialog = document.querySelector(".xq-resume");
+    if (!dialog) return null;
+    return {
+      role: dialog.getAttribute("role"),
+      ariaModal: dialog.getAttribute("aria-modal"),
+      text: dialog.textContent.replace(/\\s+/g, ""),
+      resume: Boolean(dialog.querySelector('[data-action="resume"]')),
+      fresh: Boolean(dialog.querySelector('[data-action="new"]')),
+    };
+  })()`);
+  check(Boolean(modal), "找不到未完成对局提示对话框");
+  if (modal) {
+    check(
+      modal.role === "dialog" && modal.ariaModal === "true",
+      "未完成对局提示不是模态对话框",
+    );
+    check(modal.text.includes("发现未完成的对局"), `续玩提示标题异常：${modal.text}`);
+    check(
+      modal.text.includes("人机对战") && modal.text.includes("简单"),
+      `续玩提示没有显示模式和难度：${modal.text}`,
+    );
+    check(modal.text.includes("已走2步"), `续玩提示没有显示步数：${modal.text}`);
+    check(modal.text.includes("当前轮到你"), `续玩提示没有显示轮到谁：${modal.text}`);
+    check(modal.text.includes("最后一步："), `续玩提示没有显示最后一步：${modal.text}`);
+    check(modal.resume && modal.fresh, "续玩提示缺少“继续上一局”或“新开一局”按钮");
+  }
+
+  if (SCREENSHOT_DIR) {
+    const { data } = await cdp.send("Page.captureScreenshot", {
+      format: "png",
+      captureBeyondViewport: false,
+    });
+    await writeFile(
+      join(SCREENSHOT_DIR, "xiangqi-resume-390x844.png"),
+      Buffer.from(data, "base64"),
+    );
+  }
+
+  const resumeButton = await getSelectorCenter(cdp, '[data-action="resume"]');
+  if (!resumeButton) throw new Error("找不到“继续上一局”按钮");
+  await mouseClick(cdp, resumeButton);
+  const closed = await waitFor(
+    cdp.evaluate,
+    `!document.querySelector(".xq-resume")`,
+    5000,
+  );
+  check(Boolean(closed), "点击“继续上一局”后提示没有关闭");
+  const resumed = await cdp.evaluate(`(() => ({
+    moves: [...document.querySelectorAll(".xq-move")]
+      .filter((element) => element.textContent.trim().length > 0).length,
+    rows: [...document.querySelectorAll(".xq-move-row")]
+      .map((row) => row.textContent).join("|"),
+    difficulty: document.querySelector('[data-difficulty="easy"]')?.getAttribute("aria-pressed") ?? null,
+    mode: document.querySelector('[data-mode="ai"]')?.getAttribute("aria-pressed") ?? null,
+    status: document.querySelector(".xq-status-text")?.textContent ?? "",
+  }))()`);
+  check(resumed.moves === 2, `继续上一局后没有恢复棋谱（实际 ${resumed.moves} 步）`);
+  check(resumed.rows.includes("炮八平五"), `继续上一局后棋谱内容不正确：${resumed.rows}`);
+  check(
+    resumed.difficulty === "true" && resumed.mode === "true",
+    "继续上一局后没有恢复模式和难度",
+  );
+  check(resumed.status.includes("红方走棋"), `继续上一局后轮到方异常：${resumed.status}`);
+
+  // 第二次刷新：选择“新开一局”，应清空存档和棋谱，但保留模式和难度。
+  await navigate(cdp, APP_URL, ".xq-board", { preserveStorage: true });
+  const modalAgain = await waitFor(
+    cdp.evaluate,
+    `Boolean(document.querySelector(".xq-resume"))`,
+    5000,
+  );
+  check(Boolean(modalAgain), "继续对局后再次进入应再次提示");
+  const freshButton = await getSelectorCenter(cdp, '[data-action="new"]');
+  if (!freshButton) throw new Error("找不到“新开一局”按钮");
+  await mouseClick(cdp, freshButton);
+  const closedAfterNew = await waitFor(
+    cdp.evaluate,
+    `!document.querySelector(".xq-resume")`,
+    5000,
+  );
+  check(Boolean(closedAfterNew), "点击“新开一局”后提示没有关闭");
+  const freshState = await cdp.evaluate(`(() => ({
+    rows: document.querySelectorAll(".xq-move-row").length,
+    moves: [...document.querySelectorAll(".xq-move")]
+      .filter((element) => element.textContent.trim().length > 0).length,
+    difficulty: document.querySelector('[data-difficulty="easy"]')?.getAttribute("aria-pressed") ?? null,
+    mode: document.querySelector('[data-mode="ai"]')?.getAttribute("aria-pressed") ?? null,
+  }))()`);
+  check(
+    freshState.rows === 0 && freshState.moves === 0,
+    `“新开一局”后棋谱没有清空（${freshState.rows} 行 / ${freshState.moves} 步）`,
+  );
+  check(
+    freshState.difficulty === "true" && freshState.mode === "true",
+    "“新开一局”后没有沿用存档的模式和难度",
+  );
+  const savedCleared = await waitFor(
+    cdp.evaluate,
+    `localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)}) === null`,
+    5000,
+  );
+  check(Boolean(savedCleared), "选择“新开一局”后旧存档没有清除");
+
+  // 第三次刷新：新开的空棋盘不应再出现续玩提示。
+  await navigate(cdp, APP_URL, ".xq-board", { preserveStorage: true });
+  await sleep(600);
+  const noModal = await cdp.evaluate(`!document.querySelector(".xq-resume")`);
+  check(Boolean(noModal), "新开一局后再次进入仍然出现续玩提示");
+
+  // 电脑尚未应手就离开时，恢复后应继续由电脑走棋。
+  const aiTurnRecord = JSON.stringify({
+    version: 1,
+    fen: "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+    moves: [8640], // 炮八平五（from 64 to 67）
+    mode: "ai",
+    difficulty: "easy",
+    savedAt: 1760000000000,
+  });
+  await cdp.evaluate(
+    `localStorage.setItem(${JSON.stringify(SAVED_GAME_KEY)}, ${JSON.stringify(aiTurnRecord)})`,
+  );
+  await navigate(cdp, APP_URL, ".xq-board", { preserveStorage: true });
+  const aiTurnModal = await waitFor(
+    cdp.evaluate,
+    `Boolean(document.querySelector(".xq-resume"))`,
+    5000,
+  );
+  check(Boolean(aiTurnModal), "电脑尚未应手的存档没有提示继续");
+  const aiTurnText = await cdp.evaluate(
+    `document.querySelector(".xq-resume")?.textContent.replace(/\\s+/g, "") ?? ""`,
+  );
+  check(
+    aiTurnText.includes("已走1步") && aiTurnText.includes("当前轮到电脑"),
+    `电脑回合存档的续玩提示异常：${aiTurnText}`,
+  );
+  const aiTurnResume = await getSelectorCenter(cdp, '[data-action="resume"]');
+  if (!aiTurnResume) throw new Error("找不到电脑回合存档的“继续上一局”按钮");
+  await mouseClick(cdp, aiTurnResume);
+  const aiContinued = await waitFor(
+    cdp.evaluate,
+    `[...document.querySelectorAll(".xq-move")]
+      .filter((element) => element.textContent.trim().length > 0).length >= 2`,
+    15000,
+  );
+  check(Boolean(aiContinued), "继续电脑回合的存档后电脑没有继续应手");
+  const aiTurnStatus = await cdp.evaluate(
+    `document.querySelector(".xq-status-text")?.textContent ?? ""`,
+  );
+  check(
+    aiTurnStatus.includes("红方走棋"),
+    `继续电脑回合后状态异常：${aiTurnStatus}`,
+  );
+
+  await clearOriginStorage(cdp);
+  console.log("  续玩提示：继续恢复棋谱、新开清空存档、电脑回合自动续走");
+}
+
+function audioStateExpression() {
+  return `(() => {
+    const music = document.querySelector('audio[data-xiangqi-music="true"]');
+    return {
+      musicPressed: document.querySelector('[data-audio="music"]')?.getAttribute("aria-pressed") ?? null,
+      sfxPressed: document.querySelector('[data-audio="sfx"]')?.getAttribute("aria-pressed") ?? null,
+      musicExists: Boolean(music),
+      musicPaused: music ? music.paused : null,
+      musicTime: music ? music.currentTime : null,
+      musicSrc: music ? (music.currentSrc || music.src || music.getAttribute("src")) : null,
+      stored: localStorage.getItem(${JSON.stringify(AUDIO_SETTINGS_KEY)}),
+    };
+  })()`;
+}
+
+async function runAudioToggleTest(cdp) {
+  await setTestViewport(cdp, 390, 844);
+  await navigate(cdp, APP_URL, ".xq-board");
+  let state = await cdp.evaluate(audioStateExpression());
+  check(
+    state.musicPressed === "true" && state.sfxPressed === "true",
+    "背景音乐和落子音效默认应开启",
+  );
+  check(state.musicExists, "页面没有创建背景音乐 audio 元素");
+  check(
+    typeof state.musicSrc === "string" && state.musicSrc.includes("/xiangqi/audio/jingyi.mp3"),
+    `背景音乐地址不正确：${state.musicSrc}`,
+  );
+
+  // 用户手势后应开始播放背景音乐。
+  const brand = await getSelectorCenter(cdp, ".xq-brand");
+  if (!brand) throw new Error("找不到页面标题区域");
+  await mouseClick(cdp, brand);
+  const started = await waitFor(
+    cdp.evaluate,
+    `(() => {
+      const music = document.querySelector('audio[data-xiangqi-music="true"]');
+      return Boolean(music) && !music.paused;
+    })()`,
+    8000,
+  );
+  check(Boolean(started), "用户操作后背景音乐没有开始播放");
+  const advancing = await waitFor(
+    cdp.evaluate,
+    `(() => {
+      const music = document.querySelector('audio[data-xiangqi-music="true"]');
+      return Boolean(music) && !music.paused && music.currentTime > 0.05;
+    })()`,
+    5000,
+  );
+  check(Boolean(advancing), "背景音乐没有实际播放（currentTime 没有前进）");
+
+  // 关闭音乐：按钮状态变为关闭，且 audio 暂停。
+  const musicButton = await getSelectorCenter(cdp, '[data-audio="music"]');
+  if (!musicButton) throw new Error("找不到背景音乐开关");
+  await mouseClick(cdp, musicButton);
+  const musicOff = await waitFor(
+    cdp.evaluate,
+    `document.querySelector('[data-audio="music"]')?.getAttribute("aria-pressed") === "false"`,
+    3000,
+  );
+  check(Boolean(musicOff), "点击后背景音乐开关没有关闭");
+  const musicPaused = await waitFor(
+    cdp.evaluate,
+    `(() => {
+      const music = document.querySelector('audio[data-xiangqi-music="true"]');
+      return !music || music.paused;
+    })()`,
+    3000,
+  );
+  check(Boolean(musicPaused), "关闭背景音乐后音乐仍在播放");
+
+  const sfxButton = await getSelectorCenter(cdp, '[data-audio="sfx"]');
+  if (!sfxButton) throw new Error("找不到落子音效开关");
+  await mouseClick(cdp, sfxButton);
+  const sfxOff = await waitFor(
+    cdp.evaluate,
+    `document.querySelector('[data-audio="sfx"]')?.getAttribute("aria-pressed") === "false"`,
+    3000,
+  );
+  check(Boolean(sfxOff), "点击后落子音效开关没有关闭");
+
+  // 刷新后两个开关状态保留，音乐保持暂停。
+  await navigate(cdp, APP_URL, ".xq-board", { preserveStorage: true });
+  state = await cdp.evaluate(audioStateExpression());
+  check(
+    state.musicPressed === "false" && state.sfxPressed === "false",
+    "刷新后背景音乐/音效开关状态没有保存",
+  );
+  check(
+    !state.musicExists || state.musicPaused === true,
+    "刷新后背景音乐仍在播放",
+  );
+  let stored = null;
+  try {
+    stored = state.stored ? JSON.parse(state.stored) : null;
+  } catch {
+    stored = null;
+  }
+  check(
+    stored && stored.music === false && stored.sfx === false,
+    `音频设置没有正确写入本地存储：${state.stored}`,
+  );
+
+  // 重新开启两个开关：音乐应再次播放。
+  await mouseClick(cdp, await getSelectorCenter(cdp, '[data-audio="sfx"]'));
+  await mouseClick(cdp, await getSelectorCenter(cdp, '[data-audio="music"]'));
+  const bothOn = await waitFor(
+    cdp.evaluate,
+    `document.querySelector('[data-audio="music"]')?.getAttribute("aria-pressed") === "true" &&
+     document.querySelector('[data-audio="sfx"]')?.getAttribute("aria-pressed") === "true"`,
+    3000,
+  );
+  check(Boolean(bothOn), "无法重新开启背景音乐和落子音效");
+  const replaying = await waitFor(
+    cdp.evaluate,
+    `(() => {
+      const music = document.querySelector('audio[data-xiangqi-music="true"]');
+      return Boolean(music) && !music.paused;
+    })()`,
+    8000,
+  );
+  check(Boolean(replaying), "重新开启后背景音乐没有播放");
+
+  await clearOriginStorage(cdp);
+  console.log("  音频：默认开启、音乐实际播放、两个开关可关闭并跨刷新保存");
+}
+
 async function main() {
   if (SCREENSHOT_DIR) await mkdir(SCREENSHOT_DIR, { recursive: true });
   const cdp = await connect();
@@ -723,6 +1088,15 @@ async function main() {
 
   console.log("\n本地双人测试 768×1024");
   await runLocalModeInteraction(cdp);
+
+  console.log("\n续玩提示测试 390×844");
+  await runResumePromptTest(cdp);
+
+  console.log("\n音频开关测试 390×844");
+  await runAudioToggleTest(cdp);
+
+  // 不把测试用的存档和音频设置留给下一次运行。
+  await clearOriginStorage(cdp);
 
   console.log("\n结果汇总");
   console.log(`- 视口检查：${VIEWPORTS.length} 个`);
