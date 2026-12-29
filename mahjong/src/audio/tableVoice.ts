@@ -1,18 +1,12 @@
 import { isCharacterId, type CharacterId } from "../characters";
 import type { MotionEvent } from "../core/motion";
-import { tileRank, tileSuit, type TileId } from "../core/tiles";
+import { tileSuit, type TileId } from "../core/tiles";
 import type { GameState, Seat } from "../core/types";
 
 export interface TableVoiceLine {
   voiceId: CharacterId;
   clipId: string;
 }
-
-const SUIT_CLIPS: Record<string, string> = {
-  m: "suit_wan",
-  s: "suit_tiao",
-  p: "suit_tong",
-};
 
 const HONOR_CLIPS: Record<string, string> = {
   "1z": "honor_east",
@@ -25,8 +19,8 @@ const HONOR_CLIPS: Record<string, string> = {
 };
 
 /**
- * 把一张牌拆成角色语音片段 id。
- * 数牌按“数字 + 花色”拼成两段，例如五万 = rank_5 + suit_wan；字牌用一把完整读音。
+ * 把一张牌对应到角色语音片段 id。
+ * 数牌使用整词录音，例如五万 = tile_5m、一条（幺鸡）= tile_1s；字牌使用完整读音。
  */
 export function tileVoiceClips(tile: TileId): string[] {
   const suit = tileSuit(tile);
@@ -35,9 +29,10 @@ export function tileVoiceClips(tile: TileId): string[] {
     const clip = HONOR_CLIPS[tile];
     return clip ? [clip] : [];
   }
-  const suitClip = SUIT_CLIPS[suit];
-  if (!suitClip) return [];
-  return [`rank_${tileRank(tile)}`, suitClip];
+  if (suit === "m" || suit === "p" || suit === "s") {
+    return [`tile_${tile}`];
+  }
+  return [];
 }
 
 /** 某个座位的角色说指定片段；旧存档没有角色时返回空。 */
@@ -54,7 +49,7 @@ export function tableVoiceForSeatClip(
 /**
  * 一个动作步骤对应的牌桌播报。
  *
- * - 出牌：按角色报牌名（数牌拆成两段）；
+ * - 出牌：按角色报完整牌名（数牌直接播放整词）；
  * - 吃/碰/明杠：鸣牌者说动作词；
  * - 暗杠/补杠：杠牌者说“杠”，被抢杠的尝试不单独发声；
  * - 和牌：自摸说“自摸”，点和说“胡”再让点炮者说“点炮”；

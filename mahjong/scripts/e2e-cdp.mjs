@@ -10,7 +10,8 @@
  * - 操作栏的“谁打出什么牌”、起和番提示和吃碰杠过按钮使用不透明底色；
  * - 俯视牌桌：对家立牌在上、上家/下家在左右，四家头像与各自牌河，牌面为万/筒/条/字牌 SVG；
  * - 打牌飞出、抓牌从牌墙飞入；电脑出牌后人类可以碰时，牌先落牌河，再飞到人类副露区；
- * - 亮出的副露与弃牌重叠时弃牌在下层，副露半透明；人类听牌提示与胡牌动作特效；
+ * - 亮出的副露与弃牌重叠时弃牌在下层、副露不透明盖在上层，且不显示吃碰杠文字；
+ *   人类听牌提示与胡牌动作特效；
  * - 起手每家 1000 分，任一家降到 0 分或以下后整局结束，主按钮重新开一场；
  * - 360×640、390×844、407×904、568×320、667×375、844×390、768×1024、1024×768、1280×800
  *   九个视口无横向溢出，手牌、四家信息、圈风/门风、牌河与操作栏在视口内；
@@ -985,6 +986,7 @@ function stackingDiagnosticsExpression() {
     return {
       innerWidth,
       innerHeight,
+      meldLabelCount: document.querySelectorAll(".mj-meld__label").length,
       top: {
         meldTiles: topMeldTiles.length,
         riverTiles: topRiverTiles.length,
@@ -1381,14 +1383,14 @@ async function main() {
     }
   }
 
-  section("副露压住牌河");
+  section("副露层级与标签");
   for (const viewport of [{ width: 1024, height: 768, label: "1024x768" }]) {
     await setViewport(cdp, viewport.width, viewport.height);
     await openSavedGame(cdp, meldOverlapFixture);
     const stacking = await cdp.evaluate(stackingDiagnosticsExpression());
     check(
-      stacking.top.overlapping,
-      `${viewport.label}: 对家副露与实际弃牌存在重叠，用于验证层级`,
+      stacking.top.meldTiles > 0 && stacking.top.riverTiles > 0,
+      `${viewport.label}: 测试夹具包含对家副露与长牌河`,
     );
     check(
       stacking.top.meldZ > stacking.top.riverZ &&
@@ -1396,8 +1398,12 @@ async function main() {
       `${viewport.label}: 亮出的副露层级高于牌河`,
     );
     check(
-      stacking.top.meldOpacity < 1 && stacking.own.meldOpacity < 1,
-      `${viewport.label}: 亮出的副露半透明显示`,
+      stacking.top.meldOpacity === 1 && stacking.own.meldOpacity === 1,
+      `${viewport.label}: 亮出的副露完整盖在牌河上层`,
+    );
+    check(
+      stacking.meldLabelCount === 0,
+      `${viewport.label}: 副露不显示吃碰杠文字标签`,
     );
     if (SCREENSHOT_DIR) {
       const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
@@ -1645,15 +1651,15 @@ async function main() {
   await navigate(cdp, APP_URL, '[data-testid="resume-modal"]', { preserveStorage: true });
   await clickSelector(cdp, '[data-action="resume"]');
   await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 10000);
-  const oneBall = await waitFor(
+  const nineBamboo = await waitFor(
     cdp.evaluate,
-    `Boolean(document.querySelector('.mj-hand button[data-tile="1z"]:not([disabled])'))`,
+    `Boolean(document.querySelector('.mj-hand button[data-tile="9s"]:not([disabled])'))`,
     5000,
   );
-  check(Boolean(oneBall), "出牌测试夹具中东风可以选中");
-  if (oneBall) {
+  check(Boolean(nineBamboo), "出牌测试夹具中九条可以选中");
+  if (nineBamboo) {
     // 真实鼠标点击既选中手牌/出牌，也解锁浏览器自动播放。
-    await mouseClickSelector(cdp, '.mj-hand button[data-tile="1z"]');
+    await mouseClickSelector(cdp, '.mj-hand button[data-tile="9s"]');
     await waitSelectorEnabled(cdp, '[data-action="discard"]');
     await beginMotionRecording(cdp);
     await mouseClickSelector(cdp, '[data-action="discard"]');
@@ -1674,10 +1680,10 @@ async function main() {
     check(
       Boolean(discardVoice) &&
         discardVoice.id === "wuyong" &&
-        discardVoice.clip === "honor_east" &&
-        discardVoice.queue.startsWith("wuyong/honor_east") &&
+        discardVoice.clip === "tile_9s" &&
+        discardVoice.queue.startsWith("wuyong/tile_9s") &&
         discardVoice.paused === false,
-      "真实出牌后按人类角色语音播报“东风”",
+      "真实出牌后按人类角色语音整词播报“九条”",
     );
     const discardFlying = await waitForMotionClone(cdp, "discard", 1200);
     check(Boolean(discardFlying), "打出的牌先从手牌飞向牌河");
@@ -1696,7 +1702,7 @@ async function main() {
       5000,
     );
     check(
-      discardLanded?.tile === "1z",
+      discardLanded?.tile === "9s",
       "打出的牌最终落在自己方向的牌河",
     );
     const motion = summarizeMotions(await readMotionRecords(cdp));

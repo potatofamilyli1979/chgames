@@ -260,12 +260,15 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(app).toContain("返回棋牌大厅");
   });
 
-  it("亮出的副露压在弃牌上层并半透明显示", () => {
+  it("亮出的副露完整压在弃牌上层，且不显示吃碰杠文字标签", () => {
     expect(css).toContain(".mj-zone .mj-river {\n  z-index: 1;");
     expect(css).toContain(".mj-zone .mj-melds {\n  z-index: 2;");
     expect(css).toContain(".mj-own__river {\n  z-index: 1;");
     expect(css).toContain(".mj-own__meld {\n  z-index: 2;");
-    expect(css).toContain(".mj-table .mj-meld .mj-tile {\n  opacity: 0.82;");
+    expect(css).not.toContain(".mj-table .mj-meld .mj-tile {\n  opacity: 0.82;");
+    expect(tileFace).not.toContain('className="mj-meld__label"');
+    expect(tileFace).toContain("aria-label={meldLabel(meld)}");
+    expect(css).toMatch(/\.mj-own__meld \.mj-melds \{[^}]*gap: 4px;/s);
   });
 
   it("起手每家 1000 分，任一家输光后整场结束", () => {
@@ -311,31 +314,33 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
   });
 
   it("15 位水浒人物语音包统计与清单一致", () => {
-    expect(voiceLines).toHaveLength(28);
-    expect(voiceLines.filter((line) => line.source === "doudizhu")).toHaveLength(8);
-    expect(voiceLines.filter((line) => line.source === "generate")).toHaveLength(20);
+    expect(voiceLines).toHaveLength(43);
+    expect(voiceLines.filter((line) => line.source === "doudizhu")).toHaveLength(0);
+    expect(voiceLines.filter((line) => line.source === "generate")).toHaveLength(43);
+    expect(voiceLines.find((line) => line.id === "tile_1s")?.text).toBe("幺鸡");
+    expect(voiceLines.find((line) => line.id === "tile_5m")?.text).toBe("五万");
     expect(voiceLines.find((line) => line.id === "honor_east")?.text).toBe("东风");
     expect(voiceLines.find((line) => line.id === "honor_white")?.text).toBe("白板");
     expect(voiceLines.find((line) => line.id === "honor_red")?.text).toBe("红中");
-    expect(voicePlan).toContain("每个角色 28 种");
+    expect(voicePlan).toContain("每个角色 43 种");
     expect(voicePlan).toContain("15 个角色");
-    expect(voicePlan).toContain("120 个文件");
-    expect(voicePlan).toContain("300 个文件");
+    expect(voicePlan).toContain("405 个文件");
+    expect(voicePlan).toContain("645 个文件");
+    expect(voicePlan).toContain("825 个文件");
+    expect(voicePlan).toContain("43 条当前生效");
+    expect(voicePlan).toContain("旧的 12 条数字/花色片段");
     expect(voicePlan).toContain("15 条现成 WAV");
     expect(voicePlan).toContain("每场第 1 局");
     expect(voicePlan).toContain("你 → 下家 → 对家 → 上家");
     expect(voicePlan).toContain("牌桌播报（已接入）");
-    expect(voicePlan).toContain("已由 MiniMax 生成");
+    expect(voicePlan).toContain("由 MiniMax 生成");
     const synthesisRows = voiceSynthesis.trim().split(/\r?\n/);
-    expect(synthesisRows).toHaveLength(301);
+    expect(synthesisRows).toHaveLength(646);
     expect(synthesisRows[1]).toBe(
-      "songjiang,宋江,rank_1,一,public/voice/songjiang/rank_1.wav",
+      "songjiang,宋江,tile_1s,幺鸡,public/voice/songjiang/tile_1s.wav",
     );
-    expect(synthesisRows[5]).toBe(
+    expect(synthesisRows[28]).toBe(
       "songjiang,宋江,honor_east,东风,public/voice/songjiang/honor_east.wav",
-    );
-    expect(synthesisRows[9]).toBe(
-      "songjiang,宋江,honor_white,白板,public/voice/songjiang/honor_white.wav",
     );
     expect(synthesisRows[synthesisRows.length - 1]).toBe(
       "lishishi,李师师,action_guo,过,public/voice/lishishi/action_guo.wav",

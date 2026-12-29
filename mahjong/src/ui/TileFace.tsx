@@ -67,11 +67,12 @@ export function MeldRow({
           <div
             className={`mj-meld mj-meld--${meld.kind}`}
             key={meld.id}
+            role="group"
+            aria-label={meldLabel(meld)}
             data-meld-id={meld.id}
             data-meld-kind={meld.kind}
             data-gang-kind={meld.gangKind ?? ""}
           >
-            <span className="mj-meld__label">{meldLabel(meld)}</span>
             <span className="mj-meld__tiles">
               {meld.tiles.map((tile, index) => (
                 <TileVisual

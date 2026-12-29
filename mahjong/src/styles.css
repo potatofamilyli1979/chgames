@@ -3399,7 +3399,7 @@ body {
   flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 4px;
   width: 100%;
   min-width: 0;
 }
@@ -4791,7 +4791,7 @@ body {
   will-change: transform;
 }
 
-/* 亮出的副露与弃牌重叠时，弃牌在下层，副露半透明压在上面。 */
+/* 亮出的副露与弃牌重叠时，弃牌在下层，副露完整压在上面。 */
 .mj-zone .mj-river {
   z-index: 1;
 }
@@ -4811,10 +4811,6 @@ body {
 .mj-own > .mj-actions,
 .mj-own .mj-hand {
   z-index: 3;
-}
-
-.mj-table .mj-meld .mj-tile {
-  opacity: 0.82;
 }
 
 .mj-match-end {

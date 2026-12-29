@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """按静音间隔切分 MiniMax 生成的角色语音。
 
-源文件位于 ``sounds/语音/MiniMax_..._<角色中文名>.wav``，每个文件包含 20 条语音，
-顺序为：
+支持两批源文件：
 
-    一、万、条、筒、东风、南风、西风、北风、白板、发财、红中、
-    吃、碰、杠、胡、自摸、点炮、抢杠、流局、过
+- ``--mode base``：``sounds/语音/`` 下的 20 条旧语音，顺序为
+  一、万、条、筒、东风、南风、西风、北风、白板、发财、红中、
+  吃、碰、杠、胡、自摸、点炮、抢杠、流局、过；数字 2～9 从斗地主目录复制。
+- ``--mode tiles``：``sounds/补语音/`` 下的 27 条整牌语音，顺序为
+  幺鸡、二条～九条、一筒～九筒、一万～九万，输出 ``tile_<1-9><suit>.wav``。
 
 脚本用 ffmpeg 的 silencedetect 找出内部停顿，把每段裁成独立 WAV，并转成与开场白
-一致的 16 kHz / 单声道 / 16-bit PCM。数字 2～9 从斗地主项目的角色语音目录复制。
+一致的 16 kHz / 单声道 / 16-bit PCM。
 
 用法：
     python3 scripts/split-character-voices.py
-    python3 scripts/split-character-voices.py --source-dir /path/to/语音
+    python3 scripts/split-character-voices.py --mode tiles
+    python3 scripts/split-character-voices.py --mode tiles --source-dir /path/to/补语音
 """
 
 from __future__ import annotations
@@ -34,7 +37,7 @@ FADE_SECONDS = 0.012
 MIN_SPEECH_SECONDS = 0.05
 SILENCE_FILTER = "silencedetect=noise=-35dB:d=0.2"
 
-CLIP_IDS = [
+BASE_CLIP_IDS = [
     "rank_1",
     "suit_wan",
     "suit_tiao",
@@ -55,6 +58,36 @@ CLIP_IDS = [
     "action_qianggang",
     "action_liuju",
     "action_guo",
+]
+
+TILE_CLIP_IDS = [
+    "tile_1s",
+    "tile_2s",
+    "tile_3s",
+    "tile_4s",
+    "tile_5s",
+    "tile_6s",
+    "tile_7s",
+    "tile_8s",
+    "tile_9s",
+    "tile_1p",
+    "tile_2p",
+    "tile_3p",
+    "tile_4p",
+    "tile_5p",
+    "tile_6p",
+    "tile_7p",
+    "tile_8p",
+    "tile_9p",
+    "tile_1m",
+    "tile_2m",
+    "tile_3m",
+    "tile_4m",
+    "tile_5m",
+    "tile_6m",
+    "tile_7m",
+    "tile_8m",
+    "tile_9m",
 ]
 
 CHARACTER_IDS = {
@@ -211,19 +244,24 @@ def write_clip(segment: np.ndarray, output: Path) -> None:
         handle.writeframes(pcm.tobytes())
 
 
-def split_voice(source: Path, output_dir: Path, character_id: str) -> list[float]:
+def split_voice(
+    source: Path,
+    output_dir: Path,
+    character_id: str,
+    clip_ids: list[str],
+) -> list[float]:
     duration = ffprobe_duration(source)
     silences = silence_intervals(source, duration)
     regions = speech_regions(duration, silences)
-    if len(regions) != len(CLIP_IDS):
+    if len(regions) != len(clip_ids):
         raise RuntimeError(
-            f"{source.name} 检测到 {len(regions)} 段语音，应为 {len(CLIP_IDS)} 段；"
+            f"{source.name} 检测到 {len(regions)} 段语音，应为 {len(clip_ids)} 段；"
             "请检查空白间隔或调整脚本阈值。"
         )
     samples = read_mono_pcm(source)
     total = samples.size / TARGET_RATE
     durations: list[float] = []
-    for (start, end), clip_id in zip(regions, CLIP_IDS):
+    for (start, end), clip_id in zip(regions, clip_ids):
         left = max(0, int(round((start - MARGIN_SECONDS) * TARGET_RATE)))
         right = min(samples.size, int(round((end + MARGIN_SECONDS) * TARGET_RATE)))
         if right <= left:
@@ -259,10 +297,16 @@ def main() -> int:
     project = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--mode",
+        choices=("base", "tiles"),
+        default="base",
+        help="base=旧的20条语音；tiles=27条整牌语音（默认 base）",
+    )
+    parser.add_argument(
         "--source-dir",
         type=Path,
-        default=project / "sounds" / "语音",
-        help="MiniMax 源语音目录（默认 sounds/语音）",
+        default=None,
+        help="MiniMax 源语音目录；缺省时 base 用 sounds/语音，tiles 用 sounds/补语音",
     )
     parser.add_argument(
         "--output-dir",
@@ -278,13 +322,18 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    source_dir: Path = args.source_dir
+    source_dir: Path = args.source_dir or project / "sounds" / (
+        "补语音" if args.mode == "tiles" else "语音"
+    )
     output_dir: Path = args.output_dir
-    reuse_root: Path = args.reuse_doudizhu
+    clip_ids = TILE_CLIP_IDS if args.mode == "tiles" else BASE_CLIP_IDS
+    reuse_root: Path | None = None
     if not source_dir.is_dir():
         raise SystemExit(f"源语音目录不存在：{source_dir}")
-    if not reuse_root.is_dir():
-        raise SystemExit(f"斗地主语音目录不存在：{reuse_root}")
+    if args.mode == "base":
+        reuse_root = args.reuse_doudizhu
+        if not reuse_root.is_dir():
+            raise SystemExit(f"斗地主语音目录不存在：{reuse_root}")
 
     sources: dict[str, Path] = {}
     for path in sorted(source_dir.glob("MiniMax_*.wav")):
@@ -299,11 +348,16 @@ def main() -> int:
         raise SystemExit(f"缺少角色语音：{'、'.join(missing)}")
 
     for name, character_id in CHARACTER_IDS.items():
-        split_voice(sources[name], output_dir, character_id)
-        copy_reused_voice(character_id, reuse_root, output_dir)
+        split_voice(sources[name], output_dir, character_id, clip_ids)
+        if reuse_root is not None:
+            copy_reused_voice(character_id, reuse_root, output_dir)
 
-    total = len(CHARACTER_IDS) * (len(CLIP_IDS) + 8)
-    print(f"完成：{len(CHARACTER_IDS)} 个角色 × 28 条 = {total} 个运行时 WAV。")
+    if args.mode == "tiles":
+        total = len(CHARACTER_IDS) * len(clip_ids)
+        print(f"完成：{len(CHARACTER_IDS)} 个角色 × 27 条整牌 = {total} 个运行时 WAV。")
+    else:
+        total = len(CHARACTER_IDS) * (len(clip_ids) + 8)
+        print(f"完成：{len(CHARACTER_IDS)} 个角色 × 28 条 = {total} 个运行时 WAV。")
     return 0
 
 

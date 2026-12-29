@@ -15,19 +15,34 @@ import {
 import { createGame } from "../src/core/game";
 import type { MotionEvent } from "../src/core/motion";
 
-const TABLE_CLIPS = [
-  "rank_1",
-  "rank_2",
-  "rank_3",
-  "rank_4",
-  "rank_5",
-  "rank_6",
-  "rank_7",
-  "rank_8",
-  "rank_9",
-  "suit_wan",
-  "suit_tiao",
-  "suit_tong",
+const ACTIVE_CLIPS = [
+  "tile_1s",
+  "tile_2s",
+  "tile_3s",
+  "tile_4s",
+  "tile_5s",
+  "tile_6s",
+  "tile_7s",
+  "tile_8s",
+  "tile_9s",
+  "tile_1p",
+  "tile_2p",
+  "tile_3p",
+  "tile_4p",
+  "tile_5p",
+  "tile_6p",
+  "tile_7p",
+  "tile_8p",
+  "tile_9p",
+  "tile_1m",
+  "tile_2m",
+  "tile_3m",
+  "tile_4m",
+  "tile_5m",
+  "tile_6m",
+  "tile_7m",
+  "tile_8m",
+  "tile_9m",
   "honor_east",
   "honor_south",
   "honor_west",
@@ -46,26 +61,50 @@ const TABLE_CLIPS = [
   "action_guo",
 ] as const;
 
+const LEGACY_CLIPS = [
+  "rank_1",
+  "rank_2",
+  "rank_3",
+  "rank_4",
+  "rank_5",
+  "rank_6",
+  "rank_7",
+  "rank_8",
+  "rank_9",
+  "suit_wan",
+  "suit_tiao",
+  "suit_tong",
+] as const;
+
 describe("15 位角色的麻将牌桌语音", () => {
-  it("15 位角色各有 28 条运行用的 WAV，共 420 条", () => {
+  it("15 位角色各有 43 条当前生效语音，共 645 条；旧 12 条拼接片段仍保留", () => {
     expect(CHARACTER_IDS).toHaveLength(15);
-    let count = 0;
+    let activeCount = 0;
+    let legacyCount = 0;
     for (const name of WATER_MARGIN_NAMES) {
       const id = WATER_MARGIN_ASSET_IDS[name];
-      for (const clip of TABLE_CLIPS) {
+      for (const clip of ACTIVE_CLIPS) {
         const file = resolve(process.cwd(), "public/voice", id, `${clip}.wav`);
         expect(existsSync(file), `${name} 缺少牌桌语音 ${id}/${clip}.wav`).toBe(true);
         expect(statSync(file).size).toBeGreaterThan(1000);
-        count += 1;
+        activeCount += 1;
+      }
+      for (const clip of LEGACY_CLIPS) {
+        const file = resolve(process.cwd(), "public/voice", id, `${clip}.wav`);
+        expect(existsSync(file), `${name} 缺少保留的旧语音 ${id}/${clip}.wav`).toBe(true);
+        expect(statSync(file).size).toBeGreaterThan(1000);
+        legacyCount += 1;
       }
     }
-    expect(count).toBe(420);
+    expect(activeCount).toBe(645);
+    expect(legacyCount).toBe(180);
   });
 
-  it("数牌拆成数字与花色，字牌使用完整读音，花牌不发声", () => {
-    expect(tileVoiceClips("5m")).toEqual(["rank_5", "suit_wan"]);
-    expect(tileVoiceClips("7s")).toEqual(["rank_7", "suit_tiao"]);
-    expect(tileVoiceClips("9p")).toEqual(["rank_9", "suit_tong"]);
+  it("数牌使用整词，1条为幺鸡，字牌使用完整读音，花牌不发声", () => {
+    expect(tileVoiceClips("5m")).toEqual(["tile_5m"]);
+    expect(tileVoiceClips("7s")).toEqual(["tile_7s"]);
+    expect(tileVoiceClips("9p")).toEqual(["tile_9p"]);
+    expect(tileVoiceClips("1s")).toEqual(["tile_1s"]);
     expect(tileVoiceClips("1z")).toEqual(["honor_east"]);
     expect(tileVoiceClips("2z")).toEqual(["honor_south"]);
     expect(tileVoiceClips("3z")).toEqual(["honor_west"]);
@@ -83,10 +122,7 @@ describe("15 位角色的麻将牌桌语音", () => {
 
     expect(
       tableVoiceForStep({ kind: "discard", seat: 1, tile: "5s" }, state),
-    ).toEqual([
-      { voiceId: id(1), clipId: "rank_5" },
-      { voiceId: id(1), clipId: "suit_tiao" },
-    ]);
+    ).toEqual([{ voiceId: id(1), clipId: "tile_5s" }]);
     expect(
       tableVoiceForStep(
         {
