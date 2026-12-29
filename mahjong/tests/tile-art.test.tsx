@@ -50,6 +50,16 @@ describe("标准麻将牌面", () => {
     expect((nine.match(/<path/g) ?? []).length).toBe(9);
   });
 
+  it("八条上 W 下 M，而不是把上下两个图案对调", () => {
+    const eight = renderToStaticMarkup(<TileArt tile="8s" />);
+    // W 在上：外竹中心 y=23.5，斜竹中心 y=25（斜竹偏低）；M 在下：外竹中心 y=53.5，
+    // 斜竹中心 y=52（斜竹偏高）。两个图案互为上下颠倒。
+    expect(eight).toContain("translate(17 23.5)");
+    expect(eight).toContain("translate(17 53.5)");
+    expect(eight).toContain("translate(23.5 25)");
+    expect(eight).toContain("translate(23.5 52)");
+  });
+
   it("花牌显示编号和植物纹样，并在语义标记中保留花名", () => {
     const plum = renderToStaticMarkup(<TileArt tile="1f" />);
     expect(plum).toContain('data-flower="梅"');

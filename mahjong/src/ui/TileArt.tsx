@@ -329,7 +329,10 @@ function Bird() {
   );
 }
 
-/** 八条的上下两个竹节：上 W、下 M，方向相反。 */
+/**
+ * 八条的上下两个竹节：默认是 W（斜竹中心偏下），`inverted` 是上下颠倒的 M
+ * （斜竹中心偏上）。八条应为上 W、下 M。
+ */
 function MGlyph({ top, inverted = false }: { top: number; inverted?: boolean }) {
   const bottom = top + 21;
   const diagonalBase = inverted ? top : bottom;
@@ -426,8 +429,8 @@ function Sticks({ rank }: { rank: number }) {
   if (rank === 8) {
     return (
       <>
-        <MGlyph top={13} inverted />
-        <MGlyph top={43} />
+        <MGlyph top={13} />
+        <MGlyph top={43} inverted />
       </>
     );
   }
