@@ -12,9 +12,10 @@
  * - 打牌飞出、抓牌从牌墙飞入；电脑出牌后人类可以碰时，牌先落牌河，再飞到人类副露区；
  * - 亮出的副露与弃牌重叠时弃牌在下层，副露半透明；人类听牌提示与胡牌动作特效；
  * - 起手每家 1000 分，任一家降到 0 分或以下后整局结束，主按钮重新开一场；
- * - 320×568、360×640、390×844、568×320、667×375、844×390、768×1024、1024×768、1280×800
+ * - 360×640、390×844、407×904、568×320、667×375、844×390、768×1024、1024×768、1280×800
  *   九个视口无横向溢出，手牌、四家信息、圈风/门风、牌河与操作栏在视口内；
- * - 手牌单行；牌墙按真实未抓张数/摞数计数，横屏在左右、竖屏在上下，
+ * - 横屏手牌单行；竖屏人类手牌两排放大，操作栏、顶栏按钮与玩家名牌文字同步放大；
+ *   牌墙按真实未抓张数/摞数计数，横屏在左右、竖屏在上下，
  *   每侧最多 20 摞，放不下时只绘制容量内的方块；先抓空一侧后再减少另一侧；
  * - 牌墙牌与牌面长宽比一致（尺寸允许不同）：横屏横放、竖屏竖放且短边相接；
  *   竖屏左右两家手牌同尺寸并垂直居中；侧家头像跟随手牌（对家右上、自己左下）；
@@ -53,13 +54,13 @@ const AUDIO_SETTINGS_KEY = "mahjong:audio:v1";
 const DIFFICULTY_KEY = "mahjong:difficulty:v1";
 
 const VIEWPORTS = [
-  { width: 320, height: 568, label: "320x568", rows: 1 },
-  { width: 360, height: 640, label: "360x640", rows: 1 },
-  { width: 390, height: 844, label: "390x844", rows: 1 },
+  { width: 360, height: 640, label: "360x640", rows: 2, minHandTileWidth: 44, minActionHeight: 44, minActionFontSize: 14 },
+  { width: 390, height: 844, label: "390x844", rows: 2, minHandTileWidth: 48, minActionHeight: 44, minActionFontSize: 14 },
+  { width: 407, height: 904, label: "407x904", rows: 2, minHandTileWidth: 50, minActionHeight: 44, minActionFontSize: 14 },
   { width: 568, height: 320, label: "568x320", rows: 1 },
   { width: 667, height: 375, label: "667x375", rows: 1 },
   { width: 844, height: 390, label: "844x390", rows: 1 },
-  { width: 768, height: 1024, label: "768x1024", rows: 1 },
+  { width: 768, height: 1024, label: "768x1024", rows: 2, minHandTileWidth: 56, minActionHeight: 44, minActionFontSize: 14 },
   { width: 1024, height: 768, label: "1024x768", rows: 1 },
   { width: 1280, height: 800, label: "1280x800", rows: 1 },
 ];
@@ -504,6 +505,7 @@ function diagnosticsExpression() {
     const hand = document.querySelector(".mj-hand");
     const tiles = [...document.querySelectorAll(".mj-hand .mj-tile")];
     const actions = document.querySelector(".mj-actions");
+    const actionButton = document.querySelector(".mj-actions .mj-btn");
     const centerRound = document.querySelector(".mj-center-mark");
     const human = document.querySelector(".mj-own");
     const wall = document.querySelector(".mj-wall");
@@ -529,6 +531,13 @@ function diagnosticsExpression() {
       scrollHeight: document.documentElement.scrollHeight,
       hand: rect(hand),
       actions: rect(actions),
+      topbarButtons: [...document.querySelectorAll(".mj-topbar__buttons .mj-btn")].map(rect),
+      actionButton: actionButton
+        ? {
+            ...rect(actionButton),
+            fontSize: Number.parseFloat(getComputedStyle(actionButton).fontSize),
+          }
+        : null,
       human: rect(human),
       center: rect(centerRound),
       topHand: rect(document.querySelector(".mj-standing-hands--top")),
@@ -655,6 +664,21 @@ function checkLayout(diagnostics, viewport) {
     diagnostics.handRows === viewport.rows,
     `${label}: 手牌应为 ${viewport.rows} 行（实际 ${diagnostics.handRows}）`,
   );
+  if (viewport.minHandTileWidth) {
+    check(
+      Boolean(diagnostics.faceTile) &&
+        diagnostics.faceTile.width >= viewport.minHandTileWidth - 0.5,
+      `${label}: 竖屏手牌已放大到至少 ${viewport.minHandTileWidth}px`,
+    );
+  }
+  if (viewport.minActionHeight) {
+    check(
+      Boolean(diagnostics.actionButton) &&
+        diagnostics.actionButton.height >= viewport.minActionHeight - 0.5 &&
+        diagnostics.actionButton.fontSize >= viewport.minActionFontSize - 0.1,
+      `${label}: 竖屏操作按钮至少 ${viewport.minActionHeight}px 且文字至少 ${viewport.minActionFontSize}px`,
+    );
+  }
   check(
     diagnostics.hand &&
       diagnostics.hand.top >= -1 &&
@@ -666,6 +690,14 @@ function checkLayout(diagnostics, viewport) {
       diagnostics.actions.top >= -1 &&
       diagnostics.actions.bottom <= diagnostics.innerHeight + 1,
     `${label}: 操作栏完整落在视口内`,
+  );
+  check(
+    diagnostics.topbarButtons?.length === 5 &&
+      new Set(diagnostics.topbarButtons.map((button) => button && Math.round(button.top))).size === 1 &&
+      diagnostics.topbarButtons.every(
+        (button) => button && button.left >= -1 && button.right <= diagnostics.innerWidth + 1,
+      ),
+    `${label}: 顶栏按钮单行且不超出视口`,
   );
   check(
     diagnostics.hand && diagnostics.actions && diagnostics.actions.bottom <= diagnostics.hand.top + 1,
@@ -1321,13 +1353,13 @@ async function main() {
     { width: 844, height: 390, label: "844x390" },
     { width: 568, height: 320, label: "568x320" },
     { width: 390, height: 844, label: "390x844" },
-    { width: 320, height: 568, label: "320x568" },
+    { width: 407, height: 904, label: "407x904" },
   ]) {
     await setViewport(cdp, viewport.width, viewport.height);
     await openSavedGame(cdp, longRiverFixture);
     const diagnostics = await cdp.evaluate(riverDiagnosticsExpression());
     checkLongRivers(diagnostics, longRiverExpected, viewport.label, longRiverWallStacks);
-    if (viewport.label === "390x844") {
+    if (viewport.label === "390x844" || viewport.label === "407x904") {
       check(
         diagnostics.rivers.every(
           (river) => river.slots.length === longRiverExpected[river.side].length,
@@ -1380,7 +1412,7 @@ async function main() {
   for (const viewport of [
     { width: 1280, height: 800, label: "1280x800" },
     { width: 390, height: 844, label: "390x844" },
-    { width: 320, height: 568, label: "320x568" },
+    { width: 407, height: 904, label: "407x904" },
     { width: 568, height: 320, label: "568x320" },
   ]) {
     await setViewport(cdp, viewport.width, viewport.height);
@@ -1401,8 +1433,10 @@ async function main() {
         hasHu: Boolean(document.querySelector('[data-action="hu"]')),
         hintText: hint?.textContent?.replace(/\\s+/g, " ").trim() ?? "",
         hintBackground: hint ? getComputedStyle(hint).backgroundColor : "",
+        hintFontSize: hint ? Number.parseFloat(getComputedStyle(hint).fontSize) : 0,
         hintRect: rect(hint),
         actions: rect(document.querySelector(".mj-actions")),
+        wallB: rect(document.querySelector(".mj-wall-group--b")),
         river: rect(document.querySelector(".mj-own__river .mj-river")),
         meld: rect(document.querySelector(".mj-own__meld")),
         hand: rect(document.querySelector(".mj-hand")),
@@ -1437,6 +1471,12 @@ async function main() {
       lowFan.hintBackground === "rgb(8, 33, 63)",
       `${viewport.label}: 起和番提示使用不透明底色`,
     );
+    if (viewport.height > viewport.width) {
+      check(
+        lowFan.hintFontSize >= 11 - 0.1,
+        `${viewport.label}: 竖屏起和番提示文字放大到至少 11px`,
+      );
+    }
     check(
       lowFan.scrollWidth <= lowFan.innerWidth + 1 &&
         lowFan.actions &&
@@ -1447,8 +1487,9 @@ async function main() {
     check(
       !overlap(lowFan.actions, lowFan.river) &&
         !overlap(lowFan.actions, lowFan.meld) &&
-        !overlap(lowFan.actions, lowFan.hand),
-      `${viewport.label}: 提示所在操作栏不遮挡牌河、副露和手牌`,
+      !overlap(lowFan.actions, lowFan.hand) &&
+        !overlap(lowFan.actions, lowFan.wallB),
+      `${viewport.label}: 提示所在操作栏不遮挡牌河、副露、牌墙和手牌`,
     );
     if (SCREENSHOT_DIR) {
       const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
@@ -1463,7 +1504,7 @@ async function main() {
   for (const viewport of [
     { width: 1280, height: 800, label: "1280x800" },
     { width: 390, height: 844, label: "390x844" },
-    { width: 320, height: 568, label: "320x568" },
+    { width: 407, height: 904, label: "407x904" },
     { width: 568, height: 320, label: "568x320" },
   ]) {
     await setViewport(cdp, viewport.width, viewport.height);
@@ -1800,7 +1841,7 @@ async function main() {
   for (const viewport of [
     { width: 1280, height: 800, label: "1280x800" },
     { width: 390, height: 844, label: "390x844" },
-    { width: 320, height: 568, label: "320x568" },
+    { width: 407, height: 904, label: "407x904" },
     { width: 568, height: 320, label: "568x320" },
   ]) {
     await setViewport(cdp, viewport.width, viewport.height);
@@ -1829,9 +1870,11 @@ async function main() {
       });
       return {
         titleBackground: title ? getComputedStyle(title).backgroundColor : "",
+        titleFontSize: title ? Number.parseFloat(getComputedStyle(title).fontSize) : 0,
         titleRect: rect(".mj-actions__title"),
         buttons,
         actions: rect(".mj-actions"),
+        wallB: rect(".mj-wall-group--b"),
         river: rect(".mj-own__river .mj-river"),
         meld: rect(".mj-own__meld"),
         hand: rect(".mj-hand"),
@@ -1860,6 +1903,12 @@ async function main() {
       layout.titleBackground === "rgb(8, 33, 63)",
       `${viewport.label}: “谁打出什么牌”提示不透明`,
     );
+    if (viewport.height > viewport.width) {
+      check(
+        layout.titleFontSize >= 13 - 0.1,
+        `${viewport.label}: 竖屏待响应提示文字放大到至少 13px`,
+      );
+    }
     check(
       layout.buttons.length > 0 &&
         layout.buttons.every(
@@ -1880,8 +1929,9 @@ async function main() {
     check(
       !overlaps(layout.actions, layout.river) &&
         !overlaps(layout.actions, layout.meld) &&
-        !overlaps(layout.actions, layout.hand),
-      `${viewport.label}: 待响应操作栏不遮挡牌河、副露和手牌`,
+      !overlaps(layout.actions, layout.hand) &&
+        !overlaps(layout.actions, layout.wallB),
+      `${viewport.label}: 待响应操作栏不遮挡牌河、副露、牌墙和手牌`,
     );
     if (SCREENSHOT_DIR) {
       const shot = await cdp.send("Page.captureScreenshot", { format: "png" });

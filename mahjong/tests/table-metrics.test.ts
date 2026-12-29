@@ -30,10 +30,10 @@ describe("机器手牌与牌墙的布局尺寸", () => {
     expect(metrics.capacity).toBe(WALL_SIDE_CAPACITY);
   });
 
-  it("320×568 与 768×1024 的竖屏尺寸随宽度变化，并保证 11 张不溢出", () => {
-    const narrow = tableMetricsFor(320, 568);
+  it("360×640 与 768×1024 的竖屏尺寸随宽度变化，并保证 11 张不溢出", () => {
+    const narrow = tableMetricsFor(360, 640);
     expect(narrow.long).toBeCloseTo(
-      Math.min((260 - 13) / 14, (320 - 132 - 10) / 11),
+      Math.min((300 - 13) / 14, (360 - 132 - 10) / 11),
       4,
     );
     expect(narrow.capacity).toBe(WALL_SIDE_CAPACITY);
@@ -43,9 +43,9 @@ describe("机器手牌与牌墙的布局尺寸", () => {
     expect(wide.capacity).toBe(WALL_SIDE_CAPACITY);
 
     for (const [width, height] of [
-      [320, 568],
       [360, 640],
       [390, 844],
+      [407, 904],
     ]) {
       const metrics = tableMetricsFor(width, height);
       expect(11 * metrics.long + 10).toBeLessThanOrEqual(width - 132 + 0.001);

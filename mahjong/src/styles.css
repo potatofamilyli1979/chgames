@@ -3877,7 +3877,7 @@ body {
 }
 
 /* ============================================================
-   矮竖屏（320×568、360×640）：压缩上下空间
+   矮竖屏（最低目标 360×640）：压缩上下空间
    ============================================================ */
 @media (orientation: portrait) and (max-height: 720px) {
   .mj-wall-group--a {
@@ -4898,5 +4898,146 @@ body {
   .mj-actions .mj-btn--ghost:hover:not(:disabled) {
     background-color: #0d304e;
     background-image: linear-gradient(180deg, #17466b, #0d304e);
+  }
+}
+
+/* ============================================================
+   竖屏大牌面：人类手牌两排、操作栏与玩家名牌同步放大
+   ============================================================ */
+@media (orientation: portrait) {
+  .mj-table {
+    --hand-tile-w: clamp(40px, calc((100vw - 40px) / 7), 58px);
+    --hand-gap: 4px;
+    --hand-height: calc(var(--hand-tile-w) * 34 / 24 * 2 + var(--hand-gap));
+    --own-hand-bottom: max(8px, env(safe-area-inset-bottom));
+    --own-hand-top: calc(var(--own-hand-bottom) + var(--hand-height));
+    --own-chip-height: 28px;
+    --own-meld-height: 34px;
+    --own-stack-gap: 6px;
+    --own-chip-bottom: calc(var(--own-hand-top) + var(--own-stack-gap));
+    --own-meld-bottom: calc(
+      var(--own-chip-bottom) + var(--own-chip-height) + var(--own-stack-gap)
+    );
+    --own-action-bottom: calc(
+      var(--own-meld-bottom) + var(--own-meld-height) + var(--own-stack-gap)
+    );
+    --river-human-bottom: calc(var(--own-action-bottom) + 98px);
+  }
+
+  .mj-own .mj-hand {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-end;
+    align-items: flex-end;
+    justify-content: center;
+    gap: var(--hand-gap);
+    bottom: var(--own-hand-bottom);
+    width: calc(var(--hand-tile-w) * 7 + var(--hand-gap) * 6);
+    max-width: calc(100vw - 16px);
+  }
+
+  .mj-own .mj-hand .mj-tile {
+    flex: 0 0 auto;
+    width: var(--hand-tile-w);
+    max-width: none;
+    aspect-ratio: 24 / 34;
+  }
+
+  .mj-own .mj-hand .mj-tile.is-drawn {
+    margin-left: 0;
+  }
+
+  .mj-player-chip--bottom {
+    bottom: var(--own-chip-bottom);
+    height: var(--own-chip-height);
+    left: 6px;
+  }
+
+  /* 下方牌墙跟随放大后的牌河收口，避免压到上移后的操作栏。 */
+  .mj-wall-group--b {
+    top: calc(100% - var(--river-human-bottom) + 6px);
+  }
+
+  .mj-own__meld {
+    bottom: var(--own-meld-bottom);
+  }
+
+  .mj-own > .mj-actions {
+    bottom: var(--own-action-bottom);
+    gap: 8px;
+    min-height: 44px;
+  }
+
+  .mj-own > .mj-actions .mj-btn {
+    min-height: 44px;
+    padding: 8px 16px;
+    font-size: 14px;
+  }
+
+  .mj-own .mj-actions__title {
+    width: auto;
+    font-size: 13px;
+  }
+
+  .mj-own .mj-actions__hint,
+  .mj-own > .mj-actions .mj-actions__hint,
+  .mj-own > .mj-actions .mj-actions__fan-hint {
+    font-size: 11px;
+  }
+
+  .mj-own .mj-thinking {
+    font-size: 13px;
+  }
+
+  .mj-player-chip__name {
+    font-size: 11px;
+  }
+
+  .mj-player-chip__character {
+    font-size: 9px;
+  }
+
+  .mj-player-chip .mj-tenpai {
+    font-size: 9px;
+  }
+
+  .mj-topbar h1 {
+    font-size: 17px;
+  }
+
+  .mj-back {
+    min-height: 30px;
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  .mj-topbar .mj-btn {
+    min-height: 32px;
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+}
+
+/* 手机竖屏宽度有限，顶栏音乐/音效按钮收成单字图标，给放大后的其他按钮留空间。 */
+@media (orientation: portrait) and (max-width: 430px) {
+  .mj-topbar .mj-topbar__buttons [data-audio] {
+    width: 32px;
+    min-width: 32px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+
+  .mj-topbar .mj-topbar__buttons [data-audio]::before {
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  .mj-topbar .mj-topbar__buttons [data-audio="bgm"]::before {
+    content: "乐";
+  }
+
+  .mj-topbar .mj-topbar__buttons [data-audio="sfx"]::before {
+    content: "声";
   }
 }

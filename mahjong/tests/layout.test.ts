@@ -62,7 +62,7 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).toContain("@media (orientation: portrait) and (max-height: 720px)");
     expect(css).toContain("@media (orientation: landscape) and (max-height: 560px)");
     expect(css).toContain("@supports (height: 100dvh)");
-    // 新版俯视牌桌的手牌始终单行，宽度不足时按比例收缩。
+    // 横屏手牌保持单行；竖屏改由下方的两排大牌面规则覆盖。
     expect(css).toContain("flex-wrap: nowrap");
     expect(css).toContain("width: min(840px, calc(100vw - 420px))");
   });
@@ -106,6 +106,15 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).toContain("background-color: #0a2943");
     expect(css).toContain("background: #08213f");
     expect(css).toContain(".mj-actions__hint.mj-actions__fan-hint");
+  });
+
+  it("竖屏手牌两排放大，操作栏与玩家名牌文字同步放大", () => {
+    expect(css).toContain("竖屏大牌面");
+    expect(css).toContain("--hand-tile-w: clamp(40px, calc((100vw - 40px) / 7), 58px)");
+    expect(css).toContain("--own-action-bottom");
+    expect(css).toContain("min-height: 44px;");
+    expect(css).toContain("font-size: 14px;");
+    expect(css).toContain("--river-human-bottom: calc(var(--own-action-bottom) + 98px)");
   });
 
   it("俯视牌桌保留四方向手牌、头像、牌河与左右/上下牌墙", () => {

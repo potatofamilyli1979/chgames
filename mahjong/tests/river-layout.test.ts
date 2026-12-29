@@ -29,7 +29,7 @@ describe("牌河按区域换算行并挤掉最早弃牌", () => {
     ).toBe(14);
   });
 
-  it("320×568：容量更小但全部牌槽仍在区域内", () => {
+  it("窄竖屏：容量更小但全部牌槽仍在区域内", () => {
     expect(
       riverCapacityFor({ width: 120.2, height: 55, slotWidth: 19.71, slotHeight: 27.93, rowGap: 1, columnGap: 1 }),
     ).toBe(5);
