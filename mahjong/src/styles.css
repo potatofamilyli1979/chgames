@@ -2896,6 +2896,9 @@ body {
   --stand-blue-2: #2c7fbf;
   /* 手牌与亮出的牌（牌河/副露）共用同一宽度：14 张手牌塞满可用空间时的尺寸。 */
   --face-w: clamp(28px, calc((min(840px, 100vw - 420px) - 43px) / 14), 54px);
+  /* 机器玩家手牌与牌墙共用尺寸；竖屏/矮横屏会覆盖这里，运行时由 JS 同步精确值。 */
+  --bot-long: clamp(8px, calc((min(860px, 100vw - 420px) - 39px) / 14), 60px);
+  --bot-short: calc(var(--bot-long) * 28 / 60);
   position: relative;
   width: 100%;
   height: var(--dvh);
@@ -2958,8 +2961,9 @@ body {
 }
 
 .mj-zone--top .mj-standing {
-  flex: 1 1 0;
-  max-width: 60px;
+  flex: 0 0 auto;
+  width: var(--bot-long);
+  max-width: none;
   aspect-ratio: 60 / 28;
   background:
     linear-gradient(
@@ -3257,13 +3261,13 @@ body {
 }
 
 .mj-player-chip--left {
-  bottom: 14px;
-  right: 14px;
+  top: 56px;
+  left: 14px;
 }
 
 .mj-player-chip--right {
-  top: 56px;
-  left: 14px;
+  bottom: 14px;
+  right: 14px;
 }
 
 .mj-player-chip--bottom {
@@ -3384,14 +3388,14 @@ body {
 
 .mj-wall-stack {
   display: block;
-  width: 20px;
-  height: 26px;
+  width: var(--bot-long);
+  height: var(--bot-short);
   flex: 0 0 auto;
   border: 1px solid rgba(255, 255, 255, 0.74);
   border-radius: 4px;
   background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0 1px, transparent 1px 5px),
-    linear-gradient(180deg, #5cb6f0, #2c7fbf 72%, #2679b5);
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.16) 0 1px, transparent 1px 5px),
+    linear-gradient(90deg, #5cb6f0, #2c7fbf 72%, #2679b5);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.5),
     0 2px 3px rgba(6, 24, 64, 0.35);
@@ -3541,6 +3545,8 @@ body {
 
   .mj-table {
     --face-w: clamp(18px, calc((100vw - 44px) / 14), 24px);
+    --bot-long: clamp(8px, calc((min(420px, 100vw - 60px) - 13px) / 14), 26px);
+    --bot-short: calc(var(--bot-long) * 28 / 60);
   }
 
   .mj-topbar {
@@ -3588,7 +3594,7 @@ body {
     right: auto;
     left: 50%;
     flex-direction: row;
-    gap: 2px;
+    gap: 1px;
     transform: translateX(-50%);
   }
 
@@ -3601,8 +3607,11 @@ body {
   }
 
   .mj-wall-stack {
-    width: 13px;
-    height: 10px;
+    width: var(--bot-short);
+    height: var(--bot-long);
+    background:
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0 1px, transparent 1px 5px),
+      linear-gradient(180deg, #5cb6f0, #2c7fbf 72%, #2679b5);
   }
 
   .mj-wall-summary {
@@ -3641,10 +3650,11 @@ body {
 
   .mj-standing-hands--left,
   .mj-standing-hands--right {
-    top: 74px;
-    bottom: 90px;
-    width: 18px;
+    top: 50%;
+    bottom: auto;
+    width: var(--bot-short);
     gap: 1px;
+    transform: translateY(-50%);
   }
 
   .mj-standing-hands--left {
@@ -3657,7 +3667,11 @@ body {
 
   .mj-zone--left .mj-standing,
   .mj-zone--right .mj-standing {
-    max-height: 38px;
+    flex: 0 0 auto;
+    width: var(--bot-short);
+    height: var(--bot-long);
+    max-height: none;
+    aspect-ratio: 28 / 60;
   }
 
   .mj-zone--top .mj-melds {
@@ -3752,13 +3766,19 @@ body {
   }
 
   .mj-player-chip--right {
-    top: 40px;
-    left: 6px;
+    top: calc(
+      50% + (var(--bot-long) * var(--side-count, 13) + (var(--side-count, 13) - 1) * 1px) / 2 + 6px
+    );
+    bottom: auto;
+    right: 6px;
   }
 
   .mj-player-chip--left {
-    bottom: 46px;
-    right: 6px;
+    top: calc(
+      50% - (var(--bot-long) * var(--side-count, 13) + (var(--side-count, 13) - 1) * 1px) / 2 - 6px
+    );
+    left: 6px;
+    transform: translateY(-100%);
   }
 
   .mj-player-chip--bottom {
@@ -3984,6 +4004,8 @@ body {
 
   .mj-table {
     --face-w: 24px;
+    --bot-long: clamp(8px, calc((min(860px, 100vw - 150px) - 13px) / 14), 26px);
+    --bot-short: calc(var(--bot-long) * 28 / 60);
   }
 
   .mj-zone--top .mj-standing {
@@ -4136,13 +4158,13 @@ body {
   }
 
   .mj-player-chip--right {
-    top: 34px;
-    left: 6px;
+    bottom: 4px;
+    right: 6px;
   }
 
   .mj-player-chip--left {
-    bottom: 4px;
-    right: 6px;
+    top: 34px;
+    left: 6px;
   }
 
   .mj-player-chip--bottom {

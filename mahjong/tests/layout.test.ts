@@ -90,6 +90,7 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(app).toContain("PlayerChip");
     expect(app).toContain("TableWall");
     expect(app).toContain("TableIntro");
+    expect(app).toContain("useTableMetrics");
     expect(app).not.toContain("PlayerPanel");
     expect(seatPanel).toContain('data-position={position}');
     expect(seatPanel).toContain("RiverRow");
@@ -98,8 +99,10 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(playerChip).toContain("PlayerAvatar");
     expect(playerChip).toContain('data-testid="tenpai"');
     expect(playerChip).toContain("characterId");
+    expect(playerChip).toContain('"--side-count"');
     expect(tableWall).toContain("WALL_SIDE_CAPACITY");
     expect(tableWall).toContain("wallStats");
+    expect(tableWall).toContain("capacity");
     expect(tableWall).toContain("未抓");
     expect(tableWall).toContain("已抓");
     expect(tableWall).toContain("总");
@@ -114,6 +117,12 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).toContain(".mj-river .mj-tile");
     // 牌河/副露与手牌共用同一牌面宽度。
     expect(css).toContain("--face-w: clamp(");
+    // 机器手牌/牌墙共享尺寸，竖屏侧家头像跟随手牌。
+    expect(css).toContain("--bot-long");
+    expect(css).toContain("--bot-short");
+    expect(css).toContain("--side-count");
+    expect(css).toContain("width: var(--bot-long)");
+    expect(css).toContain("width: var(--bot-short)");
     expect(characters).toContain("WATER_MARGIN_NAMES");
     expect(characters).toContain("pickWaterMarginCharacters");
   });

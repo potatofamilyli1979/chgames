@@ -11,6 +11,8 @@
  *   九个视口无横向溢出，手牌、四家信息、圈风/门风、牌河与操作栏在视口内；
  * - 手牌单行；牌墙按真实未抓张数/摞数计数，横屏在左右、竖屏在上下，
  *   每侧最多 20 摞，放不下时只绘制容量内的方块；
+ * - 牌墙牌与对家顶部手牌同尺寸：横屏横放、竖屏竖放且短边相接；
+ *   竖屏左右两家手牌同尺寸并垂直居中；侧家头像跟随手牌（对家右上、自己左下）；
  * - 移动端触摸点击选牌/出牌、桌面端拖拽出牌、电脑应手；
  * - 未完成对局的“继续上一局”提示与恢复；
  * - 背景音乐与音效开关分离、实际播放、跨刷新记忆；
@@ -413,6 +415,29 @@ function diagnosticsExpression() {
       topHand: rect(document.querySelector(".mj-standing-hands--top")),
       leftHand: rect(document.querySelector(".mj-standing-hands--left")),
       rightHand: rect(document.querySelector(".mj-standing-hands--right")),
+      topTile: rect(document.querySelector(".mj-zone--top .mj-standing")),
+      leftTile: rect(document.querySelector(".mj-zone--left .mj-standing")),
+      rightTile: rect(document.querySelector(".mj-zone--right .mj-standing")),
+      leftLastTile: rect(
+        (() => {
+          const tiles = [...document.querySelectorAll(".mj-zone--left .mj-standing")];
+          return tiles[tiles.length - 1];
+        })(),
+      ),
+      rightLastTile: rect(
+        (() => {
+          const tiles = [...document.querySelectorAll(".mj-zone--right .mj-standing")];
+          return tiles[tiles.length - 1];
+        })(),
+      ),
+      wallTile: rect(document.querySelector(".mj-wall-group--a .mj-wall-stack")),
+      chips: (() => {
+        const chips = {};
+        for (const chip of document.querySelectorAll(".mj-player-chip")) {
+          chips[chip.dataset.position] = rect(chip);
+        }
+        return chips;
+      })(),
       centerRoundText: centerRound?.getAttribute("aria-label") ?? "",
       centerRoundVisible: visible(centerRound),
       seatCount: document.querySelectorAll(".mj-zone").length,
@@ -478,6 +503,15 @@ function lobbyLayoutExpression() {
 
 function checkLayout(diagnostics, viewport) {
   const label = viewport.label;
+  const overlaps = (a, b) =>
+    Boolean(
+      a &&
+        b &&
+        a.left < b.right - 1 &&
+        b.left < a.right - 1 &&
+        a.top < b.bottom - 1 &&
+        b.top < a.bottom - 1,
+    );
   check(diagnostics.scrollWidth <= diagnostics.innerWidth + 1, `${label}: 无横向溢出`);
   check(diagnostics.seatCount === 3, `${label}: 显示三家电脑信息`);
   check(diagnostics.riverCount === 4, `${label}: 四家都有自己的牌河区域`);
@@ -542,6 +576,81 @@ function checkLayout(diagnostics, viewport) {
     diagnostics.hand && diagnostics.actions && (diagnostics.handGap ?? -1) >= -1,
     `${label}: 操作栏与手牌间距正常`,
   );
+  // 立牌与牌墙共用对家手牌尺寸；牌墙按方向旋转。
+  check(
+    diagnostics.topTile &&
+      diagnostics.wallTile &&
+      Math.abs(diagnostics.wallTile.width - (diagnostics.portrait ? diagnostics.topTile.height : diagnostics.topTile.width)) <= 1 &&
+      Math.abs(diagnostics.wallTile.height - (diagnostics.portrait ? diagnostics.topTile.width : diagnostics.topTile.height)) <= 1,
+    `${label}: 牌墙牌与对家手牌同尺寸并旋转 90°`,
+  );
+  check(
+    diagnostics.wallTile &&
+      (diagnostics.portrait
+        ? diagnostics.wallTile.height > diagnostics.wallTile.width
+        : diagnostics.wallTile.width > diagnostics.wallTile.height),
+    `${label}: 牌墙牌朝向与牌墙方向匹配`,
+  );
+  if (diagnostics.portrait) {
+    check(
+      diagnostics.topTile &&
+        diagnostics.leftTile &&
+        diagnostics.rightTile &&
+        Math.abs(diagnostics.leftTile.width - diagnostics.topTile.height) <= 1 &&
+        Math.abs(diagnostics.leftTile.height - diagnostics.topTile.width) <= 1 &&
+        Math.abs(diagnostics.rightTile.width - diagnostics.topTile.height) <= 1 &&
+        Math.abs(diagnostics.rightTile.height - diagnostics.topTile.width) <= 1,
+      `${label}: 竖屏左右两家的立牌与对家同尺寸`,
+    );
+  }
+  // 头像位置：对家右上、自己左下；上家/下家跟着各自手牌，贴在手牌端部。
+  const chipRects = diagnostics.chips ?? {};
+  const halfW = diagnostics.innerWidth / 2;
+  const halfH = diagnostics.innerHeight / 2;
+  const inHalf = (r, x, y) =>
+    Boolean(
+      r &&
+        (x === "left" ? r.right <= halfW : r.left >= halfW) &&
+        (y === "top" ? r.bottom <= halfH : r.top >= halfH),
+    );
+  check(
+    inHalf(chipRects.top, "right", "top") &&
+      inHalf(chipRects.bottom, "left", "bottom") &&
+      chipRects.left &&
+      chipRects.left.right <= halfW &&
+      chipRects.right &&
+      chipRects.right.left >= halfW,
+    `${label}: 对家右上、自己左下，侧家头像在各自一侧`,
+  );
+  check(
+    chipRects.left &&
+      diagnostics.leftTile &&
+      chipRects.left.bottom <= diagnostics.leftTile.top + 1 &&
+      chipRects.left.bottom >= diagnostics.leftTile.top - 20 &&
+      chipRects.right &&
+      diagnostics.rightLastTile &&
+      chipRects.right.top >= diagnostics.rightLastTile.bottom - 1 &&
+      chipRects.right.top <= diagnostics.rightLastTile.bottom + 20,
+    `${label}: 上家头像贴上手牌端、下家头像贴下手牌端`,
+  );
+  if (diagnostics.portrait) {
+    check(
+      diagnostics.leftHand &&
+        diagnostics.rightHand &&
+        Math.abs((diagnostics.leftHand.top + diagnostics.leftHand.bottom) / 2 - halfH) <= 1 &&
+        Math.abs((diagnostics.rightHand.top + diagnostics.rightHand.bottom) / 2 - halfH) <= 1,
+      `${label}: 竖屏左右两家手牌垂直居中`,
+    );
+  }
+  check(
+    Object.values(chipRects).every(
+      (chip) =>
+        chip &&
+        !overlaps(chip, diagnostics.wallA) &&
+        !overlaps(chip, diagnostics.wallB),
+    ),
+    `${label}: 头像不遮挡牌墙`,
+  );
 
   // 牌墙：横屏在左右两列，竖屏在上下两排；每侧最多 20 摞。
   if (diagnostics.portrait) {
@@ -574,15 +683,6 @@ function checkLayout(diagnostics, viewport) {
       diagnostics.wallB.right <= diagnostics.innerWidth + 1,
     `${label}: 牌墙完整落在视口内`,
   );
-  const overlaps = (a, b) =>
-    Boolean(
-      a &&
-        b &&
-        a.left < b.right - 1 &&
-        b.left < a.right - 1 &&
-        a.top < b.bottom - 1 &&
-        b.top < a.bottom - 1,
-    );
   check(
     !overlaps(diagnostics.wallA, diagnostics.hand) &&
       !overlaps(diagnostics.wallB, diagnostics.hand) &&

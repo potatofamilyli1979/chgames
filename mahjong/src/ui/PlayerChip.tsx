@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { characterName } from "../characters";
 import { seatWind, tileName, windName } from "../core/tiles";
 import type { GameState, Seat } from "../core/types";
@@ -53,6 +54,11 @@ export function PlayerChip({
         active ? "is-active" : ""
       } ${isHuman ? "is-human" : ""}`}
       data-position={position}
+      style={
+        position === "left" || position === "right"
+          ? ({ "--side-count": player.hand.length } as CSSProperties)
+          : undefined
+      }
       aria-label={label}
       title={label}
     >

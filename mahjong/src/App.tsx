@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { aiStep } from "./ai/ai";
 import { shantenOf } from "./ai/shanten";
 import { mahjongAudio } from "./audio/audio";
@@ -30,6 +30,7 @@ import { SeatPanel } from "./ui/SeatPanel";
 import { TableWall, wallStats } from "./ui/TableWall";
 import { TableIntro } from "./ui/TableIntro";
 import { effectFromLog, type EffectSignal } from "./ui/effects";
+import { useTableMetrics } from "./ui/tableMetrics";
 import {
   HandTileButton,
   MeldRow,
@@ -208,6 +209,7 @@ export default function App() {
   const humanWind = state && humanSeat !== null ? seatWind(humanSeat, state.dealer) : 0;
   const roundWind = state?.roundWind ?? 0;
   const wallInfo = state ? wallStats(state.wall.length) : null;
+  const tableMetrics = useTableMetrics();
   const bottomSeat = (humanSeat ?? 0) as Seat;
   const rightSeat = offsetSeat(bottomSeat, 1);
   const topSeat = offsetSeat(bottomSeat, 2);
@@ -441,11 +443,26 @@ export default function App() {
 
       {state ? (
         <main className="mj-main">
-          <div className="mj-table" data-testid="board">
+          <div
+            className="mj-table"
+            data-testid="board"
+            data-orientation={tableMetrics.orientation}
+            style={
+              {
+                "--bot-long": `${tableMetrics.long}px`,
+                "--bot-short": `${tableMetrics.short}px`,
+              } as CSSProperties
+            }
+          >
             <SeatPanel state={state} seat={topSeat} position="top" />
             <SeatPanel state={state} seat={leftSeat} position="left" />
             <SeatPanel state={state} seat={rightSeat} position="right" />
-            {wallInfo && <TableWall remaining={state.wall.length} />}
+            {wallInfo && (
+              <TableWall
+                remaining={state.wall.length}
+                capacity={tableMetrics.capacity}
+              />
+            )}
 
             <section
               className="mj-center-mark"

@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
 import { TOTAL_TILES } from "../core/tiles";
+import { WALL_SIDE_CAPACITY } from "./tableMetrics";
 
-/** 每侧最多显示 20 摞；四家牌墙共最多显示 40 摞（80 张牌）。 */
-export const WALL_SIDE_CAPACITY = 20;
+export { WALL_SIDE_CAPACITY } from "./tableMetrics";
 
 export interface WallStats {
   /** 全副牌张数。 */
@@ -46,36 +45,6 @@ export function wallStats(
   };
 }
 
-/**
- * 当前屏幕能完整放下的每侧摞数：
- * - 竖屏的牌墙是上下两条横排，受屏幕宽度限制；
- * - 横屏的牌墙是左右两列，受屏幕高度限制。
- * 上限仍是每侧 20 摞，放不下的部分按规则隐藏。
- */
-function fitCapacity(): number {
-  if (typeof window === "undefined") return WALL_SIDE_CAPACITY;
-  const portrait = window.innerHeight >= window.innerWidth;
-  const fitted = portrait
-    ? Math.floor((window.innerWidth - 50) / 15)
-    : Math.floor((window.innerHeight - 104) / 28);
-  return Math.max(1, Math.min(WALL_SIDE_CAPACITY, fitted));
-}
-
-export function useWallCapacity(): number {
-  const [capacity, setCapacity] = useState(fitCapacity);
-  useEffect(() => {
-    const update = () => setCapacity(fitCapacity());
-    update();
-    window.addEventListener("resize", update);
-    window.addEventListener("orientationchange", update);
-    return () => {
-      window.removeEventListener("resize", update);
-      window.removeEventListener("orientationchange", update);
-    };
-  }, []);
-  return capacity;
-}
-
 function WallGroup({ count, side }: { count: number; side: "a" | "b" }) {
   return (
     <span className={`mj-wall-group mj-wall-group--${side}`} aria-hidden="true">
@@ -90,8 +59,13 @@ function WallGroup({ count, side }: { count: number; side: "a" | "b" }) {
  * 桌面上未抓的牌墙。横屏放在左右两侧，竖屏放在上下两侧；
  * 每侧最多显示 20 摞，超出部分隐藏。
  */
-export function TableWall({ remaining }: { remaining: number }) {
-  const capacity = useWallCapacity();
+export function TableWall({
+  remaining,
+  capacity = WALL_SIDE_CAPACITY,
+}: {
+  remaining: number;
+  capacity?: number;
+}) {
   const stats = wallStats(remaining, capacity);
   const caption = `总${stats.total} · 已抓${stats.drawn} · 未抓${stats.remaining}张 · ${stats.stacks}摞`;
   return (
