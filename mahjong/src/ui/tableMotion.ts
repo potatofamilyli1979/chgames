@@ -29,6 +29,22 @@ export interface MotionPlayback {
   cancel: () => void;
 }
 
+/** 停在屏幕中央、等待鸣牌/和牌或飞回牌河的大号弃牌。 */
+export interface CenterDiscard {
+  element: HTMLElement;
+  /** 中央大牌当前的位置与尺寸（普通牌的两倍）。 */
+  anchor: MotionAnchor;
+  /** 牌河里的原牌，保持隐藏直到飞回。 */
+  target: HTMLElement | null;
+  targetVisibility: string;
+  seat: Seat;
+  tile: TileId;
+  normalWidth: number;
+  normalHeight: number;
+  /** 取消中央展示并恢复牌河里的牌。 */
+  cancel: () => void;
+}
+
 /** 根据人类座位换算四个屏幕方向。 */
 export function seatPosition(seat: Seat, humanSeat: Seat | null): BoardPosition {
   const relative = (seat - (humanSeat ?? 0) + 4) % 4;
@@ -337,6 +353,28 @@ function findWinningTile(
   return cards[cards.length - 1] ?? null;
 }
 
+/** 弃牌点和时，把中央大牌送到和牌玩家手牌区的落点。 */
+function winnerHandAnchor(
+  winner: Seat,
+  humanSeat: Seat | null,
+  width: number,
+  height: number,
+): MotionAnchor | null {
+  const position = seatPosition(winner, humanSeat);
+  const selector =
+    position === "bottom" ? ".mj-own .mj-hand" : `.mj-standing-hands--${position}`;
+  const container = first(selector);
+  if (!container) return null;
+  const rect = container.getBoundingClientRect();
+  return {
+    cx: rect.left + rect.width / 2,
+    cy: rect.top + rect.height / 2,
+    width,
+    height,
+    rotate: 0,
+  };
+}
+
 /**
  * 在已经应用新状态之后播放一个步骤的动画，并在完成后恢复被隐藏的目标。
  * 返回中断函数，供新局、续玩或组件卸载时立即清理。
@@ -346,6 +384,7 @@ export function playMotionStep(
   sources: MotionSources,
   humanSeat: Seat | null,
   layer: HTMLElement,
+  centerDiscard: CenterDiscard | null = null,
 ): MotionPlayback {
   const duration = motionDurationFor(event);
   const hidden = new Map<HTMLElement, string>();
@@ -417,7 +456,45 @@ export function playMotionStep(
     return Array.from(meld.querySelectorAll<HTMLElement>(".mj-meld__tiles .mj-tile"));
   };
 
+  const addCenterToElement = (kind: "claim", target: HTMLElement | null): void => {
+    if (!centerDiscard || !target) return;
+    const destination = anchorOfElement(target);
+    if (!destination) return;
+    centerDiscard.element.setAttribute("data-motion-clone", kind);
+    addFlight(centerDiscard.element, centerDiscard.anchor, destination, target);
+  };
+
+  const addCenterToAnchor = (kind: "win", destination: MotionAnchor): void => {
+    if (!centerDiscard) return;
+    centerDiscard.element.setAttribute("data-motion-clone", kind);
+    addFlight(centerDiscard.element, centerDiscard.anchor, destination);
+  };
+
+  const returnCenterToRiver = (): void => {
+    if (!centerDiscard) return;
+    const position = seatPosition(centerDiscard.seat, humanSeat);
+    const tiles = all(`${riverSelector(position)} .mj-river__slot .mj-tile`);
+    const target =
+      tiles[tiles.length - 1] ??
+      (centerDiscard.target?.isConnected ? centerDiscard.target : null);
+    if (!target) return;
+    const destination = anchorOfElement(target);
+    if (!destination) return;
+    centerDiscard.element.setAttribute("data-motion-clone", "discard");
+    addFlight(centerDiscard.element, centerDiscard.anchor, destination, target);
+    // 牌河里的原牌在中央展示期间已被隐藏，飞回时保持隐藏并在本步结束时恢复。
+    hidden.set(target, centerDiscard.targetVisibility);
+  };
+
   const runFlights = (): void => {
+    if (
+      centerDiscard &&
+      event.kind !== "claim" &&
+      event.kind !== "win" &&
+      event.kind !== "pending"
+    ) {
+      returnCenterToRiver();
+    }
     switch (event.kind) {
       case "discard": {
         if (sources.kind !== "discard") return;
@@ -436,7 +513,11 @@ export function playMotionStep(
         let handIndex = 0;
         targets.forEach((target, index) => {
           if (index === event.claimedIndex) {
-            addTargetFlight(target, sources.river);
+            if (centerDiscard) {
+              addCenterToElement("claim", target);
+            } else {
+              addTargetFlight(target, sources.river);
+            }
           } else {
             addTargetFlight(target, sources.hand[handIndex]);
             handIndex += 1;
@@ -501,6 +582,21 @@ export function playMotionStep(
         return;
       }
       case "win": {
+        if (centerDiscard && event.winKind !== "self-draw") {
+          const destination = winnerHandAnchor(
+            event.winner,
+            humanSeat,
+            centerDiscard.normalWidth,
+            centerDiscard.normalHeight,
+          );
+          if (destination) {
+            addCenterToAnchor("win", destination);
+            const chip = first(chipSelector(seatPosition(event.winner, humanSeat)));
+            if (chip) emphasisPulse(chip, duration);
+          }
+          return;
+        }
+        if (centerDiscard) returnCenterToRiver();
         const winning = findWinningTile(event, humanSeat);
         if (winning) emphasisPulse(winning, duration);
         return;
@@ -539,5 +635,129 @@ export function playMotionStep(
   return {
     done,
     cancel: () => finish(false),
+  };
+}
+
+/**
+ * 打出的牌先放大到两倍飞到屏幕正中央；牌河里的原牌暂时隐藏，
+ * 等下一步决定是飞向鸣牌/和牌玩家，还是飞回牌河。
+ */
+export function playDiscardToCenter(
+  event: Extract<MotionEvent, { kind: "discard" }>,
+  sources: MotionSources,
+  humanSeat: Seat | null,
+  layer: HTMLElement,
+): { playback: MotionPlayback; center: CenterDiscard | null } {
+  const duration = motionDurationFor(event);
+  const position = seatPosition(event.seat, humanSeat);
+  const riverTiles = all(`${riverSelector(position)} .mj-river__slot .mj-tile`);
+  const target = riverTiles[riverTiles.length - 1] ?? null;
+  if (!target) {
+    return {
+      playback: { done: Promise.resolve(), cancel: () => {} },
+      center: null,
+    };
+  }
+  const targetRect = target.getBoundingClientRect();
+  const river = target.closest(".mj-river");
+  const fitScale = river
+    ? Number.parseFloat(getComputedStyle(river).getPropertyValue("--river-fit-scale"))
+    : 1;
+  const scale = Number.isFinite(fitScale) && fitScale > 0 ? fitScale : 1;
+  const targetRotate = parseRotate(getComputedStyle(target).rotate);
+  const sideways = Math.abs(Math.round(targetRotate)) % 180 === 90;
+  const normalWidth = Math.max(
+    1,
+    (sideways ? targetRect.height : targetRect.width) / scale,
+  );
+  const normalHeight = Math.max(
+    1,
+    (sideways ? targetRect.width : targetRect.height) / scale,
+  );
+  const layerRect = layer.getBoundingClientRect();
+  const centerWidth = normalWidth * 2;
+  const centerHeight = normalHeight * 2;
+  const centerAnchor: MotionAnchor = {
+    cx: layerRect.left + layerRect.width / 2,
+    cy: layerRect.top + layerRect.height / 2,
+    width: centerWidth,
+    height: centerHeight,
+    rotate: 0,
+  };
+  const source = sources.kind === "discard" ? sources.hand[0] : undefined;
+  const from = source ?? fallbackAnchor(handContainerSelector(position));
+  const element = prepareClone(target, "discard");
+  element.style.left = `${centerAnchor.cx - centerWidth / 2}px`;
+  element.style.top = `${centerAnchor.cy - centerHeight / 2}px`;
+  element.style.width = `${centerWidth}px`;
+  element.style.height = `${centerHeight}px`;
+  element.style.transformOrigin = "center center";
+  const targetVisibility = target.style.visibility;
+  target.style.visibility = "hidden";
+  const dx = from.cx - centerAnchor.cx;
+  const dy = from.cy - centerAnchor.cy;
+  const sx = centerWidth === 0 ? 1 : from.width / centerWidth;
+  const sy = centerHeight === 0 ? 1 : from.height / centerHeight;
+  const start = `translate(${dx}px, ${dy}px) rotate(${from.rotate}deg) scale(${sx}, ${sy})`;
+  const end = "translate(0px, 0px) rotate(0deg) scale(1, 1)";
+  element.style.transform = start;
+  layer.setAttribute("data-motion-kind", event.kind);
+  layer.appendChild(element);
+  let animation: Animation | null = null;
+  try {
+    animation = element.animate([{ transform: start }, { transform: end }], {
+      duration,
+      easing: "cubic-bezier(0.2, 0.72, 0.2, 1)",
+      fill: "both",
+    });
+  } catch {
+    element.style.transform = "";
+  }
+  let timer = 0;
+  let removed = false;
+  let resolveDone: () => void = () => {};
+  const done = new Promise<void>((resolve) => {
+    resolveDone = resolve;
+  });
+  const clearFlight = (): void => {
+    if (animation) {
+      animation.cancel();
+      animation = null;
+    }
+    element.style.transform = "";
+  };
+  const cleanupCenter = (): void => {
+    if (removed) return;
+    removed = true;
+    window.clearTimeout(timer);
+    clearFlight();
+    element.remove();
+    if (target.isConnected) target.style.visibility = targetVisibility;
+    if (layer.getAttribute("data-motion-kind") === event.kind) {
+      layer.removeAttribute("data-motion-kind");
+    }
+    resolveDone();
+  };
+  timer = window.setTimeout(() => {
+    if (removed) return;
+    clearFlight();
+    if (layer.getAttribute("data-motion-kind") === event.kind) {
+      layer.removeAttribute("data-motion-kind");
+    }
+    resolveDone();
+  }, duration);
+  return {
+    center: {
+      element,
+      anchor: centerAnchor,
+      target,
+      targetVisibility,
+      seat: event.seat,
+      tile: event.tile,
+      normalWidth,
+      normalHeight,
+      cancel: cleanupCenter,
+    },
+    playback: { done, cancel: cleanupCenter },
   };
 }

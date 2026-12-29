@@ -42,8 +42,11 @@ import { FanGuide } from "./ui/FanGuide";
 import { useTableMetrics } from "./ui/tableMetrics";
 import {
   captureMotionSources,
+  playDiscardToCenter,
   playMotionStep,
   seatPosition,
+  type CenterDiscard,
+  type MotionPlayback,
 } from "./ui/tableMotion";
 import {
   HandTileButton,
@@ -128,18 +131,22 @@ export default function App() {
   const motionTokenRef = useRef(0);
   const motionLayerRef = useRef<HTMLDivElement>(null);
   const motionCleanupRef = useRef<(() => void) | null>(null);
+  const parkedDiscardRef = useRef<CenterDiscard | null>(null);
 
   const cancelMotions = (): void => {
     motionTokenRef.current += 1;
     motionCleanupRef.current?.();
     motionCleanupRef.current = null;
+    parkedDiscardRef.current?.cancel();
+    parkedDiscardRef.current = null;
     motionBusyRef.current = false;
     setMotionBusy(false);
   };
 
   /**
-   * 按动作轨迹逐个应用状态；每个状态先播完飞牌动画。电脑动作还要等牌桌语音播完
-   * 并保证至少一秒间隔；人类可以吃碰、摸牌（含补花）或轮到出牌时立即交给操作栏，不再等待。
+   * 按动作轨迹逐个应用状态；每个状态先播完飞牌动画。打出的牌先飞到屏幕中央的大牌位，
+   * 随后再飞向鸣牌/和牌玩家或飞回牌河。电脑动作还要等牌桌语音播完并保证至少一秒间隔；
+   * 人类可以吃碰、摸牌（含补花）或轮到出牌时立即交给操作栏，不再等待。
    */
   const startMotion = (steps: MotionStep[]): void => {
     if (steps.length === 0 || motionBusyRef.current) return;
@@ -179,7 +186,25 @@ export default function App() {
           if (!layer) continue;
           // 角色语音和这一步的音效（如出牌“啪”声）同时开始；电脑动作仍会等语音播完再继续。
           mahjongAudio.announceTableVoices(tableVoiceForStep(step.event, step.state));
-          const playback = playMotionStep(step.event, sources, stepHumanSeat, layer);
+          let playback: MotionPlayback;
+          if (step.event.kind === "discard") {
+            parkedDiscardRef.current?.cancel();
+            parkedDiscardRef.current = null;
+            const discard = playDiscardToCenter(step.event, sources, stepHumanSeat, layer);
+            parkedDiscardRef.current = discard.center;
+            playback = discard.playback;
+          } else {
+            const parked = parkedDiscardRef.current;
+            const resolvesCenter = Boolean(parked && step.event.kind !== "pending");
+            if (resolvesCenter) parkedDiscardRef.current = null;
+            playback = playMotionStep(
+              step.event,
+              sources,
+              stepHumanSeat,
+              layer,
+              resolvesCenter ? parked : null,
+            );
+          }
           motionCleanupRef.current = playback.cancel;
           await playback.done;
           if (motionCleanupRef.current === playback.cancel) {
@@ -187,6 +212,10 @@ export default function App() {
           }
           if (token !== motionTokenRef.current) return;
           const nextStep = index + 1 < steps.length ? steps[index + 1] : null;
+          if (step.event.kind === "discard" && !nextStep && parkedDiscardRef.current) {
+            parkedDiscardRef.current.cancel();
+            parkedDiscardRef.current = null;
+          }
           const shouldPace =
             !step.state.result &&
             !humanCanAct(step.state) &&
@@ -251,6 +280,8 @@ export default function App() {
       motionTokenRef.current += 1;
       motionCleanupRef.current?.();
       motionCleanupRef.current = null;
+      parkedDiscardRef.current?.cancel();
+      parkedDiscardRef.current = null;
       motionBusyRef.current = false;
       mahjongAudio.stopIntroVoices();
       mahjongAudio.stopTableVoices();

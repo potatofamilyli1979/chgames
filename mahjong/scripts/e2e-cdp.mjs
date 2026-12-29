@@ -12,7 +12,8 @@
  *   电脑摸到与人类同名的牌时不重排人类手牌，人类名牌只在人类自己摸牌时显示“刚摸”；
  * - 操作栏的“谁打出什么牌”、起和番提示和吃碰杠过按钮使用不透明底色；
  * - 俯视牌桌：对家立牌在上、上家/下家在左右，四家头像与各自牌河，牌面为万/筒/条/字牌 SVG；
- * - 打牌飞出、抓牌从牌墙飞入；电脑出牌后人类可以碰时，牌先落牌河，再飞到人类副露区；
+ * - 打出的牌先放大飞到屏幕中央；无人鸣牌时飞回牌河，有人吃碰时从中央飞到人类副露区；
+ *   抓牌从牌墙飞入；
  * - 亮出的副露与弃牌重叠时弃牌在下层、副露不透明盖在上层，且不显示吃碰杠文字；
  *   人类出牌后立即出现的听牌提示与胡牌动作特效；
  * - 起手每家 1000 分，任一家降到 0 分或以下后整局结束，主按钮重新开一场；
@@ -1531,7 +1532,7 @@ async function main() {
       `${viewport.label}: 没有花牌时不显示花牌加分说明`,
     );
     check(
-      lowFan.hintBackground === "rgb(8, 33, 63)",
+      lowFan.hintBackground === "rgb(10, 42, 27)",
       `${viewport.label}: 起和番提示使用不透明底色`,
     );
     if (viewport.height > viewport.width) {
@@ -1740,11 +1741,7 @@ async function main() {
     })()`);
     await mouseClickSelector(cdp, '[data-action="discard"]');
     const discardFlying = await waitForMotionClone(cdp, "discard", 1200);
-    check(Boolean(discardFlying), "打出的牌先从手牌飞向牌河");
-    if (SCREENSHOT_DIR && discardFlying) {
-      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
-      await writeFile(join(SCREENSHOT_DIR, "discard-fly.png"), Buffer.from(shot.data, "base64"));
-    }
+    check(Boolean(discardFlying), "打出的牌先从手牌飞出");
     const discardAudioStart = await waitFor(
       cdp.evaluate,
       `(() => {
@@ -1791,19 +1788,52 @@ async function main() {
         discardVoice.paused === false,
       "真实出牌后按人类角色语音整词播报“九条”",
     );
+    const discardCenter = await waitFor(
+      cdp.evaluate,
+      `(() => {
+        const clone = document.querySelector('[data-motion-clone="discard"]');
+        const riverTile = document.querySelector(
+          ".mj-own__river .mj-river__slot:last-child .mj-tile",
+        );
+        if (!clone || !riverTile) return null;
+        const cloneRect = clone.getBoundingClientRect();
+        const riverRect = riverTile.getBoundingClientRect();
+        const dx = Math.abs(cloneRect.left + cloneRect.width / 2 - innerWidth / 2);
+        const dy = Math.abs(cloneRect.top + cloneRect.height / 2 - innerHeight / 2);
+        if (dx > 2 || dy > 2) return null;
+        return {
+          ratio: riverRect.width > 0 ? cloneRect.width / riverRect.width : 0,
+          hidden: getComputedStyle(riverTile).visibility,
+        };
+      })()`,
+      1500,
+    );
+    check(
+      Boolean(discardCenter) &&
+        Math.abs(discardCenter.ratio - 2) < 0.08 &&
+        discardCenter.hidden === "hidden",
+      "打出的牌放大到两倍停在屏幕中央，牌河里的牌暂时隐藏",
+    );
+    if (SCREENSHOT_DIR && discardCenter) {
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(SCREENSHOT_DIR, "discard-fly.png"), Buffer.from(shot.data, "base64"));
+    }
     await waitMotionIdle(cdp, 5000);
     const discardLanded = await waitFor(
       cdp.evaluate,
       `(() => {
         const tiles = [...document.querySelectorAll(".mj-own__river .mj-river .mj-river__slot .mj-tile")];
         if (tiles.length !== 1) return null;
-        return { tile: tiles[0].getAttribute("data-tile") };
+        return {
+          tile: tiles[0].getAttribute("data-tile"),
+          visibility: getComputedStyle(tiles[0]).visibility,
+        };
       })()`,
       5000,
     );
     check(
-      discardLanded?.tile === "9s",
-      "打出的牌最终落在自己方向的牌河",
+      discardLanded?.tile === "9s" && discardLanded.visibility === "visible",
+      "无人鸣牌时打出的牌从中央飞回自己方向的牌河并显示",
     );
     const tileSoundUrl = await cdp.evaluate(`
       performance.getEntriesByType("resource")
@@ -1925,7 +1955,7 @@ async function main() {
   })()`);
   await stopMotionRecording(cdp);
 
-  section("鸣牌先落桌再飞副露");
+  section("鸣牌先到中央再飞副露");
   await setViewport(cdp, 1280, 800);
   await navigate(cdp, BASE_URL, "main", { clearStorage: true });
   await cdp.evaluate(
@@ -1935,7 +1965,7 @@ async function main() {
   await beginMotionRecording(cdp);
   const aiDiscardFlying = waitForMotionClone(cdp, "discard", 6000);
   await clickSelector(cdp, '[data-action="resume"]');
-  check(Boolean(await aiDiscardFlying), "电脑打出的牌先向牌河飞出");
+  check(Boolean(await aiDiscardFlying), "电脑打出的牌先飞向屏幕中央");
   const pengReady = await waitFor(
     cdp.evaluate,
     `Boolean(document.querySelector('[data-action="peng"]'))`,
@@ -1963,15 +1993,47 @@ async function main() {
     Boolean(pendingState) &&
       pendingState.fromRiver.at(-1) === pendingState.tile &&
       pendingState.options.includes("peng"),
-    "被鸣的牌先落在出牌者牌河，再等待人类决定",
+    "被鸣的牌先到屏幕中央，再等待人类决定",
+  );
+  const pendingFromSeat = pendingState?.fromSeat;
+  const discarderPosition =
+    pendingFromSeat === undefined
+      ? null
+      : ["bottom", "right", "top", "left"][pendingFromSeat % 4];
+  const discardRiverSelector =
+    discarderPosition === "bottom"
+      ? ".mj-own__river .mj-river__slot:last-child .mj-tile"
+      : discarderPosition
+        ? `.mj-zone--${discarderPosition} .mj-river .mj-river__slot:last-child .mj-tile`
+        : null;
+  const pendingCenter =
+    discardRiverSelector === null
+      ? null
+      : await waitFor(
+          cdp.evaluate,
+          `(() => {
+            const clone = document.querySelector('[data-motion-clone="discard"]');
+            const riverTile = document.querySelector(${JSON.stringify(discardRiverSelector)});
+            if (!clone || !riverTile) return null;
+            const cloneRect = clone.getBoundingClientRect();
+            const dx = Math.abs(cloneRect.left + cloneRect.width / 2 - innerWidth / 2);
+            const dy = Math.abs(cloneRect.top + cloneRect.height / 2 - innerHeight / 2);
+            if (dx > 2 || dy > 2) return null;
+            return { hidden: getComputedStyle(riverTile).visibility };
+          })()`,
+          1500,
+        );
+  check(
+    Boolean(pendingCenter) && pendingCenter.hidden === "hidden",
+    "被鸣的牌放大停在屏幕中央，牌河里的牌暂时隐藏",
   );
   const landingRecords = await readMotionRecords(cdp);
   const landingMotion = summarizeMotions(landingRecords);
   check(
     landingMotion.kinds[0] === "discard" && landingMotion.kinds.includes("pending"),
-    "电脑出牌后先播放落桌，再进入待响应步骤",
+    "电脑出牌后先飞到屏幕中央，再进入待响应步骤",
   );
-  check(landingMotion.clones.includes("discard"), "落桌阶段能看到打出的牌飞出");
+  check(landingMotion.clones.includes("discard"), "中央阶段能看到打出的牌");
   const landingDiscard = landingRecords.find((record) => record.kind === "discard");
   const landingPending = landingRecords.find((record) => record.kind === "pending");
   check(
@@ -1999,17 +2061,17 @@ async function main() {
   })()`);
   check(
     Boolean(actionStyles.title) &&
-      actionStyles.title.backgroundColor === "rgb(8, 33, 63)" &&
+      actionStyles.title.backgroundColor === "rgb(10, 42, 27)" &&
       actionStyles.title.opacity === "1",
     "“谁打出什么牌”提示使用不透明底色",
   );
   check(
     Boolean(actionStyles.peng) &&
-      actionStyles.peng.backgroundColor === "rgb(142, 203, 241)" &&
+      actionStyles.peng.backgroundColor === "rgb(143, 211, 164)" &&
       actionStyles.peng.backgroundImage.includes("linear-gradient") &&
       actionStyles.peng.opacity === "1" &&
       Boolean(actionStyles.pass) &&
-      actionStyles.pass.backgroundColor === "rgb(10, 41, 67)" &&
+      actionStyles.pass.backgroundColor === "rgb(10, 46, 32)" &&
       actionStyles.pass.opacity === "1",
     "吃碰杠与过按钮使用不透明底色",
   );
@@ -2037,7 +2099,7 @@ async function main() {
   // 真实鼠标点击既触发碰牌，也解锁浏览器对角色语音的自动播放。
   await mouseClickSelector(cdp, '[data-action="peng"]');
   const claimFlying = await waitForMotionClone(cdp, "claim", 2500);
-  check(Boolean(claimFlying), "碰牌时被鸣的牌从牌河飞向人类副露区");
+  check(Boolean(claimFlying), "碰牌时被鸣的牌从屏幕中央飞向人类副露区");
   const claimVoiceQueued = await cdp.evaluate(`(() => {
     const audio = document.querySelector('audio[data-mahjong-voice="table"]');
     const queue = audio?.getAttribute("data-voice-queue") ?? "";
@@ -2103,10 +2165,28 @@ async function main() {
       claimedState.fromRiver.length === pendingState.fromRiver.length - 1,
     "被碰走的牌从原出牌者牌河中移除",
   );
+  const claimLanding = await cdp.evaluate(`(() => {
+    const melds = [...document.querySelectorAll(".mj-own__meld .mj-meld")];
+    const tiles = melds.length
+      ? [...melds[melds.length - 1].querySelectorAll(".mj-meld__tiles .mj-tile")]
+      : [];
+    return {
+      count: tiles.length,
+      visible: tiles.filter((tile) => getComputedStyle(tile).visibility !== "hidden").length,
+      motionClones: document.querySelectorAll(".mj-motion-layer [data-motion-clone]").length,
+    };
+  })()`);
+  check(
+    Boolean(claimLanding) &&
+      claimLanding.count === 3 &&
+      claimLanding.visible === 3 &&
+      claimLanding.motionClones === 0,
+    "被碰的牌从屏幕中央飞入人类副露并完整显示",
+  );
   const claimMotion = summarizeMotions(await readMotionRecords(cdp));
   check(
     claimMotion.kinds[0] === "claim" && claimMotion.clones.includes("claim"),
-    "碰牌动画从牌河飞向副露区",
+    "碰牌动画从屏幕中央飞向副露区",
   );
   await stopMotionRecording(cdp);
 
@@ -2173,7 +2253,7 @@ async function main() {
     };
     check(Boolean(pendingButtons), `${viewport.label}: 出现吃碰杠等待响应按钮`);
     check(
-      layout.titleBackground === "rgb(8, 33, 63)",
+      layout.titleBackground === "rgb(10, 42, 27)",
       `${viewport.label}: “谁打出什么牌”提示不透明`,
     );
     if (viewport.height > viewport.width) {

@@ -89,6 +89,8 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(app).toContain("data-motion-busy");
     expect(app).toContain("captureMotionSources");
     expect(app).toContain("playMotionStep");
+    expect(app).toContain("playDiscardToCenter");
+    expect(app).toContain("parkedDiscardRef");
     expect(app).toContain("flushSync");
     expect(app).toContain("ACTION_INTERVAL_MS = 1000");
     expect(app).toContain("hasActiveTableVoices");
@@ -100,12 +102,15 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     const voiceAt = app.indexOf(
       "mahjongAudio.announceTableVoices(tableVoiceForStep(step.event, step.state));",
     );
-    const animationAt = app.indexOf(
-      "const playback = playMotionStep(step.event, sources, stepHumanSeat, layer);",
+    const discardAt = app.indexOf(
+      "const discard = playDiscardToCenter(step.event, sources, stepHumanSeat, layer);",
     );
+    const stepAt = app.indexOf("playback = playMotionStep(");
     expect(voiceAt).toBeGreaterThan(-1);
-    expect(animationAt).toBeGreaterThan(-1);
-    expect(voiceAt).toBeLessThan(animationAt);
+    expect(discardAt).toBeGreaterThan(-1);
+    expect(stepAt).toBeGreaterThan(-1);
+    expect(voiceAt).toBeLessThan(discardAt);
+    expect(voiceAt).toBeLessThan(stepAt);
     expect(app).toContain("if (!state || !human || state.result) return false;");
     expect(app).toContain(
       "if (!state || !human || humanSeat === null || intro || !tenpai) return;",
@@ -128,16 +133,32 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
 
   it("人类操作栏提示和按钮使用不透明底色，且不显示技术状态提示", () => {
     expect(css).toContain("操作栏提示与按钮统一使用不透明底色");
-    expect(css).toContain("background-color: #8ecbf1");
-    expect(css).toContain("background-image: linear-gradient(180deg, #d9f1ff, #8ecbf1)");
-    expect(css).toContain("background-color: #0a2943");
-    expect(css).toContain("background: #08213f");
+    expect(css).toContain("background-color: #8fd3a4");
+    expect(css).toContain("background-image: linear-gradient(180deg, #dff8e7, #8fd3a4)");
+    expect(css).toContain("background-color: #0a2e20");
+    expect(css).toContain("background: #0a2a1b");
     expect(css).toContain(".mj-actions__hint.mj-actions__fan-hint");
     expect(app).not.toContain("动作播放中");
     expect(app).not.toContain("思考中");
     expect(app).not.toContain("也可以不胡");
     expect(app).not.toContain("截和制：过牌后");
     expect(modals).not.toContain("不会请求外部网络");
+  });
+
+  it("整体为墨绿主题，牌背为浅绿纯色，电脑立牌白色占四分之三", () => {
+    expect(css).toContain("--bg: #061a12");
+    expect(css).toContain("--panel: #0f3a26");
+    expect(css).toContain("--gold: #9bd9b1");
+    expect(css).toContain("--gold-strong: #e6fbee");
+    expect(css).toContain("--tile-back: #7fc48c");
+    expect(css).toContain("linear-gradient(160deg, #1b5b3e 0%, #11422e 55%, #0a2b1d 100%)");
+    expect(css).toContain("background: var(--tile-back)");
+    expect(css).not.toContain("repeating-linear-gradient");
+    expect(css).toContain("#f1e6d2 74%");
+    expect(css).toContain("var(--stand-green-1) 75%");
+    expect(css).toContain("var(--stand-green-2) 24%");
+    expect(css).toContain("#fffefb 25%");
+    expect(css).not.toContain("stand-blue");
   });
 
   it("竖屏手牌两排放大，操作栏与玩家名牌文字同步放大", () => {
