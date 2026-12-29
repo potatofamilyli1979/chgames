@@ -10,12 +10,14 @@
  * - 320×568、360×640、390×844、568×320、667×375、844×390、768×1024、1024×768、1280×800
  *   九个视口无横向溢出，手牌、四家信息、圈风/门风、牌河与操作栏在视口内；
  * - 手牌单行；牌墙按真实未抓张数/摞数计数，横屏在左右、竖屏在上下，
- *   每侧最多 20 摞，放不下时只绘制容量内的方块；
- * - 牌墙牌与对家顶部手牌同尺寸：横屏横放、竖屏竖放且短边相接；
+ *   每侧最多 20 摞，放不下时只绘制容量内的方块；先抓空一侧后再减少另一侧；
+ * - 牌墙牌与牌面长宽比一致（尺寸允许不同）：横屏横放、竖屏竖放且短边相接；
  *   竖屏左右两家手牌同尺寸并垂直居中；侧家头像跟随手牌（对家右上、自己左下）；
  * - 三家电脑的牌河分别绝对定位在对应方向，不叠在顶部中央；
  * - 长局中四家牌河在自己区域内多行排列，空间不足时先缩小牌，缩到最小仍放不下才隐藏
  *   最早弃牌；每家只有最新一张保持正常亮度；人类四副露保持一行并自动收缩，不压到牌河和操作栏；
+ * - 牌型已成和但起和番不足 8 番时，操作栏给出当前起和番提示且不显示胡按钮；
+ * - 右上角“番种图鉴”可打开全屏 81 番图鉴，支持搜索、查看示例牌图并关闭；
  * - 移动端触摸点击选牌/出牌、桌面端拖拽出牌、电脑应手；
  * - 未完成对局的“继续上一局”提示与恢复；
  * - 背景音乐与音效开关分离、实际播放、跨刷新记忆；
@@ -431,6 +433,7 @@ function diagnosticsExpression() {
       leftHand: rect(document.querySelector(".mj-standing-hands--left")),
       rightHand: rect(document.querySelector(".mj-standing-hands--right")),
       topTile: rect(document.querySelector(".mj-zone--top .mj-standing")),
+      faceTile: rect(document.querySelector(".mj-own .mj-hand .mj-tile")),
       leftTile: rect(document.querySelector(".mj-zone--left .mj-standing")),
       rightTile: rect(document.querySelector(".mj-zone--right .mj-standing")),
       leftLastTile: rect(
@@ -597,13 +600,24 @@ function checkLayout(diagnostics, viewport) {
     diagnostics.hand && diagnostics.actions && (diagnostics.handGap ?? -1) >= -1,
     `${label}: 操作栏与手牌间距正常`,
   );
-  // 立牌与牌墙共用对家手牌尺寸；牌墙按方向旋转。
+  // 牌墙短边沿用对家手牌尺寸，长边按牌面比例计算；牌墙按方向旋转。
+  const faceRatio =
+    diagnostics.faceTile && diagnostics.faceTile.width > 0
+      ? diagnostics.faceTile.height / diagnostics.faceTile.width
+      : 0;
+  const wallRatio =
+    diagnostics.wallTile && diagnostics.portrait
+      ? diagnostics.wallTile.height / diagnostics.wallTile.width
+      : diagnostics.wallTile && diagnostics.wallTile.height > 0
+        ? diagnostics.wallTile.width / diagnostics.wallTile.height
+        : 0;
   check(
-    diagnostics.topTile &&
+    diagnostics.faceTile &&
       diagnostics.wallTile &&
-      Math.abs(diagnostics.wallTile.width - (diagnostics.portrait ? diagnostics.topTile.height : diagnostics.topTile.width)) <= 1 &&
-      Math.abs(diagnostics.wallTile.height - (diagnostics.portrait ? diagnostics.topTile.width : diagnostics.topTile.height)) <= 1,
-    `${label}: 牌墙牌与对家手牌同尺寸并旋转 90°`,
+      faceRatio > 0 &&
+      wallRatio > 0 &&
+      Math.abs(wallRatio - faceRatio) <= 0.03,
+    `${label}: 牌墙牌与牌面长宽比一致`,
   );
   check(
     diagnostics.wallTile &&
@@ -803,11 +817,14 @@ function riverDiagnosticsExpression() {
       center: rect(document.querySelector(".mj-center-mark")),
       actions: rect(document.querySelector(".mj-actions")),
       hand: rect(document.querySelector(".mj-hand")),
+      wallA: document.querySelectorAll(".mj-wall-group--a .mj-wall-stack").length,
+      wallB: document.querySelectorAll(".mj-wall-group--b .mj-wall-stack").length,
+      wallDisplayed: Number(document.querySelector(".mj-wall")?.dataset.displayed ?? NaN),
     };
   })()`;
 }
 
-function checkLongRivers(diagnostics, expectedBySide, label) {
+function checkLongRivers(diagnostics, expectedBySide, label, expectedWallStacks) {
   const overlaps = (a, b) =>
     Boolean(
       a &&
@@ -907,6 +924,12 @@ function checkLongRivers(diagnostics, expectedBySide, label) {
     diagnostics.ownMeldTiles.every((tile) => tile && !overlaps(tile, diagnostics.actions)),
     `${label}: 副露牌不压到打牌按钮`,
   );
+  check(
+    diagnostics.wallA === 0 &&
+      diagnostics.wallB === expectedWallStacks &&
+      diagnostics.wallDisplayed === expectedWallStacks,
+    `${label}: 牌墙先抓空一组，剩余 ${expectedWallStacks} 摞全部在另一组`,
+  );
 }
 
 async function openSavedGame(cdp, fixture) {
@@ -932,12 +955,16 @@ async function main() {
   const longRiverFixture = JSON.parse(
     readFileSync(new URL("../tests/fixtures/long-river-state.json", import.meta.url), "utf8"),
   );
+  const lowFanFixture = JSON.parse(
+    readFileSync(new URL("../tests/fixtures/low-fan-state.json", import.meta.url), "utf8"),
+  );
   const longRiverExpected = {
     top: longRiverFixture.players[2].discards,
     right: longRiverFixture.players[1].discards,
     bottom: longRiverFixture.players[0].discards,
     left: longRiverFixture.players[3].discards,
   };
+  const longRiverWallStacks = Math.ceil(longRiverFixture.wall.length / 2);
 
   section("大厅入口");
   await setViewport(cdp, 1280, 800);
@@ -1096,7 +1123,7 @@ async function main() {
     await setViewport(cdp, viewport.width, viewport.height);
     await openSavedGame(cdp, longRiverFixture);
     const diagnostics = await cdp.evaluate(riverDiagnosticsExpression());
-    checkLongRivers(diagnostics, longRiverExpected, viewport.label);
+    checkLongRivers(diagnostics, longRiverExpected, viewport.label, longRiverWallStacks);
     if (viewport.label === "390x844") {
       check(
         diagnostics.rivers.every(
@@ -1117,6 +1144,220 @@ async function main() {
         Buffer.from(shot.data, "base64"),
       );
     }
+  }
+
+  section("成和但不足八番的提示");
+  for (const viewport of [
+    { width: 1280, height: 800, label: "1280x800" },
+    { width: 390, height: 844, label: "390x844" },
+    { width: 320, height: 568, label: "320x568" },
+    { width: 568, height: 320, label: "568x320" },
+  ]) {
+    await setViewport(cdp, viewport.width, viewport.height);
+    await openSavedGame(cdp, lowFanFixture);
+    const hinted = await waitFor(
+      cdp.evaluate,
+      `Boolean(document.querySelector('[data-testid="fan-hint"]'))`,
+      5000,
+    );
+    const lowFan = await cdp.evaluate(`(() => {
+      const rect = (element) => {
+        if (!element) return null;
+        const box = element.getBoundingClientRect();
+        return { left: box.left, top: box.top, right: box.right, bottom: box.bottom, height: box.height };
+      };
+      const hint = document.querySelector('[data-testid="fan-hint"]');
+      return {
+        hasHu: Boolean(document.querySelector('[data-action="hu"]')),
+        hintText: hint?.textContent?.replace(/\\s+/g, " ").trim() ?? "",
+        hintRect: rect(hint),
+        actions: rect(document.querySelector(".mj-actions")),
+        river: rect(document.querySelector(".mj-own__river .mj-river")),
+        meld: rect(document.querySelector(".mj-own__meld")),
+        hand: rect(document.querySelector(".mj-hand")),
+        innerWidth,
+        innerHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+      };
+    })()`);
+    const overlap = (a, b) =>
+      Boolean(
+        a &&
+          b &&
+          a.left < b.right - 1 &&
+          b.left < a.right - 1 &&
+          a.top < b.bottom - 1 &&
+          b.top < a.bottom - 1,
+      );
+    check(Boolean(hinted) && lowFan.hintRect, `${viewport.label}: 已成和但不足八番时显示起和番提示`);
+    check(
+      !lowFan.hasHu,
+      `${viewport.label}: 起和番不足 8 番时不显示胡按钮`,
+    );
+    check(
+      lowFan.hintText.includes("起和番 3") && lowFan.hintText.includes("需 8 番"),
+      `${viewport.label}: 提示写明当前起和番 3 番和 8 番起和线`,
+    );
+    check(
+      !lowFan.hintText.includes("花牌另加"),
+      `${viewport.label}: 没有花牌时不显示花牌加分说明`,
+    );
+    check(
+      lowFan.scrollWidth <= lowFan.innerWidth + 1 &&
+        lowFan.actions &&
+        lowFan.actions.top >= -1 &&
+        lowFan.actions.bottom <= lowFan.innerHeight + 1,
+      `${viewport.label}: 提示在视口内且不横向溢出`,
+    );
+    check(
+      !overlap(lowFan.actions, lowFan.river) &&
+        !overlap(lowFan.actions, lowFan.meld) &&
+        !overlap(lowFan.actions, lowFan.hand),
+      `${viewport.label}: 提示所在操作栏不遮挡牌河、副露和手牌`,
+    );
+    if (SCREENSHOT_DIR) {
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      await writeFile(
+        join(SCREENSHOT_DIR, `low-fan-${viewport.label}.png`),
+        Buffer.from(shot.data, "base64"),
+      );
+    }
+  }
+
+  section("番种图鉴");
+  for (const viewport of [
+    { width: 1280, height: 800, label: "1280x800" },
+    { width: 390, height: 844, label: "390x844" },
+    { width: 320, height: 568, label: "320x568" },
+    { width: 568, height: 320, label: "568x320" },
+  ]) {
+    await setViewport(cdp, viewport.width, viewport.height);
+    await navigate(cdp, APP_URL, ".mj-hand");
+    const fanGuideButton = await waitFor(
+      cdp.evaluate,
+      `Boolean(document.querySelector('[data-action="fan-guide"]'))`,
+      5000,
+    );
+    check(Boolean(fanGuideButton), `${viewport.label}: 右上角显示番种图鉴按钮`);
+    check(
+      !(await cdp.evaluate(`Boolean(document.querySelector('[data-action="toggle-log"]'))`)),
+      `${viewport.label}: 牌谱按钮已替换`,
+    );
+    await mouseClickSelector(cdp, '[data-action="fan-guide"]');
+    const fanGuideOpen = await waitFor(
+      cdp.evaluate,
+      `Boolean(document.querySelector('[data-testid="fan-guide"]'))`,
+      5000,
+    );
+    check(Boolean(fanGuideOpen), `${viewport.label}: 点击后打开番种图鉴`);
+    const fanGuide = await cdp.evaluate(`(() => {
+      const rect = (element) => {
+        if (!element) return null;
+        const box = element.getBoundingClientRect();
+        return { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height };
+      };
+      const root = document.querySelector('[data-testid="fan-guide"]');
+      const scroll = document.querySelector('.mj-fanbook__scroll');
+      const cards = [...document.querySelectorAll('[data-fan-id]')];
+      return {
+        title: document.querySelector('#fan-guide-title')?.textContent ?? '',
+        cards: cards.length,
+        hasFirst: Boolean(document.querySelector('[data-fan-name="大四喜"]')),
+        hasLast: Boolean(document.querySelector('[data-fan-name="花牌"]')),
+        tileArt: document.querySelectorAll('.mj-fanbook .mj-tile-art').length,
+        root: rect(root),
+        close: rect(document.querySelector('[data-action="close-fan-guide"]')),
+        search: Boolean(document.querySelector('.mj-fanbook__search')),
+        countText: document.querySelector('.mj-fanbook__count')?.textContent ?? '',
+        scrollWidth: scroll?.scrollWidth ?? 0,
+        clientWidth: scroll?.clientWidth ?? 0,
+        scrollHeight: scroll?.scrollHeight ?? 0,
+        clientHeight: scroll?.clientHeight ?? 0,
+        innerWidth,
+        innerHeight,
+        pageScrollWidth: document.documentElement.scrollWidth,
+        bodyOverflow: document.body.style.overflow,
+      };
+    })()`);
+    check(fanGuide.title === "番种图鉴", `${viewport.label}: 图鉴标题正确`);
+    check(
+      fanGuide.cards === 81 && fanGuide.hasFirst && fanGuide.hasLast,
+      `${viewport.label}: 图鉴收录全部 81 个番种`,
+    );
+    check(fanGuide.tileArt > 500, `${viewport.label}: 每个番种都渲染示例牌图`);
+    check(Boolean(fanGuide.search), `${viewport.label}: 图鉴有搜索入口`);
+    check(
+      fanGuide.root &&
+        fanGuide.root.left <= 0.5 &&
+        fanGuide.root.top <= 0.5 &&
+        fanGuide.root.right >= fanGuide.innerWidth - 0.5 &&
+        fanGuide.root.bottom >= fanGuide.innerHeight - 0.5,
+      `${viewport.label}: 图鉴作为独立界面铺满视口`,
+    );
+    check(
+      fanGuide.scrollWidth <= fanGuide.clientWidth + 1 &&
+        fanGuide.pageScrollWidth <= fanGuide.innerWidth + 1,
+      `${viewport.label}: 图鉴不横向溢出`,
+    );
+    check(
+      fanGuide.scrollHeight > fanGuide.clientHeight,
+      `${viewport.label}: 图鉴内容可以纵向滚动`,
+    );
+    check(fanGuide.bodyOverflow === "hidden", `${viewport.label}: 打开图鉴时锁定背景滚动`);
+    if (SCREENSHOT_DIR) {
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      await writeFile(
+        join(SCREENSHOT_DIR, `fan-guide-${viewport.label}.png`),
+        Buffer.from(shot.data, "base64"),
+      );
+    }
+    if (viewport.label === "1280x800") {
+      await mouseClickSelector(cdp, ".mj-fanbook__search");
+      await cdp.send("Input.insertText", { text: "大四喜" });
+      const filtered = await waitFor(
+        cdp.evaluate,
+        `(() => {
+          const cards = [...document.querySelectorAll('[data-fan-id]')];
+          if (cards.length !== 1) return null;
+          const card = cards[0];
+          return {
+            name: card.getAttribute('data-fan-name'),
+            countText: document.querySelector('.mj-fanbook__count')?.textContent ?? '',
+            tileArt: card.querySelectorAll('.mj-tile-art').length,
+          };
+        })()`,
+        5000,
+      );
+      check(Boolean(filtered), "1280x800: 图鉴可按名称搜索");
+      if (filtered) {
+        check(filtered.name === "大四喜", "1280x800: 搜索结果是目标番种");
+        check(
+          filtered.countText.includes("显示 1 / 81 种"),
+          "1280x800: 搜索结果数量同步更新",
+        );
+        check(filtered.tileArt > 0, "1280x800: 搜索结果保留示例牌图");
+      }
+      if (SCREENSHOT_DIR) {
+        const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+        await writeFile(
+          join(SCREENSHOT_DIR, "fan-guide-search-1280x800.png"),
+          Buffer.from(shot.data, "base64"),
+        );
+      }
+    }
+    await clickSelector(cdp, '[data-action="close-fan-guide"]');
+    const fanGuideClosed = await waitFor(
+      cdp.evaluate,
+      `!document.querySelector('[data-testid="fan-guide"]')`,
+      3000,
+    );
+    check(Boolean(fanGuideClosed), `${viewport.label}: 图鉴可以关闭`);
+    const restoredOverflow = await waitFor(
+      cdp.evaluate,
+      `document.body.style.overflow === ""`,
+      2000,
+    );
+    check(Boolean(restoredOverflow), `${viewport.label}: 关闭图鉴后恢复背景滚动`);
   }
 
   section("出牌飞出与牌河分区");

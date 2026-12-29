@@ -25,6 +25,9 @@ export interface WallStats {
  * 牌墙数量口径：每 2 张组成一摞，俯视只画一层；每抓 2 张少一摞。
  * 如果实际摞数超过两侧容量，只绘制容量上限，多出的摞隐藏；
  * 等剩余牌降到容量以内，恢复按实际摞数显示。
+ *
+ * 两侧不完全同步减少：先依次抓空第一组（横屏左侧、竖屏上方），
+ * 第一组为 0 后再减少第二组（横屏右侧、竖屏下方）。
  */
 export function wallStats(
   remaining: number,
@@ -32,7 +35,8 @@ export function wallStats(
 ): WallStats {
   const stacks = Math.ceil(Math.max(0, remaining) / 2);
   const displayed = Math.min(stacks, capacity * 2);
-  const sideA = Math.ceil(displayed / 2);
+  const sideA = Math.min(Math.max(stacks - capacity, 0), capacity);
+  const sideB = Math.min(stacks, capacity);
   return {
     total: TOTAL_TILES,
     drawn: TOTAL_TILES - remaining,
@@ -40,7 +44,7 @@ export function wallStats(
     stacks,
     displayed,
     sideA,
-    sideB: displayed - sideA,
+    sideB,
     hidden: stacks - displayed,
   };
 }

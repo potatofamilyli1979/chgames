@@ -38,13 +38,22 @@ describe("牌墙真实计数与两侧显示截断", () => {
     expect(wallStats(0).drawn).toBe(144);
   });
 
-  it("剩 78 张 = 39 摞，一侧 20 摞、一侧 19 摞", () => {
+  it("剩 78 张 = 39 摞，第一组先减到 19 摞，第二组保持 20 摞", () => {
     const stats = wallStats(78);
     expect(stats.stacks).toBe(39);
     expect(stats.displayed).toBe(39);
-    expect(stats.sideA).toBe(20);
-    expect(stats.sideB).toBe(19);
+    expect(stats.sideA).toBe(19);
+    expect(stats.sideB).toBe(20);
     expect(stats.hidden).toBe(0);
+  });
+
+  it("牌墙先从一组抓到空，再开始减少另一组", () => {
+    expect(wallStats(80)).toMatchObject({ sideA: 20, sideB: 20 });
+    expect(wallStats(78)).toMatchObject({ sideA: 19, sideB: 20 });
+    expect(wallStats(42)).toMatchObject({ sideA: 1, sideB: 20 });
+    expect(wallStats(40)).toMatchObject({ sideA: 0, sideB: 20 });
+    expect(wallStats(38)).toMatchObject({ sideA: 0, sideB: 19 });
+    expect(wallStats(2)).toMatchObject({ sideA: 0, sideB: 1 });
   });
 
   it("超过 40 摞时每侧最多显示 20 摞，超出部分隐藏", () => {
@@ -75,8 +84,8 @@ describe("牌墙真实计数与两侧显示截断", () => {
     const small = wallStats(13, 4);
     expect(small.stacks).toBe(7);
     expect(small.displayed).toBe(7);
-    expect(small.sideA).toBe(4);
-    expect(small.sideB).toBe(3);
+    expect(small.sideA).toBe(3);
+    expect(small.sideB).toBe(4);
     expect(small.hidden).toBe(0);
   });
 });

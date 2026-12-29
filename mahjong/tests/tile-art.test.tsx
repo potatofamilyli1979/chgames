@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { createTileSet } from "../src/core/tiles";
+import { createTileSet, type TileId } from "../src/core/tiles";
 import { TileArt } from "../src/ui/TileArt";
 
 describe("标准麻将牌面", () => {
@@ -52,12 +52,51 @@ describe("标准麻将牌面", () => {
 
   it("八条上 W 下 M，而不是把上下两个图案对调", () => {
     const eight = renderToStaticMarkup(<TileArt tile="8s" />);
-    // W 在上：外竹中心 y=23.5，斜竹中心 y=25（斜竹偏低）；M 在下：外竹中心 y=53.5，
-    // 斜竹中心 y=52（斜竹偏高）。两个图案互为上下颠倒。
-    expect(eight).toContain("translate(17 23.5)");
-    expect(eight).toContain("translate(17 53.5)");
-    expect(eight).toContain("translate(23.5 25)");
-    expect(eight).toContain("translate(23.5 52)");
+    // W 在上：竖竹中心 y=22，斜竹中心 y=23.5（斜竹偏低）；M 在下：竖竹中心 y=58，
+    // 斜竹中心 y=56.5（斜竹偏高）。两个图案互为上下颠倒。
+    expect(eight).toContain("translate(17 22)");
+    expect(eight).toContain("translate(17 58)");
+    expect(eight).toContain("translate(23.5 23.5)");
+    expect(eight).toContain("translate(23.5 56.5)");
+  });
+
+  it("2–6、8 条竹节等高，7、9 条同高且单节略短", () => {
+    const stickHeight = (tile: string) => {
+      const html = renderToStaticMarkup(<TileArt tile={tile as TileId} />);
+      const sticks = [
+        ...html.matchAll(
+          /data-bamboo-length="([\d.]+)" data-bamboo-angle="([-\d.]+)" data-bamboo-y="([-\d.]+)"/g,
+        ),
+      ]
+        .map((match) => ({
+          length: Number(match[1]),
+          angle: Number(match[2]),
+          y: Number(match[3]),
+        }))
+        .filter((stick) => Math.abs(stick.angle) < 0.01);
+      expect(sticks.length).toBeGreaterThan(0);
+      const top = Math.min(...sticks.map((stick) => stick.y - stick.length / 2));
+      const bottom = Math.max(...sticks.map((stick) => stick.y + stick.length / 2));
+      return {
+        top,
+        bottom,
+        height: bottom - top,
+        lengths: [...new Set(sticks.map((stick) => stick.length))],
+      };
+    };
+
+    for (const tile of ["2s", "3s", "4s", "5s", "6s", "8s"]) {
+      const metrics = stickHeight(tile);
+      expect(metrics.top).toBeCloseTo(10);
+      expect(metrics.bottom).toBeCloseTo(70);
+      expect(metrics.lengths).toEqual([24]);
+    }
+    for (const tile of ["7s", "9s"]) {
+      const metrics = stickHeight(tile);
+      expect(metrics.top).toBeCloseTo(7);
+      expect(metrics.bottom).toBeCloseTo(73);
+      expect(metrics.lengths).toEqual([18]);
+    }
   });
 
   it("花牌显示编号和植物纹样，并在语义标记中保留花名", () => {

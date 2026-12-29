@@ -197,7 +197,12 @@ function BambooStick({
   width?: number;
 }) {
   return (
-    <g transform={`translate(${x} ${y}) rotate(${angle})`}>
+    <g
+      transform={`translate(${x} ${y}) rotate(${angle})`}
+      data-bamboo-length={length.toFixed(2)}
+      data-bamboo-angle={angle.toFixed(2)}
+      data-bamboo-y={y.toFixed(2)}
+    >
       <path
         d={bambooPath(length, width)}
         fill="none"
@@ -334,7 +339,7 @@ function Bird() {
  * （斜竹中心偏上）。八条应为上 W、下 M。
  */
 function MGlyph({ top, inverted = false }: { top: number; inverted?: boolean }) {
-  const bottom = top + 21;
+  const bottom = top + 24;
   const diagonalBase = inverted ? top : bottom;
   const peak = inverted ? bottom - 3 : top + 3;
   return (
@@ -360,30 +365,30 @@ function Sticks({ rank }: { rank: number }) {
   if (rank === 3) {
     return (
       <>
-        <BambooStick x={30} y={18} length={20} color={GREEN} />
-        <BambooStick x={19} y={55} length={22} color={GREEN} />
-        <BambooStick x={41} y={55} length={22} color={GREEN} />
+        <BambooStick x={30} y={22} length={24} color={GREEN} />
+        <BambooStick x={19} y={58} length={24} color={GREEN} />
+        <BambooStick x={41} y={58} length={24} color={GREEN} />
       </>
     );
   }
   if (rank === 4) {
     return (
       <>
-        <BambooStick x={19} y={24} length={22} color={GREEN} />
-        <BambooStick x={41} y={24} length={22} color={GREEN} />
-        <BambooStick x={19} y={56} length={22} color={GREEN} />
-        <BambooStick x={41} y={56} length={22} color={GREEN} />
+        <BambooStick x={19} y={22} length={24} color={GREEN} />
+        <BambooStick x={41} y={22} length={24} color={GREEN} />
+        <BambooStick x={19} y={58} length={24} color={GREEN} />
+        <BambooStick x={41} y={58} length={24} color={GREEN} />
       </>
     );
   }
   if (rank === 5) {
     return (
       <>
-        <BambooStick x={18} y={20} length={20} color={GREEN} />
-        <BambooStick x={42} y={20} length={20} color={GREEN} />
+        <BambooStick x={18} y={22} length={24} color={GREEN} />
+        <BambooStick x={42} y={22} length={24} color={GREEN} />
         <BambooStick x={30} y={40} length={24} color={RED} />
-        <BambooStick x={18} y={61} length={20} color={GREEN} />
-        <BambooStick x={42} y={61} length={20} color={GREEN} />
+        <BambooStick x={18} y={58} length={24} color={GREEN} />
+        <BambooStick x={42} y={58} length={24} color={GREEN} />
       </>
     );
   }
@@ -391,10 +396,10 @@ function Sticks({ rank }: { rank: number }) {
     return (
       <>
         {[15, 30, 45].map((x) => (
-          <BambooStick key={`top-${x}`} x={x} y={26} length={22} color={GREEN} />
+          <BambooStick key={`top-${x}`} x={x} y={22} length={24} color={GREEN} />
         ))}
         {[15, 30, 45].map((x) => (
-          <BambooStick key={`bottom-${x}`} x={x} y={57} length={22} color={GREEN} />
+          <BambooStick key={`bottom-${x}`} x={x} y={58} length={24} color={GREEN} />
         ))}
       </>
     );
@@ -402,13 +407,13 @@ function Sticks({ rank }: { rank: number }) {
   if (rank === 7) {
     return (
       <>
-        <BambooStick x={30} y={12} length={14} color={RED} width={2.8} />
+        <BambooStick x={30} y={16} length={18} color={RED} width={2.8} />
         {[16, 30, 44].map((x) => (
           <BambooStick
             key={`mid-${x}`}
             x={x}
-            y={38}
-            length={19}
+            y={40}
+            length={18}
             color={x === 30 ? BLUE : GREEN}
             width={2.9}
           />
@@ -417,8 +422,8 @@ function Sticks({ rank }: { rank: number }) {
           <BambooStick
             key={`low-${x}`}
             x={x}
-            y={63}
-            length={19}
+            y={64}
+            length={18}
             color={x === 30 ? BLUE : GREEN}
             width={2.9}
           />
@@ -429,8 +434,8 @@ function Sticks({ rank }: { rank: number }) {
   if (rank === 8) {
     return (
       <>
-        <MGlyph top={13} />
-        <MGlyph top={43} inverted />
+        <MGlyph top={10} />
+        <MGlyph top={46} inverted />
       </>
     );
   }

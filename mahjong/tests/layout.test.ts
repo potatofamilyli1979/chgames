@@ -117,12 +117,19 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).toContain(".mj-river .mj-tile");
     // 牌河/副露与手牌共用同一牌面宽度。
     expect(css).toContain("--face-w: clamp(");
-    // 机器手牌/牌墙共享尺寸，竖屏侧家头像跟随手牌。
+    // 机器手牌尺寸、牌墙短边与比例，竖屏侧家头像跟随手牌。
     expect(css).toContain("--bot-long");
     expect(css).toContain("--bot-short");
     expect(css).toContain("--side-count");
     expect(css).toContain("width: var(--bot-long)");
     expect(css).toContain("width: var(--bot-short)");
+    // 牌墙短边沿用机器手牌尺寸，长边按牌面比例计算，只改比例不改容量。
+    expect(css).toContain("--wall-long");
+    expect(css).toContain("width: var(--wall-long)");
+    expect(css).toContain("height: var(--wall-long)");
+    expect(css).toContain("calc(var(--bot-short) * 78 / 54)");
+    expect(css).toContain("calc(var(--bot-short) * 34 / 24)");
+    expect(css).toContain("calc(var(--bot-short) * 25 / 18)");
     // 三家电脑的牌河必须绝对定位到各自方向，不能堆在普通文档流里。
     expect(css).toMatch(/\.mj-zone--top \.mj-river \{\s*position: absolute;/);
     expect(css).toMatch(
@@ -199,7 +206,9 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(modals).toContain("发现未完成的对局");
     expect(modals).toContain("aria-label=\"电脑难度\"");
     expect(modals).toContain("DIFFICULTY_OPTIONS");
-    expect(app).toContain("牌谱");
+    expect(app).toContain("番种图鉴");
+    expect(app).toContain("FanGuide");
+    expect(app).not.toContain("toggle-log");
     expect(app).toContain("data-action=\"hu\"");
     expect(app).toContain("data-action=\"discard\"");
     expect(modals).toContain("番种明细");

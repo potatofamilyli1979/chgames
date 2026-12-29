@@ -6,7 +6,7 @@ import {
   tableMetricsFor,
 } from "../src/ui/tableMetrics";
 
-describe("机器手牌与牌墙的共享尺寸", () => {
+describe("机器手牌与牌墙的布局尺寸", () => {
   it("横屏 1280×800：对家手牌 14 张长边约 58.6px，牌墙每侧最多 20 摞", () => {
     const metrics = tableMetricsFor(1280, 800);
     expect(metrics.orientation).toBe("landscape");

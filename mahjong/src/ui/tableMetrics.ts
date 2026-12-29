@@ -27,14 +27,14 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * 机器手牌与牌墙共用的尺寸。
+ * 机器手牌与牌墙的布局尺寸。
  *
  * 对家手牌一排最多 14 张，所以按 14 张牌与 13 个间距计算单张长边：
  * - 横屏宽屏：min(860px, 100vw - 420px)，间距 3px，长边上限 60px；
  * - 矮横屏：min(860px, 100vw - 150px)，间距 1px，长边上限 26px；
  * - 竖屏：min(420px, 100vw - 60px)，间距 1px，长边上限 26px。
- * 牌墙牌与对家手牌同尺寸；竖屏时旋转 90° 后按短边相接排成上下两排。
- * 牌墙放不下时减少显示摞数，不缩小牌。
+ * 牌墙短边沿用对家手牌短边，长边在 CSS 中按牌面比例计算；尺寸可与手牌不同。
+ * 竖屏时旋转 90° 后按短边相接排成上下两排；牌墙放不下时减少显示摞数，不缩小牌。
  */
 export function tableMetricsFor(width: number, height: number): TableMetrics {
   const portrait = height >= width;

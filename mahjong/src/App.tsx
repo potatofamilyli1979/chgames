@@ -15,7 +15,7 @@ import {
   discardTile,
   getHumanSeat,
   getSelfKongOptions,
-  getSelfWin,
+  getSelfWinEvaluation,
   resetToNewGame,
   respondHuman,
 } from "./core/game";
@@ -30,6 +30,7 @@ import { SeatPanel } from "./ui/SeatPanel";
 import { TableWall, wallStats } from "./ui/TableWall";
 import { TableIntro } from "./ui/TableIntro";
 import { effectFromLog, type EffectSignal } from "./ui/effects";
+import { FanGuide } from "./ui/FanGuide";
 import { useTableMetrics } from "./ui/tableMetrics";
 import {
   HandTileButton,
@@ -76,9 +77,9 @@ export default function App() {
   const [difficulty, setDifficulty] = useState<Difficulty>(() => loadDifficulty());
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(() => loadAudioSettings());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [fanGuideOpen, setFanGuideOpen] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
   const [selectedTile, setSelectedTile] = useState<TileId | null>(null);
-  const [showLog, setShowLog] = useState(false);
   const [intro, setIntro] = useState(false);
   const [effect, setEffect] = useState<TableEffect | null>(null);
   const [resultReady, setResultReady] = useState(false);
@@ -109,7 +110,7 @@ export default function App() {
     saveAudioSettings(audioSettings);
   }, [audioSettings]);
 
-  // 只对“本帧新增的日志”播放声音和识别动作特效，重载存档/回大厅不重播整个牌谱。
+  // 只对“本帧新增的日志”播放声音和识别动作特效，重载存档/回大厅不重播整个日志。
   useEffect(() => {
     if (!state) return;
     const lastId = state.log[state.log.length - 1]?.id ?? 0;
@@ -159,7 +160,16 @@ export default function App() {
 
   // 给电脑留出可见的思考间隔；开局掷骰/发牌期间暂停行动。
   useEffect(() => {
-    if (!state || intro || state.phase !== "discard" || state.pending || state.result) return;
+    if (
+      !state ||
+      intro ||
+      fanGuideOpen ||
+      state.phase !== "discard" ||
+      state.pending ||
+      state.result
+    ) {
+      return;
+    }
     const player = state.players[state.current];
     if (!player || player.isHuman) return;
     const timer = window.setTimeout(() => {
@@ -170,7 +180,7 @@ export default function App() {
       });
     }, AI_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [state, intro]);
+  }, [state, intro, fanGuideOpen]);
 
   useEffect(() => {
     setSelectedTile(null);
@@ -180,6 +190,7 @@ export default function App() {
     intro ||
       resumePrompt ||
       settingsOpen ||
+      fanGuideOpen ||
       confirmNew ||
       (state && state.phase === "ended" && state.result),
   );
@@ -195,14 +206,15 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (settingsOpen) setSettingsOpen(false);
+        if (fanGuideOpen) setFanGuideOpen(false);
+        else if (settingsOpen) setSettingsOpen(false);
         else if (confirmNew) setConfirmNew(false);
         else if (intro) setIntro(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [settingsOpen, confirmNew, intro]);
+  }, [fanGuideOpen, settingsOpen, confirmNew, intro]);
 
   const humanSeat = state ? getHumanSeat(state) : null;
   const human = state && humanSeat !== null ? state.players[humanSeat] : null;
@@ -222,10 +234,14 @@ export default function App() {
       !state.result,
   );
   const pending = state?.pending ?? null;
-  const selfWin = useMemo(
-    () => (state && humanTurn && humanSeat !== null ? getSelfWin(state, humanSeat) : null),
+  const selfWinEvaluation = useMemo(
+    () =>
+      state && humanTurn && humanSeat !== null
+        ? getSelfWinEvaluation(state, humanSeat)
+        : null,
     [state, humanTurn, humanSeat],
   );
+  const selfWin = selfWinEvaluation?.canWin ? selfWinEvaluation : null;
   const selfKongs = useMemo(
     () => (state && humanTurn && humanSeat !== null ? getSelfKongOptions(state, humanSeat) : []),
     [state, humanTurn, humanSeat],
@@ -271,7 +287,6 @@ export default function App() {
     setResumePrompt(null);
     setConfirmNew(false);
     setSelectedTile(null);
-    setShowLog(false);
     setEffect(null);
     setResultReady(false);
     setIntro(true);
@@ -296,7 +311,6 @@ export default function App() {
     tingHandKey.current = null;
     setState(next);
     setSelectedTile(null);
-    setShowLog(false);
     setEffect(null);
     setResultReady(false);
     setIntro(true);
@@ -421,11 +435,10 @@ export default function App() {
           <button
             type="button"
             className="mj-btn mj-btn--small"
-            aria-expanded={showLog}
-            onClick={() => setShowLog((value) => !value)}
-            data-action="toggle-log"
+            onClick={() => setFanGuideOpen(true)}
+            data-action="fan-guide"
           >
-            {showLog ? "收起牌谱" : "牌谱"}
+            番种图鉴
           </button>
           <button
             type="button"
@@ -600,6 +613,19 @@ export default function App() {
                       {selfWin && (
                         <span className="mj-actions__hint">也可以不胡，继续打牌</span>
                       )}
+                      {selfWinEvaluation?.shapeValid && !selfWinEvaluation.canWin && (
+                        <span
+                          className="mj-actions__hint mj-actions__fan-hint"
+                          data-testid="fan-hint"
+                        >
+                          牌型已成和：起和番 {selfWinEvaluation.nonFlowerFan}，需 8 番
+                          {selfWinEvaluation.flowerCount > 0
+                            ? `（花牌另加 ${
+                                selfWinEvaluation.totalFan - selfWinEvaluation.nonFlowerFan
+                              } 番，合计 ${selfWinEvaluation.totalFan} 番）`
+                            : ""}
+                        </span>
+                      )}
                     </>
                   ) : !state.result ? (
                     <span className="mj-thinking">
@@ -640,20 +666,6 @@ export default function App() {
             )}
           </div>
 
-          {showLog && (
-            <section className="mj-log" aria-label="最近牌谱">
-              <ol>
-                {state.log
-                  .slice(-12)
-                  .reverse()
-                  .map((entry) => (
-                    <li key={entry.id} className={`mj-log__${entry.tone ?? "normal"}`}>
-                      {entry.text}
-                    </li>
-                  ))}
-              </ol>
-            </section>
-          )}
         </main>
       ) : (
         <main className="mj-main mj-main--loading">
@@ -703,6 +715,7 @@ export default function App() {
       {resultReady && state?.phase === "ended" && state.result && (
         <ResultModal state={state} onNext={nextHand} onReset={startNewGame} />
       )}
+      {fanGuideOpen && <FanGuide onClose={() => setFanGuideOpen(false)} />}
     </div>
   );
 }

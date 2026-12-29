@@ -1013,6 +1013,10 @@ a {
   font-size: 10px;
 }
 
+.mj-actions__fan-hint {
+  color: var(--gold-strong);
+}
+
 .mj-thinking {
   color: var(--muted);
   font-size: 12px;
@@ -2896,9 +2900,11 @@ body {
   --stand-blue-2: #2c7fbf;
   /* 手牌与亮出的牌（牌河/副露）共用同一宽度：14 张手牌塞满可用空间时的尺寸。 */
   --face-w: clamp(28px, calc((min(840px, 100vw - 420px) - 43px) / 14), 54px);
-  /* 机器玩家手牌与牌墙共用尺寸；竖屏/矮横屏会覆盖这里，运行时由 JS 同步精确值。 */
+  /* 机器玩家手牌尺寸，牌墙短边沿用；竖屏/矮横屏会覆盖这里，运行时由 JS 同步精确值。 */
   --bot-long: clamp(8px, calc((min(860px, 100vw - 420px) - 39px) / 14), 60px);
   --bot-short: calc(var(--bot-long) * 28 / 60);
+  /* 牌墙短边沿用机器手牌，长边按牌面比例计算；尺寸可与手牌不同，比例一致。 */
+  --wall-long: calc(var(--bot-short) * 78 / 54);
   position: relative;
   width: 100%;
   height: var(--dvh);
@@ -3390,7 +3396,7 @@ body {
 
 .mj-wall-stack {
   display: block;
-  width: var(--bot-long);
+  width: var(--wall-long);
   height: var(--bot-short);
   flex: 0 0 auto;
   border: 1px solid rgba(255, 255, 255, 0.74);
@@ -3567,6 +3573,7 @@ body {
     --face-w: clamp(18px, calc((100vw - 44px) / 14), 24px);
     --bot-long: clamp(8px, calc((min(420px, 100vw - 60px) - 13px) / 14), 26px);
     --bot-short: calc(var(--bot-long) * 28 / 60);
+    --wall-long: calc(var(--bot-short) * 34 / 24);
   }
 
   .mj-topbar {
@@ -3628,7 +3635,7 @@ body {
 
   .mj-wall-stack {
     width: var(--bot-short);
-    height: var(--bot-long);
+    height: var(--wall-long);
     background:
       repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0 1px, transparent 1px 5px),
       linear-gradient(180deg, #5cb6f0, #2c7fbf 72%, #2679b5);
@@ -4026,6 +4033,7 @@ body {
     --face-w: 24px;
     --bot-long: clamp(8px, calc((min(860px, 100vw - 150px) - 13px) / 14), 26px);
     --bot-short: calc(var(--bot-long) * 28 / 60);
+    --wall-long: calc(var(--bot-short) * 34 / 24);
   }
 
   .mj-zone--top .mj-standing {
@@ -4418,6 +4426,7 @@ body {
 
 @media (orientation: landscape) and (max-height: 360px) {
   .mj-table {
+    --wall-long: calc(var(--bot-short) * 25 / 18);
     --river-w: 18px;
     --river-h: 25px;
     --river-gap: 1px;
@@ -4456,5 +4465,371 @@ body {
     --river-human-bottom: calc(100% - 308px);
     --river-side-top: 150px;
     --river-side-bottom: calc(100% - 308px);
+  }
+}
+
+/* 成和但不足八番的提示：即使矮横屏默认隐藏操作栏提示，也要显示出来。 */
+.mj-own > .mj-actions .mj-actions__fan-hint {
+  display: inline;
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--gold-strong);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* ============================================================
+   番种图鉴：全屏独立界面，按分值分组展示 81 个官方番种
+   ============================================================ */
+.mj-fanbook {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  height: var(--dvh);
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background:
+    radial-gradient(circle at 15% 8%, rgba(46, 112, 82, 0.24), transparent 36%),
+    radial-gradient(circle at 88% 92%, rgba(85, 59, 23, 0.24), transparent 42%),
+    linear-gradient(165deg, #0a221c 0%, #061712 52%, #07130f 100%);
+  overflow: hidden;
+}
+
+.mj-fanbook__inner {
+  width: min(1220px, 100%);
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.mj-fanbook__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+
+.mj-fanbook__header h2 {
+  margin: 0;
+  color: var(--gold-strong);
+  font-family: "Noto Serif CJK SC", "Songti SC", "STSong", serif;
+  font-size: clamp(24px, 3.2vw, 34px);
+  letter-spacing: 0.08em;
+}
+
+.mj-fanbook__lead {
+  max-width: 820px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.mj-fanbook__header > .mj-btn {
+  flex: 0 0 auto;
+}
+
+.mj-fanbook__tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.mj-fanbook__search {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--panel-line);
+  border-radius: 999px;
+  outline: none;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.mj-fanbook__search::placeholder {
+  color: var(--faint);
+}
+
+.mj-fanbook__search:focus-visible {
+  border-color: var(--gold-strong);
+  box-shadow: 0 0 0 2px rgba(240, 210, 138, 0.18);
+}
+
+.mj-fanbook__count {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.mj-fanbook__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-gutter: stable;
+}
+
+.mj-fanbook__score-group {
+  margin-top: 18px;
+}
+
+.mj-fanbook__score-group:first-child {
+  margin-top: 0;
+}
+
+.mj-fanbook__score-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-bottom: 5px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(216, 181, 107, 0.18);
+}
+
+.mj-fanbook__score-head h3 {
+  margin: 0;
+  color: var(--gold-strong);
+  font-family: "Noto Serif CJK SC", "Songti SC", "STSong", serif;
+  font-size: 17px;
+  letter-spacing: 0.06em;
+}
+
+.mj-fanbook__score-head span {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.mj-fanbook__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.mj-fanbook__card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(216, 181, 107, 0.22);
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(83, 135, 106, 0.1), transparent 46%),
+    rgba(10, 33, 27, 0.78);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+}
+
+.mj-fanbook__card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mj-fanbook__card-head h3 {
+  margin: 0;
+  color: var(--gold-strong);
+  font-family: "Noto Serif CJK SC", "Songti SC", "STSong", serif;
+  font-size: 19px;
+  letter-spacing: 0.05em;
+}
+
+.mj-fanbook__score-badge {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border: 1px solid rgba(216, 181, 107, 0.3);
+  border-radius: 999px;
+  color: var(--gold);
+  background: rgba(0, 0, 0, 0.18);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.mj-fanbook__desc {
+  margin: 8px 0 0;
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.mj-fanbook__example {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 9px;
+  border: 1px solid rgba(216, 181, 107, 0.14);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.mj-fanbook__conditions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mj-fanbook__conditions-label {
+  margin-right: 2px;
+  color: var(--faint);
+  font-size: 10px;
+}
+
+.mj-fanbook__tag {
+  padding: 1px 6px;
+  border: 1px solid rgba(216, 181, 107, 0.18);
+  border-radius: 999px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.mj-fanbook__examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: flex-start;
+}
+
+.mj-fanbook__group {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mj-fanbook__group-label {
+  flex: 0 0 auto;
+  padding-top: 2px;
+  color: var(--faint);
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.mj-fanbook__tiles {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mj-fanbook__tile-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.mj-fanbook .mj-tile {
+  --tile-w: clamp(17px, 2.1vw, 23px);
+  border-radius: 3px;
+  padding: 1px;
+}
+
+.mj-fanbook .mj-tile.is-fan-win {
+  outline: 2px solid var(--gold-strong);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px rgba(240, 210, 138, 0.16);
+}
+
+.mj-fanbook__win-mark {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 1;
+  display: grid;
+  width: 15px;
+  height: 15px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--gold-strong);
+  color: #251a08;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.mj-fanbook__empty {
+  margin: 28px 0;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .mj-fanbook {
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+
+  .mj-fanbook__inner {
+    gap: 8px;
+  }
+
+  .mj-fanbook__header {
+    align-items: flex-start;
+  }
+
+  .mj-fanbook__header h2 {
+    font-size: 25px;
+  }
+
+  .mj-fanbook__lead {
+    display: none;
+  }
+
+  .mj-fanbook__search {
+    min-height: 36px;
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+
+  .mj-fanbook__count {
+    font-size: 10px;
+  }
+
+  .mj-fanbook__score-group {
+    margin-top: 14px;
+  }
+
+  .mj-fanbook__grid {
+    gap: 9px;
+  }
+
+  .mj-fanbook__card {
+    padding: 12px;
+    border-radius: 12px;
+  }
+
+  .mj-fanbook__card-head h3 {
+    font-size: 18px;
+  }
+
+  .mj-fanbook__desc {
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 560px) {
+  .mj-fanbook__lead {
+    display: none;
+  }
+
+  .mj-fanbook__inner {
+    gap: 6px;
+  }
+
+  .mj-fanbook__score-group {
+    margin-top: 12px;
   }
 }

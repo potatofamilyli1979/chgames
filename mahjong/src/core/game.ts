@@ -279,7 +279,8 @@ function evaluateClaimWin(
   return evaluateWin(state, seat, [...player.hand, tile], tile, flags);
 }
 
-export function getSelfWin(
+/** 返回自摸牌型的完整计番结果，即使未达到 8 番起和线。 */
+export function getSelfWinEvaluation(
   state: GameState,
   seat: number = state.current,
 ): FanEvaluation | null {
@@ -295,8 +296,15 @@ export function getSelfWin(
     kongReplacement: state.drawInfo?.kongReplacement ?? false,
     robbedKong: false,
   };
-  const evaluation = evaluateWin(state, player.seat, player.hand, state.drawnTile, flags);
-  return evaluation.canWin ? evaluation : null;
+  return evaluateWin(state, player.seat, player.hand, state.drawnTile, flags);
+}
+
+export function getSelfWin(
+  state: GameState,
+  seat: number = state.current,
+): FanEvaluation | null {
+  const evaluation = getSelfWinEvaluation(state, seat);
+  return evaluation?.canWin ? evaluation : null;
 }
 
 export function getSelfKongOptions(
