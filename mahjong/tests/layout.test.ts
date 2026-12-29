@@ -203,6 +203,15 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).toContain(".mj-zone--left");
     expect(css).toContain(".mj-zone--right");
     expect(css).toContain(".mj-player-chip");
+    expect(app).toContain("effectPosition ? `mj-effect--${effectPosition}`");
+    const rightEffect = css.match(/\.mj-effect--right\s*\{([^}]+)\}/)?.[1] ?? "";
+    const leftEffect = css.match(/\.mj-effect--left\s*\{([^}]+)\}/)?.[1] ?? "";
+    expect(rightEffect).toContain("right: 14%");
+    expect(rightEffect).toContain("left: auto");
+    expect(rightEffect).toContain("align-items: flex-end");
+    expect(leftEffect).toContain("left: 14%");
+    expect(leftEffect).toContain("right: auto");
+    expect(leftEffect).toContain("align-items: flex-start");
     expect(css).toContain(".mj-wall-group");
     expect(css).toContain(".mj-center-mark");
     expect(css).toContain(".mj-own");

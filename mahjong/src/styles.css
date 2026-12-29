@@ -1338,9 +1338,9 @@ a {
 
 .mj-effect--right {
   top: 38%;
-  left: 14%;
-  right: auto;
-  align-items: flex-start;
+  right: 14%;
+  left: auto;
+  align-items: flex-end;
 }
 
 .mj-effect--bottom {
@@ -1349,9 +1349,9 @@ a {
 
 .mj-effect--left {
   top: 38%;
-  right: 14%;
-  left: auto;
-  align-items: flex-end;
+  left: 14%;
+  right: auto;
+  align-items: flex-start;
 }
 
 .mj-effect--center {
