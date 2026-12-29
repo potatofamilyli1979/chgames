@@ -1017,12 +1017,6 @@ a {
   color: var(--gold-strong);
 }
 
-.mj-thinking {
-  color: var(--muted);
-  font-size: 12px;
-  padding: 8px 2px;
-}
-
 .mj-log {
   padding: 8px 14px;
   border: 1px solid rgba(216, 181, 107, 0.16);
@@ -3493,12 +3487,6 @@ body {
   text-align: center;
 }
 
-.mj-own .mj-thinking {
-  color: var(--muted);
-  font-size: 12px;
-  padding: 6px 2px;
-}
-
 /* 顶部安全区与竖向布局会在下方继续覆盖。 */
 
 /* ============================================================
@@ -4843,8 +4831,7 @@ body {
 }
 
 .mj-actions__title,
-.mj-actions__hint,
-.mj-actions .mj-thinking {
+.mj-actions__hint {
   max-width: 100%;
   padding: 4px 12px;
   border: 1px solid rgba(142, 203, 241, 0.38);
@@ -4865,8 +4852,7 @@ body {
   color: var(--gold-strong);
 }
 
-.mj-own .mj-actions__title,
-.mj-own .mj-thinking {
+.mj-own .mj-actions__title {
   color: #f4eedf;
 }
 
@@ -4979,10 +4965,6 @@ body {
   .mj-own > .mj-actions .mj-actions__hint,
   .mj-own > .mj-actions .mj-actions__fan-hint {
     font-size: 11px;
-  }
-
-  .mj-own .mj-thinking {
-    font-size: 13px;
   }
 
   .mj-player-chip__name {

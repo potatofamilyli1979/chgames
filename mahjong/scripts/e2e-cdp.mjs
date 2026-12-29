@@ -7,6 +7,7 @@
  * - 开局先掷两枚骰子、按点数起牌，再播放 53 张发牌动画；
  * - 整场第 1 局按“你 → 下家 → 对家 → 上家”播放四位角色的开场白，真实点击后开始发声；
  * - 出牌、吃碰杠、自摸/点和/抢杠和/流局按角色语音播报，人类过牌也播报；
+ * - 每个动作至少间隔 1 秒，并等待当前牌桌语音播完再继续下一个动作；
  * - 操作栏的“谁打出什么牌”、起和番提示和吃碰杠过按钮使用不透明底色；
  * - 俯视牌桌：对家立牌在上、上家/下家在左右，四家头像与各自牌河，牌面为万/筒/条/字牌 SVG；
  * - 打牌飞出、抓牌从牌墙飞入；电脑出牌后人类可以碰时，牌先落牌河，再飞到人类副露区；
@@ -292,7 +293,13 @@ async function beginMotionRecording(cdp) {
       if (last && last.kind === kind && last.clones.join(",") === clones.join(",")) {
         return;
       }
-      records.push({ kind, clones });
+      const voice = document.querySelector('audio[data-mahjong-voice="table"]');
+      records.push({
+        kind,
+        clones,
+        time: performance.now(),
+        voicePaused: voice ? voice.paused : null,
+      });
     };
     const observer = new MutationObserver(record);
     observer.observe(layer, {
@@ -1663,6 +1670,12 @@ async function main() {
     await waitSelectorEnabled(cdp, '[data-action="discard"]');
     await beginMotionRecording(cdp);
     await mouseClickSelector(cdp, '[data-action="discard"]');
+    const discardFlying = await waitForMotionClone(cdp, "discard", 1200);
+    check(Boolean(discardFlying), "打出的牌先从手牌飞向牌河");
+    if (SCREENSHOT_DIR && discardFlying) {
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(SCREENSHOT_DIR, "discard-fly.png"), Buffer.from(shot.data, "base64"));
+    }
     const discardVoice = await waitFor(
       cdp.evaluate,
       `(() => {
@@ -1685,12 +1698,6 @@ async function main() {
         discardVoice.paused === false,
       "真实出牌后按人类角色语音整词播报“九条”",
     );
-    const discardFlying = await waitForMotionClone(cdp, "discard", 1200);
-    check(Boolean(discardFlying), "打出的牌先从手牌飞向牌河");
-    if (SCREENSHOT_DIR && discardFlying) {
-      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
-      await writeFile(join(SCREENSHOT_DIR, "discard-fly.png"), Buffer.from(shot.data, "base64"));
-    }
     await waitMotionIdle(cdp, 5000);
     const discardLanded = await waitFor(
       cdp.evaluate,
@@ -1705,7 +1712,8 @@ async function main() {
       discardLanded?.tile === "9s",
       "打出的牌最终落在自己方向的牌河",
     );
-    const motion = summarizeMotions(await readMotionRecords(cdp));
+    const motionRecords = await readMotionRecords(cdp);
+    const motion = summarizeMotions(motionRecords);
     check(
       motion.kinds[0] === "discard" && motion.kinds[1] === "draw",
       "出牌后紧接着播放下一家从牌墙抓牌的动画",
@@ -1713,6 +1721,17 @@ async function main() {
     check(
       motion.clones.includes("discard") && motion.clones.includes("draw"),
       "出牌与抓牌都有可见飞行",
+    );
+    const discardRecord = motionRecords.find((record) => record.kind === "discard");
+    const drawRecord = motionRecords.find((record) => record.kind === "draw");
+    check(
+      Boolean(discardRecord && drawRecord) &&
+        drawRecord.time - discardRecord.time >= 950,
+      "出牌到下一家抓牌至少间隔一秒",
+    );
+    check(
+      Boolean(drawRecord) && drawRecord.voicePaused === true,
+      "抓牌动作已等待出牌语音播完",
     );
     await stopMotionRecording(cdp);
   }

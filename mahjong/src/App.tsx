@@ -54,8 +54,10 @@ import {
 
 const AI_DELAY_MS = 320;
 const EFFECT_MS = 1500;
-/** 两个动作步骤之间留出一小段时间，让落桌/翻面后的最后一步先被看见。 */
-const MOTION_GAP_MS = 150;
+/** 牌桌动作的最小节奏间隔；实际还会等当前牌桌语音播完才继续。 */
+const ACTION_INTERVAL_MS = 1000;
+const TABLE_VOICE_WAIT_LIMIT_MS = 6000;
+const TABLE_VOICE_POLL_MS = 50;
 
 interface TableEffect extends EffectSignal {
   id: number;
@@ -67,6 +69,10 @@ function makeSeed(): number {
 
 function offsetSeat(seat: Seat, offset: number): Seat {
   return (((seat + offset) % 4) + 4) % 4 as Seat;
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
 function actionForOption(option: {
@@ -109,19 +115,37 @@ export default function App() {
   };
 
   /**
-   * 按动作轨迹逐个应用状态；每个状态应用后先播完对应的飞牌动画，再推进下一步。
-   * 动画期间 humanTurn 与电脑计时都会被 motionBusy 阻断。
+   * 按动作轨迹逐个应用状态；每个状态应用后先播完飞牌动画和牌桌语音，
+   * 再保证至少一秒间隔后才推进下一步。动画与语音期间 humanTurn 和电脑计时都会被阻断。
    */
   const startMotion = (steps: MotionStep[]): void => {
     if (steps.length === 0 || motionBusyRef.current) return;
     motionBusyRef.current = true;
     setMotionBusy(true);
     const token = ++motionTokenRef.current;
+    const waitForTableVoice = (): Promise<void> =>
+      new Promise((resolve) => {
+        const deadline = Date.now() + TABLE_VOICE_WAIT_LIMIT_MS;
+        const check = (): void => {
+          if (
+            token !== motionTokenRef.current ||
+            Date.now() >= deadline ||
+            !mahjongAudio.hasActiveTableVoices() ||
+            mahjongAudio.isTableVoiceWaitingForGesture()
+          ) {
+            resolve();
+            return;
+          }
+          window.setTimeout(check, TABLE_VOICE_POLL_MS);
+        };
+        check();
+      });
     void (async () => {
       try {
         for (let index = 0; index < steps.length; index += 1) {
           const step = steps[index];
           if (token !== motionTokenRef.current) return;
+          const stepStartedAt = Date.now();
           const stepHumanSeat = getHumanSeat(step.state);
           const sources = captureMotionSources(step.event, stepHumanSeat);
           stateRef.current = step.state;
@@ -138,11 +162,15 @@ export default function App() {
           }
           if (token !== motionTokenRef.current) return;
           mahjongAudio.announceTableVoices(tableVoiceForStep(step.event, step.state));
-          if (index < steps.length - 1) {
-            await new Promise<void>((resolve) => {
-              window.setTimeout(resolve, MOTION_GAP_MS);
-            });
+          // 先等这一步的牌桌语音播完，再保证动作之间至少有一秒间隔；最后一步也等待，
+          // 防止下一次 AI/人类操作紧跟着上一句语音开始。
+          await waitForTableVoice();
+          if (token !== motionTokenRef.current) return;
+          const remaining = ACTION_INTERVAL_MS - (Date.now() - stepStartedAt);
+          if (remaining > 0) {
+            await wait(remaining);
           }
+          if (token !== motionTokenRef.current) return;
         }
       } finally {
         if (token === motionTokenRef.current) {
@@ -385,7 +413,6 @@ export default function App() {
   const selected =
     selectedTile && human && human.hand.includes(selectedTile) ? selectedTile : null;
   const handTiles = human ? movedToEnd(human.hand, state?.drawnTile ?? null) : [];
-  const currentPlayer = state ? state.players[state.current] : null;
   const isDesktop = isTauriRuntime();
 
   const startNewGame = () => {
@@ -709,11 +736,6 @@ export default function App() {
                       >
                         过
                       </button>
-                      {pending.aiHuSeats.length > 0 && (
-                        <span className="mj-actions__hint">
-                          截和制：过牌后 {state.players[pending.aiHuSeats[0]].name} 和牌
-                        </span>
-                      )}
                     </>
                   ) : humanTurn ? (
                     <>
@@ -747,9 +769,6 @@ export default function App() {
                       >
                         {selected ? `打出 ${tileName(selected)}` : "打出"}
                       </button>
-                      {selfWin && (
-                        <span className="mj-actions__hint">也可以不胡，继续打牌</span>
-                      )}
                       {selfWinEvaluation?.shapeValid && !selfWinEvaluation.canWin && (
                         <span
                           className="mj-actions__hint mj-actions__fan-hint"
@@ -764,10 +783,6 @@ export default function App() {
                         </span>
                       )}
                     </>
-                  ) : !state.result ? (
-                    <span className="mj-thinking">
-                      {motionBusy ? "动作播放中…" : `${currentPlayer?.name ?? "电脑"} 思考中…`}
-                    </span>
                   ) : null}
                 </div>
 

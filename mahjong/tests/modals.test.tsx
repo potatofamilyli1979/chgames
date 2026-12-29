@@ -66,7 +66,7 @@ describe("牌桌弹窗渲染", () => {
     expect(html).toContain("电脑难度");
     expect(html).toContain("困难");
     expect(html).toContain("背景音乐");
-    expect(html).toContain("本地音效");
+    expect(html).toContain("牌桌音效");
     expect(html).toContain("人声播报");
     expect(html).toContain('data-audio="bgm-setting"');
     expect(html).toContain('data-audio="sfx-setting"');

@@ -158,7 +158,7 @@ export function SettingsModal({
           </button>
         </div>
         <div className="mj-toggle-row">
-          <span>本地音效</span>
+          <span>牌桌音效</span>
           <button
             type="button"
             className={`mj-toggle ${audioSettings.sfx ? "is-on" : ""}`}
@@ -172,7 +172,7 @@ export function SettingsModal({
           </button>
         </div>
         <div className="mj-toggle-row">
-          <span>人声播报 · 角色开场白</span>
+          <span>人声播报 · 角色语音</span>
           <button
             type="button"
             className={`mj-toggle ${audioSettings.voice ? "is-on" : ""}`}
@@ -186,8 +186,8 @@ export function SettingsModal({
           </button>
         </div>
         <p className="mj-modal__hint">
-          背景音乐为“牌桌闲声”的 60 秒本地循环；牌桌音效为本地 WAV；人声播报目前用于每场开局
-          四位角色的开场白。三项开关分别记忆，不会请求外部网络。
+          背景音乐为“牌桌闲声”的 60 秒循环；牌桌音效和人声播报使用本地音频。
+          三项开关分别记忆。
         </p>
       </section>
 

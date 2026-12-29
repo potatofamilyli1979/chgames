@@ -90,7 +90,10 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(app).toContain("captureMotionSources");
     expect(app).toContain("playMotionStep");
     expect(app).toContain("flushSync");
-    expect(app).toContain("MOTION_GAP_MS");
+    expect(app).toContain("ACTION_INTERVAL_MS = 1000");
+    expect(app).toContain("hasActiveTableVoices");
+    expect(app).toContain("isTableVoiceWaitingForGesture");
+    expect(audio).toContain("hasActiveTableVoices");
     expect(tableMotion).toContain("copyVisualStyle");
     expect(tableMotion).toContain("landingPulse");
     expect(css).toContain("touch-action: none");
@@ -99,13 +102,18 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).toContain("min-height: 44px;");
   });
 
-  it("人类操作栏的提示、状态和按钮使用不透明底色", () => {
+  it("人类操作栏提示和按钮使用不透明底色，且不显示技术状态提示", () => {
     expect(css).toContain("操作栏提示与按钮统一使用不透明底色");
     expect(css).toContain("background-color: #8ecbf1");
     expect(css).toContain("background-image: linear-gradient(180deg, #d9f1ff, #8ecbf1)");
     expect(css).toContain("background-color: #0a2943");
     expect(css).toContain("background: #08213f");
     expect(css).toContain(".mj-actions__hint.mj-actions__fan-hint");
+    expect(app).not.toContain("动作播放中");
+    expect(app).not.toContain("思考中");
+    expect(app).not.toContain("也可以不胡");
+    expect(app).not.toContain("截和制：过牌后");
+    expect(modals).not.toContain("不会请求外部网络");
   });
 
   it("竖屏手牌两排放大，操作栏与玩家名牌文字同步放大", () => {

@@ -555,6 +555,16 @@ export class MahjongAudio {
     this.startTableVoices();
   }
 
+  /** 是否还有牌桌语音正在播放或排队，供界面控制动作节奏。 */
+  hasActiveTableVoices(): boolean {
+    return this.tableVoiceCurrent !== null || this.tableVoiceQueue.length > 0;
+  }
+
+  /** 自动播放被浏览器拦截、正在等首次手势时，不应无限等待。 */
+  isTableVoiceWaitingForGesture(): boolean {
+    return this.tableVoiceGestureArmed;
+  }
+
   /** 停止当前/等待播放的牌桌语音。 */
   stopTableVoices(): void {
     this.tableVoiceRun += 1;
