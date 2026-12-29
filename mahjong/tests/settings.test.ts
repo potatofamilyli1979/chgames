@@ -87,6 +87,8 @@ describe("麻将音频与难度设置", () => {
     expect(audio).toContain("voice/intro");
     expect(audio).toContain("voice/${line.voiceId}/${line.clipId}.wav");
     expect(audio).toContain("dice.mp3");
+    expect(audio).toContain('AUDIO_ASSET_VERSION = "20261229"');
+    expect(audio).toContain("audio/${file}?v=${AUDIO_ASSET_VERSION}");
     expect(intro).toContain('play("dice")');
     expect(audio).toContain("this.settings.bgm");
     expect(audio).toContain("this.settings.sfx");

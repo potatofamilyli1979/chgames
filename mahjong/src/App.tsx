@@ -71,6 +71,25 @@ function offsetSeat(seat: Seat, offset: number): Seat {
   return (((seat + offset) % 4) + 4) % 4 as Seat;
 }
 
+/** 当前状态是否已经轮到人类行动（出牌或吃碰杠胡响应）。 */
+function humanCanAct(state: GameState): boolean {
+  const seat = getHumanSeat(state);
+  if (seat === null || state.result) return false;
+  if (state.phase === "discard" && state.current === seat) return true;
+  return state.phase === "claim" && state.pending !== null;
+}
+
+/** 下一步是否会立即把行动权交给人类。 */
+function nextStepLeadsToHuman(next: MotionStep): boolean {
+  const seat = getHumanSeat(next.state);
+  if (seat === null) return false;
+  if (next.event.kind === "pending") return true;
+  if (next.event.kind === "draw" || next.event.kind === "claim") {
+    return next.event.seat === seat;
+  }
+  return false;
+}
+
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
@@ -115,8 +134,8 @@ export default function App() {
   };
 
   /**
-   * 按动作轨迹逐个应用状态；每个状态应用后先播完飞牌动画和牌桌语音，
-   * 再保证至少一秒间隔后才推进下一步。动画与语音期间 humanTurn 和电脑计时都会被阻断。
+   * 按动作轨迹逐个应用状态；每个状态先播完飞牌动画。电脑动作还要等牌桌语音播完
+   * 并保证至少一秒间隔；人类可以吃碰或轮到出牌时立即交给操作栏，不再等待。
    */
   const startMotion = (steps: MotionStep[]): void => {
     if (steps.length === 0 || motionBusyRef.current) return;
@@ -162,15 +181,21 @@ export default function App() {
           }
           if (token !== motionTokenRef.current) return;
           mahjongAudio.announceTableVoices(tableVoiceForStep(step.event, step.state));
-          // 先等这一步的牌桌语音播完，再保证动作之间至少有一秒间隔；最后一步也等待，
-          // 防止下一次 AI/人类操作紧跟着上一句语音开始。
-          await waitForTableVoice();
-          if (token !== motionTokenRef.current) return;
-          const remaining = ACTION_INTERVAL_MS - (Date.now() - stepStartedAt);
-          if (remaining > 0) {
-            await wait(remaining);
+          const nextStep = index + 1 < steps.length ? steps[index + 1] : null;
+          const shouldPace =
+            !step.state.result &&
+            !humanCanAct(step.state) &&
+            !(nextStep && nextStepLeadsToHuman(nextStep));
+          // 节奏和语音等待只用于电脑动作；人类可以吃碰或轮到出牌时立即显示操作。
+          if (shouldPace) {
+            await waitForTableVoice();
+            if (token !== motionTokenRef.current) return;
+            const remaining = ACTION_INTERVAL_MS - (Date.now() - stepStartedAt);
+            if (remaining > 0) {
+              await wait(remaining);
+            }
+            if (token !== motionTokenRef.current) return;
           }
-          if (token !== motionTokenRef.current) return;
         }
       } finally {
         if (token === motionTokenRef.current) {

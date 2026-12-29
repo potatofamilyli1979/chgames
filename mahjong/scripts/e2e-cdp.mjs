@@ -7,7 +7,7 @@
  * - 开局先掷两枚骰子、按点数起牌，再播放 53 张发牌动画；
  * - 整场第 1 局按“你 → 下家 → 对家 → 上家”播放四位角色的开场白，真实点击后开始发声；
  * - 出牌、吃碰杠、自摸/点和/抢杠和/流局按角色语音播报，人类过牌也播报；
- * - 每个动作至少间隔 1 秒，并等待当前牌桌语音播完再继续下一个动作；
+ * - 电脑动作至少间隔 1 秒，并等待当前牌桌语音播完再继续；人类吃碰或轮到出牌立即响应；
  * - 操作栏的“谁打出什么牌”、起和番提示和吃碰杠过按钮使用不透明底色；
  * - 俯视牌桌：对家立牌在上、上家/下家在左右，四家头像与各自牌河，牌面为万/筒/条/字牌 SVG；
  * - 打牌飞出、抓牌从牌墙飞入；电脑出牌后人类可以碰时，牌先落牌河，再飞到人类副露区；
@@ -1712,6 +1712,15 @@ async function main() {
       discardLanded?.tile === "9s",
       "打出的牌最终落在自己方向的牌河",
     );
+    const tileSoundUrl = await cdp.evaluate(`
+      performance.getEntriesByType("resource")
+        .map((entry) => entry.name)
+        .find((name) => name.includes("/audio/tile.wav")) ?? null
+    `);
+    check(
+      Boolean(tileSoundUrl) && tileSoundUrl.includes("?v=20261229"),
+      "出牌音效使用带版本号的 URL 避免旧缓存",
+    );
     const motionRecords = await readMotionRecords(cdp);
     const motion = summarizeMotions(motionRecords);
     check(
@@ -1776,12 +1785,20 @@ async function main() {
       pendingState.options.includes("peng"),
     "被鸣的牌先落在出牌者牌河，再等待人类决定",
   );
-  const landingMotion = summarizeMotions(await readMotionRecords(cdp));
+  const landingRecords = await readMotionRecords(cdp);
+  const landingMotion = summarizeMotions(landingRecords);
   check(
     landingMotion.kinds[0] === "discard" && landingMotion.kinds.includes("pending"),
     "电脑出牌后先播放落桌，再进入待响应步骤",
   );
   check(landingMotion.clones.includes("discard"), "落桌阶段能看到打出的牌飞出");
+  const landingDiscard = landingRecords.find((record) => record.kind === "discard");
+  const landingPending = landingRecords.find((record) => record.kind === "pending");
+  check(
+    Boolean(landingDiscard && landingPending) &&
+      landingPending.time - landingDiscard.time < 900,
+    "电脑出牌后人类吃碰按钮不等待电脑节奏，立即出现",
+  );
   await stopMotionRecording(cdp);
   const actionStyles = await cdp.evaluate(`(() => {
     const styleOf = (selector) => {

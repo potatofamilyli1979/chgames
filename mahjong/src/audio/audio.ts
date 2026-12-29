@@ -16,6 +16,8 @@ const SOUND_FILES: Record<SoundName, string> = {
   claim: "claim.wav",
   win: "win.wav",
 };
+/** 替换同名音效后提升版本，避免浏览器/WebView 继续播放缓存里的旧文件。 */
+const AUDIO_ASSET_VERSION = "20261229";
 const VOICE_VOLUME = 0.85;
 
 /**
@@ -95,7 +97,7 @@ export class MahjongAudio {
   }
 
   private async resolveMediaUrl(file: string): Promise<string | null> {
-    return this.resolveAssetUrl(`audio/${file}`);
+    return this.resolveAssetUrl(`audio/${file}?v=${AUDIO_ASSET_VERSION}`);
   }
 
   /** 解析 public/ 下的本地媒体；Tauri 的 WebKit 通过 Blob URL 播放更可靠。 */

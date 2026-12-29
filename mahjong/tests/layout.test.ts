@@ -93,6 +93,9 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(app).toContain("ACTION_INTERVAL_MS = 1000");
     expect(app).toContain("hasActiveTableVoices");
     expect(app).toContain("isTableVoiceWaitingForGesture");
+    expect(app).toContain("humanCanAct");
+    expect(app).toContain("nextStepLeadsToHuman");
+    expect(app).toContain("!humanCanAct(step.state)");
     expect(audio).toContain("hasActiveTableVoices");
     expect(tableMotion).toContain("copyVisualStyle");
     expect(tableMotion).toContain("landingPulse");
