@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0d1b2e">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="棋牌大厅：斗地主、中国象棋、麻将三款游戏已开放。">
+<meta name="description" content="棋牌大厅：斗地主、麻将、中国象棋已开放，围棋、五子棋、大富翁敬请期待。">
 <title>棋牌大厅</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="preload" as="image" href="assets/bg.webp" type="image/webp" fetchpriority="high">
@@ -90,7 +90,7 @@ header {
 main {
   flex:1 1 auto;
   display:flex; align-items:center; justify-content:center;
-  gap:32px; padding:56px 40px;
+  gap:32px; padding:44px 40px;
   flex-wrap:wrap;
   min-height:0;
 }
@@ -116,7 +116,7 @@ main {
 .game-card::before { top:8px; left:8px;  border-right:none; border-bottom:none; border-radius:6px 0 0 0; }
 .game-card::after  { bottom:8px; right:8px; border-left:none; border-top:none;  border-radius:0 0 6px 0; }
 .card-cover {                              /* 卡片上半：插画位图 */
-  height:170px; overflow:hidden; flex:0 0 auto;
+  height:clamp(120px, 17vh, 170px); overflow:hidden; flex:0 0 auto;
 }
 .card-cover img {
   width:100%; height:100%; object-fit:cover; display:block;
@@ -182,11 +182,15 @@ footer {
 /* ============ 平板/小桌面：保持三列但缩小卡片，避免换行 ============ */
 @media (min-width:769px) and (max-width:1100px) and (min-height:561px) {
   main {
-    flex-wrap:nowrap;
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    align-items:stretch;
+    align-content:start;
+    justify-content:center;
     gap:20px;
     padding:36px 30px;
   }
-  .game-card { width:auto; max-width:300px; min-width:0; flex:1 1 0; }
+  .game-card { width:100%; max-width:300px; min-width:0; justify-self:center; }
   .card-cover { height:clamp(120px, 18vw, 170px); }
   .card-body { padding:14px 14px 18px; }
   .card-body h2 { font-size:22px; letter-spacing:2px; margin-bottom:6px; }
@@ -270,20 +274,24 @@ footer {
   .setting { font-size:16px; }
 
   main {
-    flex-direction:row;
-    flex-wrap:nowrap;
-    align-items:center;
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    align-items:stretch;
+    align-content:center;
     justify-content:center;
     gap:14px;
     padding:12px max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left));
   }
   .game-card {
-    width:auto; max-width:300px; min-width:0;
-    flex:1 1 0;
-    display:flex; flex-direction:column; align-items:stretch; text-align:center;
+    width:100%; max-width:none; min-width:0;
+    display:flex; flex-direction:row; align-items:center; text-align:left;
   }
-  .card-cover { width:auto; height:clamp(88px, 34vh, 150px); }
-  .card-body { flex:1; min-width:0; padding:10px 10px 12px; }
+  .card-cover {
+    width:clamp(64px, 11vw, 96px);
+    height:auto;
+    aspect-ratio:1;
+  }
+  .card-body { flex:1; min-width:0; padding:10px 12px; }
   .card-body h2 { font-size:18px; letter-spacing:2px; margin-bottom:4px; }
   .card-body p { font-size:10px; line-height:1.35; margin-bottom:8px; }
   .btn { padding:6px 16px; font-size:11px; letter-spacing:1px; }
@@ -301,7 +309,7 @@ footer {
 
 /* 特别矮的手机横屏：隐藏说明，给三列卡片留出高度。 */
 @media (orientation:landscape) and (max-height:360px) and (max-width:700px) {
-  .card-cover { height:clamp(76px, 29vh, 100px); }
+  .card-cover { width:clamp(56px, 10vw, 72px); height:auto; }
   .card-body { padding:8px 8px 9px; }
   .card-body p { display:none; }
   .card-body h2 { font-size:17px; margin-bottom:6px; }
@@ -348,6 +356,33 @@ footer {
       <span class="btn">开始游戏</span>
     </div>
   </a>
+
+  <div class="game-card is-coming" aria-disabled="true">
+    <div class="card-cover"><img src="assets/weiqi.webp" width="1024" height="1024" alt="围棋" loading="lazy"></div>
+    <div class="card-body">
+      <h2>围棋</h2>
+      <p>黑白对弈 · 纵横十九道 落子无悔</p>
+      <span class="btn btn--coming">敬请期待</span>
+    </div>
+  </div>
+
+  <div class="game-card is-coming" aria-disabled="true">
+    <div class="card-cover"><img src="assets/wuziqi.webp" width="1024" height="1024" alt="五子棋" loading="lazy"></div>
+    <div class="card-body">
+      <h2>五子棋</h2>
+      <p>五子连珠 · 轻松开局 妙手连珠</p>
+      <span class="btn btn--coming">敬请期待</span>
+    </div>
+  </div>
+
+  <div class="game-card is-coming" aria-disabled="true">
+    <div class="card-cover"><img src="assets/dafuweng.webp" width="1024" height="1024" alt="大富翁" loading="lazy"></div>
+    <div class="card-body">
+      <h2>大富翁</h2>
+      <p>中华名城 · 置业经营 富甲天下</p>
+      <span class="btn btn--coming">敬请期待</span>
+    </div>
+  </div>
 </main>
 
 <footer aria-label="大厅导航（占位）">

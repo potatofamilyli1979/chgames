@@ -6,6 +6,7 @@
 - index.html          生产首页（样式全部内联，无 JavaScript）
 - assets/bg.webp      2560×1440 夜景背景（由设计稿 bg.png 导出）
 - assets/doudizhu.webp / mahjong.webp / xiangqi.webp  1024×1024 卡片插画
+- assets/weiqi.webp / wuziqi.webp / dafuweng.webp     1024×1024 新游戏插画（占位）
 - assets/favicon.svg  圆章“棋”图标
 - bg.png、img_*.png   原始设计稿位图，在当前工作区保留作源文件；生产首页不引用（未纳入生产构建）
 
@@ -17,10 +18,10 @@
 - 没有 JavaScript。
 
 响应式：
-- 桌面（>768px）：三张竖卡横排，底部五项导航。
+- 桌面（>768px）：竖卡按三列排布（当前六张卡为两行），底部五项导航。
 - 平板/小桌面（769–1100px 且高度>560px）：保持三列，卡片等比缩小，避免换行。
 - 手机竖屏（≤768px）：卡片改为左图右文纵向排列，底部导航吸底并显示首页/任务/活动三项。
-- 手机横屏（orientation: landscape，且视口高度≤560px、宽度≤1000px）：紧凑三列竖卡，导航改为普通页脚并显示五项；高度≤360px 时隐藏卡片说明文字。
+- 手机横屏（orientation: landscape，且视口高度≤560px、宽度≤1000px）：三列两行横卡（左图右文），六张卡全部可见；导航改为普通页脚并显示五项；高度≤360px 时隐藏卡片说明文字。
 - 使用 safe-area inset、100dvh 和 viewport-fit=cover 适配刘海屏/底部安全区。
 
 本地预览（需要和斗地主、象棋、麻将三个子目录一起放在服务器根目录）：
