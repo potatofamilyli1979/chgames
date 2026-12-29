@@ -3443,18 +3443,25 @@ body {
   left: 50%;
   bottom: 102px;
   transform: translateX(-50%);
+  /* 副露保持一行；空间不足时由内部牌和间距一起收缩，避免折行顶到牌河与操作栏。 */
+  width: max-content;
+  max-width: calc(100% - 4px);
 }
 
 .mj-own__meld .mj-melds {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
 }
 
 .mj-own__meld .mj-meld {
   display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   gap: 4px;
   padding: 0;
@@ -3464,9 +3471,20 @@ body {
 }
 
 .mj-own__meld .mj-meld__tiles {
+  flex: 0 1 auto;
+  min-width: 0;
   flex-direction: row;
   flex-wrap: nowrap;
   gap: 2px;
+}
+
+.mj-own__meld .mj-meld__label {
+  flex: 0 0 auto;
+}
+
+.mj-own__meld .mj-meld__tiles .mj-tile {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .mj-own > .mj-actions {
@@ -4245,5 +4263,198 @@ body {
   .mj-own .mj-hand .mj-tile {
     max-width: 18px;
     aspect-ratio: 18 / 25;
+  }
+}
+
+/* ============================================================
+   牌河：有界多行区域，空间不足时先缩小牌，仍放不下才隐藏最早的弃牌
+   ============================================================ */
+.mj-table {
+  --river-w: var(--face-w, 54px);
+  --river-h: calc(var(--river-w) * 78 / 54);
+  --river-gap: 2px;
+  --river-lane-left: 23%;
+  --river-lane-right: 23%;
+  --river-lane-width: 12.5%;
+  --river-central-left: 35.5%;
+  --river-central-right: 35.5%;
+  --river-side-top: 100px;
+  --river-side-bottom: 104px;
+  --river-top-top: 210px;
+  --river-top-bottom: calc(52% + 40px);
+  --river-human-top: calc(48% + 40px);
+  --river-human-bottom: 244px;
+}
+
+.mj-table .mj-river__slot {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: calc(var(--river-w) * var(--river-fit-scale, 1));
+  height: calc(var(--river-h) * var(--river-fit-scale, 1));
+}
+
+.mj-table .mj-zone--left .mj-river__slot,
+.mj-table .mj-zone--right .mj-river__slot {
+  width: calc(var(--river-h) * var(--river-fit-scale, 1));
+  height: calc(var(--river-w) * var(--river-fit-scale, 1));
+}
+
+.mj-table .mj-river .mj-tile {
+  width: calc(var(--river-w) * var(--river-fit-scale, 1));
+  height: calc(var(--river-h) * var(--river-fit-scale, 1));
+  aspect-ratio: auto;
+  margin: 0;
+}
+
+.mj-table .mj-zone--top .mj-river {
+  position: absolute;
+  left: var(--river-central-left);
+  right: var(--river-central-right);
+  top: var(--river-top-top);
+  bottom: var(--river-top-bottom);
+  width: auto;
+  height: auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--river-gap);
+  min-height: 0;
+  transform: none;
+  overflow: hidden;
+}
+
+.mj-table .mj-own__river {
+  position: absolute;
+  left: var(--river-central-left);
+  right: var(--river-central-right);
+  top: var(--river-human-top);
+  bottom: var(--river-human-bottom);
+  width: auto;
+  height: auto;
+  transform: none;
+}
+
+.mj-table .mj-own__river .mj-river {
+  width: 100%;
+  height: 100%;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--river-gap);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mj-table .mj-zone--left .mj-river,
+.mj-table .mj-zone--right .mj-river {
+  position: absolute;
+  top: var(--river-side-top);
+  bottom: var(--river-side-bottom);
+  width: var(--river-lane-width);
+  height: auto;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--river-gap);
+  min-height: 0;
+  transform: none;
+  overflow: hidden;
+}
+
+.mj-table .mj-zone--left .mj-river {
+  left: var(--river-lane-left);
+  align-content: flex-end;
+}
+
+.mj-table .mj-zone--right .mj-river {
+  left: auto;
+  right: var(--river-lane-right);
+  align-content: flex-start;
+}
+
+.mj-table .mj-river__slot.is-river-old .mj-tile {
+  opacity: 0.58;
+  filter: brightness(0.62) saturate(0.55);
+}
+
+.mj-table .mj-river__slot.is-river-latest .mj-tile {
+  opacity: 1;
+  filter: none;
+}
+
+/* 横屏有人类副露时，侧家牌河在副露上方收口，牌河不会压到副露上。 */
+@media (orientation: landscape) {
+  .mj-table.mj-table--has-meld {
+    --river-side-bottom: clamp(180px, 16.5vw, 192px);
+  }
+}
+
+/* 矮横屏：牌河上移到顶栏下方，上家/下家牌河占左右中段。 */
+@media (orientation: landscape) and (max-height: 560px) {
+  .mj-table {
+    --river-w: 24px;
+    --river-h: 34px;
+    --river-gap: 1px;
+    --river-side-top: 64px;
+    --river-side-bottom: 46px;
+    --river-top-top: 100px;
+    --river-top-bottom: calc(100% - 144px);
+    --river-human-top: 192px;
+    --river-human-bottom: 117px;
+  }
+
+  .mj-table.mj-table--has-meld {
+    --river-side-bottom: 84px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 360px) {
+  .mj-table {
+    --river-w: 18px;
+    --river-h: 25px;
+    --river-gap: 1px;
+    --river-top-top: 92px;
+    --river-top-bottom: calc(100% - 118px);
+    --river-human-top: 162px;
+    --river-human-bottom: 117px;
+  }
+}
+
+/* 竖屏：牌河在牌桌中线两侧，给侧家头像留出 72px 的边距。 */
+@media (orientation: portrait) {
+  .mj-table {
+    --river-w: var(--face-w, 24px);
+    --river-h: calc(var(--river-w) * 34 / 24);
+    --river-gap: 1px;
+    --river-lane-left: 72px;
+    --river-lane-right: 72px;
+    --river-lane-width: var(--river-h);
+    --river-central-left: calc(72px + var(--river-h));
+    --river-central-right: calc(72px + var(--river-h));
+    --river-side-top: 180px;
+    --river-side-bottom: calc(100% - 548px);
+    --river-top-top: 200px;
+    --river-top-bottom: calc(60% + 24px);
+    --river-human-top: calc(40% + 24px);
+    --river-human-bottom: calc(100% - 552px);
+  }
+}
+
+@media (orientation: portrait) and (max-height: 720px) {
+  .mj-table {
+    --river-top-top: 142px;
+    --river-top-bottom: calc(100% - 197px);
+    --river-human-top: 245px;
+    --river-human-bottom: calc(100% - 308px);
+    --river-side-top: 150px;
+    --river-side-bottom: calc(100% - 308px);
   }
 }

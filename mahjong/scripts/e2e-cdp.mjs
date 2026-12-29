@@ -14,6 +14,8 @@
  * - 牌墙牌与对家顶部手牌同尺寸：横屏横放、竖屏竖放且短边相接；
  *   竖屏左右两家手牌同尺寸并垂直居中；侧家头像跟随手牌（对家右上、自己左下）；
  * - 三家电脑的牌河分别绝对定位在对应方向，不叠在顶部中央；
+ * - 长局中四家牌河在自己区域内多行排列，空间不足时先缩小牌，缩到最小仍放不下才隐藏
+ *   最早弃牌；每家只有最新一张保持正常亮度；人类四副露保持一行并自动收缩，不压到牌河和操作栏；
  * - 移动端触摸点击选牌/出牌、桌面端拖拽出牌、电脑应手；
  * - 未完成对局的“继续上一局”提示与恢复；
  * - 背景音乐与音效开关分离、实际播放、跨刷新记忆；
@@ -746,6 +748,178 @@ function checkLayout(diagnostics, viewport) {
   );
 }
 
+function riverDiagnosticsExpression() {
+  return `(() => {
+    const rect = (element) => {
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      return { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height };
+    };
+    const defs = [
+      ["top", ".mj-zone--top .mj-river"],
+      ["right", ".mj-zone--right .mj-river"],
+      ["bottom", ".mj-own__river .mj-river"],
+      ["left", ".mj-zone--left .mj-river"],
+    ];
+    const rivers = defs.map(([side, selector]) => {
+      const element = document.querySelector(selector);
+      const slots = [...(element?.querySelectorAll(".mj-river__slot") ?? [])].map((slot) => {
+        const tile = slot.querySelector(".mj-tile");
+        const style = tile ? getComputedStyle(tile) : null;
+        const classes = tile ? [...tile.classList] : [];
+        return {
+          rect: rect(slot),
+          className: slot.className,
+          tile: classes.find((name) => /^mj-tile--[1-9][mpszf]$/.test(name))?.slice("mj-tile--".length) ?? null,
+          opacity: style ? Number(style.opacity) : null,
+          filter: style ? style.filter : null,
+        };
+      });
+      return {
+        side,
+        selector,
+        aria: element?.getAttribute("aria-label") ?? "",
+        rect: rect(element),
+        scale: element ? Number.parseFloat(getComputedStyle(element).getPropertyValue("--river-fit-scale")) : null,
+        slots,
+      };
+    });
+    const ownMeld = document.querySelector(".mj-own__meld");
+    return {
+      innerWidth,
+      innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      rivers,
+      ownMeld: rect(ownMeld),
+      ownMeldRows: new Set(
+        [...(ownMeld?.querySelectorAll(".mj-meld") ?? [])].map((meld) =>
+          Math.round(meld.getBoundingClientRect().top),
+        ),
+      ).size,
+      ownMeldTiles: [...(ownMeld?.querySelectorAll(".mj-meld .mj-tile") ?? [])].map(rect),
+      melds: [...document.querySelectorAll(".mj-own__meld, .mj-zone .mj-melds")]
+        .map(rect)
+        .filter(Boolean),
+      center: rect(document.querySelector(".mj-center-mark")),
+      actions: rect(document.querySelector(".mj-actions")),
+      hand: rect(document.querySelector(".mj-hand")),
+    };
+  })()`;
+}
+
+function checkLongRivers(diagnostics, expectedBySide, label) {
+  const overlaps = (a, b) =>
+    Boolean(
+      a &&
+        b &&
+        a.left < b.right - 1 &&
+        b.left < a.right - 1 &&
+        a.top < b.bottom - 1 &&
+        b.top < a.bottom - 1,
+    );
+  check(diagnostics.scrollWidth <= diagnostics.innerWidth + 1, `${label}: 无横向溢出`);
+  check(diagnostics.rivers.length === 4, `${label}: 四家牌河都显示`);
+  check(
+    diagnostics.rivers.some((river) => river.scale !== null && river.scale < 0.999),
+    `${label}: 长局中空间不足的牌河自动缩小`,
+  );
+
+  for (const river of diagnostics.rivers) {
+    const expected = expectedBySide[river.side];
+    const visible = river.slots.length;
+    const trimmed = visible < expected.length;
+    check(Boolean(river.rect), `${label} ${river.side}: 牌河区域存在`);
+    check(
+      river.rect &&
+        river.rect.left >= -1 &&
+        river.rect.right <= diagnostics.innerWidth + 1 &&
+        river.rect.top >= -1 &&
+        river.rect.bottom <= diagnostics.innerHeight + 1,
+      `${label} ${river.side}: 牌河完整落在视口内`,
+    );
+    check(visible > 0 && visible <= expected.length, `${label} ${river.side}: 显示的牌数不超过弃牌总数`);
+    check(
+      visible === 0 ||
+        JSON.stringify(river.slots.map((slot) => slot.tile)) ===
+          JSON.stringify(expected.slice(-visible)),
+      `${label} ${river.side}: 空间不足时挤掉最早弃牌，只显示最近几张`,
+    );
+    check(
+      river.aria.includes(`共 ${expected.length} 张`) &&
+        (!trimmed || river.aria.includes(`显示最近 ${visible} 张`)) &&
+        (trimmed || !river.aria.includes("显示最近")),
+      `${label} ${river.side}: 牌河说明写明总数和裁剪情况`,
+    );
+    check(
+      river.slots.every(
+        (slot) =>
+          slot.rect &&
+          river.rect &&
+          slot.rect.left >= river.rect.left - 1 &&
+          slot.rect.right <= river.rect.right + 1 &&
+          slot.rect.top >= river.rect.top - 1 &&
+          slot.rect.bottom <= river.rect.bottom + 1,
+      ),
+      `${label} ${river.side}: 所有牌槽都在牌河区域内`,
+    );
+    check(
+      river.slots.filter((slot) => slot.className.includes("is-river-latest")).length === 1 &&
+        river.slots
+          .slice(0, -1)
+          .every((slot) => slot.className.includes("is-river-old")),
+      `${label} ${river.side}: 每家只有最新一张弃牌高亮，其余为旧牌`,
+    );
+    const latest = river.slots[river.slots.length - 1];
+    check(
+      latest &&
+        latest.opacity === 1 &&
+        latest.filter === "none" &&
+        river.slots
+          .slice(0, -1)
+          .every((slot) => slot.opacity < 0.8 && slot.filter !== "none"),
+      `${label} ${river.side}: 最新弃牌正常亮度，旧弃牌变暗`,
+    );
+  }
+
+  for (let first = 0; first < diagnostics.rivers.length; first += 1) {
+    for (let second = first + 1; second < diagnostics.rivers.length; second += 1) {
+      const a = diagnostics.rivers[first];
+      const b = diagnostics.rivers[second];
+      check(!overlaps(a.rect, b.rect), `${label}: ${a.side} 与 ${b.side} 牌河不重叠`);
+    }
+  }
+  for (const river of diagnostics.rivers) {
+    check(
+      !overlaps(river.rect, diagnostics.center) &&
+        !overlaps(river.rect, diagnostics.actions) &&
+        !overlaps(river.rect, diagnostics.hand) &&
+        diagnostics.melds.every((meld) => !overlaps(river.rect, meld)),
+      `${label}: ${river.side} 牌河不遮挡桌心、操作栏、手牌或副露`,
+    );
+  }
+  check(diagnostics.ownMeldRows === 1, `${label}: 人类四副露保持一行`);
+  check(
+    !overlaps(diagnostics.ownMeld, diagnostics.actions) &&
+      !overlaps(diagnostics.ownMeld, diagnostics.hand),
+    `${label}: 人类副露不遮挡操作栏和手牌`,
+  );
+  check(
+    diagnostics.ownMeldTiles.every((tile) => tile && !overlaps(tile, diagnostics.actions)),
+    `${label}: 副露牌不压到打牌按钮`,
+  );
+}
+
+async function openSavedGame(cdp, fixture) {
+  await navigate(cdp, BASE_URL, "main", { clearStorage: true });
+  await cdp.evaluate(
+    `localStorage.setItem(${JSON.stringify(SAVED_GAME_KEY)}, ${JSON.stringify(JSON.stringify(fixture))})`,
+  );
+  await navigate(cdp, APP_URL, '[data-testid="resume-modal"]', { preserveStorage: true });
+  await clickSelector(cdp, '[data-action="resume"]');
+  await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 10000);
+  await sleep(400);
+}
+
 async function main() {
   if (SCREENSHOT_DIR) await mkdir(SCREENSHOT_DIR, { recursive: true });
   const cdp = await connect();
@@ -755,6 +929,15 @@ async function main() {
   const discardFixture = JSON.parse(
     readFileSync(new URL("../tests/fixtures/discard-state.json", import.meta.url), "utf8"),
   );
+  const longRiverFixture = JSON.parse(
+    readFileSync(new URL("../tests/fixtures/long-river-state.json", import.meta.url), "utf8"),
+  );
+  const longRiverExpected = {
+    top: longRiverFixture.players[2].discards,
+    right: longRiverFixture.players[1].discards,
+    bottom: longRiverFixture.players[0].discards,
+    left: longRiverFixture.players[3].discards,
+  };
 
   section("大厅入口");
   await setViewport(cdp, 1280, 800);
@@ -896,6 +1079,41 @@ async function main() {
       const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
       await writeFile(
         join(SCREENSHOT_DIR, `${viewport.label}.png`),
+        Buffer.from(shot.data, "base64"),
+      );
+    }
+  }
+
+  section("长局牌河与副露缩放");
+  for (const viewport of [
+    { width: 1280, height: 800, label: "1280x800" },
+    { width: 1024, height: 768, label: "1024x768" },
+    { width: 844, height: 390, label: "844x390" },
+    { width: 568, height: 320, label: "568x320" },
+    { width: 390, height: 844, label: "390x844" },
+    { width: 320, height: 568, label: "320x568" },
+  ]) {
+    await setViewport(cdp, viewport.width, viewport.height);
+    await openSavedGame(cdp, longRiverFixture);
+    const diagnostics = await cdp.evaluate(riverDiagnosticsExpression());
+    checkLongRivers(diagnostics, longRiverExpected, viewport.label);
+    if (viewport.label === "390x844") {
+      check(
+        diagnostics.rivers.every(
+          (river) => river.slots.length === longRiverExpected[river.side].length,
+        ),
+        `${viewport.label}: 四家长牌河缩小后完整显示全部弃牌`,
+      );
+    }
+    console.log(
+      `  · ${viewport.label}: ${diagnostics.rivers
+        .map((river) => `${river.side} ${river.slots.length} 张（×${river.scale.toFixed(2)}）`)
+        .join("，")}；副露 ${diagnostics.ownMeldRows} 行`,
+    );
+    if (SCREENSHOT_DIR) {
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      await writeFile(
+        join(SCREENSHOT_DIR, `long-river-${viewport.label}.png`),
         Buffer.from(shot.data, "base64"),
       );
     }

@@ -1,4 +1,11 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from "react";
 import {
   isFlower,
   isHonor,
@@ -83,24 +90,186 @@ export function RiverRow({
   label?: string;
   latestPosition?: "top" | "right" | "bottom" | "left" | null;
 }) {
+  const riverRef = useRef<HTMLDivElement>(null);
+  const { capacity, scale } = useRiverLayout(riverRef, tiles.length);
   if (tiles.length === 0) {
-    return <div className="mj-river mj-river--empty" aria-label={`${label}为空`}>—</div>;
+    return (
+      <div ref={riverRef} className="mj-river mj-river--empty" aria-label={`${label}为空`}>
+        —
+      </div>
+    );
   }
+  const visible = latestRiverTiles(tiles, capacity);
+  const offset = tiles.length - visible.length;
   return (
-    <div className="mj-river" aria-label={`${label}，共 ${tiles.length} 张`}>
-      {tiles.map((tile, index) => (
-        <TileVisual
-          key={`${tile}-${index}`}
-          tile={tile}
-          className={
-            latestPosition && index === tiles.length - 1
-              ? `is-discard-latest is-discard-from-${latestPosition}`
-              : ""
-          }
-        />
+    <div
+      ref={riverRef}
+      className="mj-river"
+      style={{ "--river-fit-scale": scale } as CSSProperties}
+      aria-label={`${label}，共 ${tiles.length} 张${
+        visible.length < tiles.length ? `，显示最近 ${visible.length} 张` : ""
+      }`}
+    >
+      {visible.map((tile, index) => (
+        <span
+          className={`mj-river__slot ${
+            offset + index === tiles.length - 1 ? "is-river-latest" : "is-river-old"
+          }`}
+          key={`${offset + index}-${tile}`}
+        >
+          <TileVisual
+            tile={tile}
+            className={
+              latestPosition && offset + index === tiles.length - 1
+                ? `is-discard-latest is-discard-from-${latestPosition}`
+                : ""
+            }
+          />
+        </span>
       ))}
     </div>
   );
+}
+
+export interface RiverCapacityInput {
+  width: number;
+  height: number;
+  slotWidth: number;
+  slotHeight: number;
+  rowGap: number;
+  columnGap: number;
+}
+
+/** 牌河牌在空间不足时可以缩小，但短边不小于 14px。 */
+const RIVER_MIN_SCALE = 0.55;
+const RIVER_MIN_SHORT_EDGE = 14;
+
+/** 根据牌河区域和牌槽尺寸，计算最多能放下的弃牌张数。 */
+export function riverCapacityFor({
+  width,
+  height,
+  slotWidth,
+  slotHeight,
+  rowGap,
+  columnGap,
+}: RiverCapacityInput): number {
+  if (slotWidth <= 0 || slotHeight <= 0) return 1;
+  const columns = Math.floor((width + columnGap) / (slotWidth + columnGap));
+  const rows = Math.floor((height + rowGap) / (slotHeight + rowGap));
+  return Math.max(1, columns * rows);
+}
+
+/** 只保留牌河最近能放下的弃牌，最早打出的先被挤掉。 */
+export function latestRiverTiles<T>(tiles: readonly T[], capacity: number): T[] {
+  if (capacity >= tiles.length) return [...tiles];
+  return tiles.slice(-capacity);
+}
+
+export interface RiverFitInput extends RiverCapacityInput {
+  tileCount: number;
+  minScale: number;
+}
+
+/**
+ * 在不改变牌河区域的前提下，尽量缩小牌槽以放下所有弃牌。
+ * 返回最大可用缩放比例；缩到 minScale 仍放不下时返回 minScale，由调用方裁掉最早的牌。
+ */
+export function riverFitScaleFor({
+  tileCount,
+  minScale,
+  ...capacity
+}: RiverFitInput): number {
+  if (tileCount <= 0) return 1;
+  const floor = Math.min(1, Math.max(0, minScale));
+  const fits = (scale: number) =>
+    riverCapacityFor({
+      ...capacity,
+      slotWidth: capacity.slotWidth * scale,
+      slotHeight: capacity.slotHeight * scale,
+    }) >= tileCount;
+  if (fits(1)) return 1;
+  if (!fits(floor)) return floor;
+  let low = floor;
+  let high = 1;
+  for (let index = 0; index < 28; index += 1) {
+    const middle = (low + high) / 2;
+    if (fits(middle)) low = middle;
+    else high = middle;
+  }
+  return low;
+}
+
+/**
+ * 按牌河容器的实际边界和牌槽尺寸，计算最多能放下多少张牌。
+ * 先缩小牌槽放下更多弃牌；缩到最小仍放不下的，只保留最近的弃牌。
+ */
+function useRiverLayout(
+  ref: RefObject<HTMLDivElement | null>,
+  tileCount: number,
+): { capacity: number; scale: number } {
+  const [layout, setLayout] = useState({ capacity: Number.MAX_SAFE_INTEGER, scale: 1 });
+  const scaleRef = useRef(layout.scale);
+  scaleRef.current = layout.scale;
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measure = () => {
+      const style = getComputedStyle(element);
+      const rowGap = Number.parseFloat(style.rowGap) || 0;
+      const columnGap = Number.parseFloat(style.columnGap) || 0;
+      const slot = element.querySelector<HTMLElement>(".mj-river__slot");
+      if (!slot) return;
+      // 牌槽当前尺寸已经带有缩放，先还原成未缩放尺寸再计算。
+      const currentScale = scaleRef.current || 1;
+      const slotBox = slot.getBoundingClientRect();
+      const slotWidth = slotBox.width / currentScale;
+      const slotHeight = slotBox.height / currentScale;
+      if (slotWidth <= 0 || slotHeight <= 0) return;
+      // 取带小数的实际边界，并留出半像素余量，避免缩放后正好卡在整数像素上被折到下一行。
+      const riverBox = element.getBoundingClientRect();
+      const availableWidth = Math.max(0, riverBox.width - 0.5);
+      const availableHeight = Math.max(0, riverBox.height - 0.5);
+      const minScale = Math.min(
+        1,
+        Math.max(
+          RIVER_MIN_SCALE,
+          RIVER_MIN_SHORT_EDGE / Math.min(slotWidth, slotHeight),
+        ),
+      );
+      const nextScale = riverFitScaleFor({
+        width: availableWidth,
+        height: availableHeight,
+        slotWidth,
+        slotHeight,
+        rowGap,
+        columnGap,
+        tileCount,
+        minScale,
+      });
+      const nextCapacity = riverCapacityFor({
+        width: availableWidth,
+        height: availableHeight,
+        slotWidth: slotWidth * nextScale,
+        slotHeight: slotHeight * nextScale,
+        rowGap,
+        columnGap,
+      });
+      setLayout((previous) =>
+        previous.capacity === nextCapacity && previous.scale === nextScale
+          ? previous
+          : { capacity: nextCapacity, scale: nextScale },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [ref, tileCount]);
+  return layout;
 }
 
 export function movedToEnd(tiles: readonly TileId[], target: TileId | null): TileId[] {

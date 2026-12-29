@@ -444,7 +444,7 @@ export default function App() {
       {state ? (
         <main className="mj-main">
           <div
-            className="mj-table"
+            className={`mj-table${human && human.melds.length > 0 ? " mj-table--has-meld" : ""}`}
             data-testid="board"
             data-orientation={tableMetrics.orientation}
             style={
