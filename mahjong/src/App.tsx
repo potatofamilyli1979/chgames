@@ -84,7 +84,11 @@ function nextStepLeadsToHuman(next: MotionStep): boolean {
   const seat = getHumanSeat(next.state);
   if (seat === null) return false;
   if (next.event.kind === "pending") return true;
-  if (next.event.kind === "draw" || next.event.kind === "claim") {
+  if (
+    next.event.kind === "draw" ||
+    next.event.kind === "claim" ||
+    next.event.kind === "flower"
+  ) {
     return next.event.seat === seat;
   }
   return false;
@@ -135,7 +139,7 @@ export default function App() {
 
   /**
    * 按动作轨迹逐个应用状态；每个状态先播完飞牌动画。电脑动作还要等牌桌语音播完
-   * 并保证至少一秒间隔；人类可以吃碰或轮到出牌时立即交给操作栏，不再等待。
+   * 并保证至少一秒间隔；人类可以吃碰、摸牌（含补花）或轮到出牌时立即交给操作栏，不再等待。
    */
   const startMotion = (steps: MotionStep[]): void => {
     if (steps.length === 0 || motionBusyRef.current) return;
@@ -186,7 +190,7 @@ export default function App() {
             !step.state.result &&
             !humanCanAct(step.state) &&
             !(nextStep && nextStepLeadsToHuman(nextStep));
-          // 节奏和语音等待只用于电脑动作；人类可以吃碰或轮到出牌时立即显示操作。
+          // 节奏和语音等待只用于电脑动作；人类可以吃碰、摸牌/补花或轮到出牌时立即显示操作。
           if (shouldPace) {
             await waitForTableVoice();
             if (token !== motionTokenRef.current) return;
@@ -437,7 +441,15 @@ export default function App() {
 
   const selected =
     selectedTile && human && human.hand.includes(selectedTile) ? selectedTile : null;
-  const handTiles = human ? movedToEnd(human.hand, state?.drawnTile ?? null) : [];
+  // 只有人类自己摸牌时才把那张牌单独放到末尾；电脑摸到同样的牌时不重排人类手牌。
+  const humanDrawnTile =
+    state &&
+    humanSeat !== null &&
+    state.phase === "discard" &&
+    state.current === humanSeat
+      ? state.drawnTile
+      : null;
+  const handTiles = human ? movedToEnd(human.hand, humanDrawnTile) : [];
   const isDesktop = isTauriRuntime();
 
   const startNewGame = () => {
@@ -818,9 +830,9 @@ export default function App() {
                 >
                   {handTiles.map((tile, index) => {
                     const drawn = Boolean(
-                      state.drawnTile &&
+                      humanDrawnTile &&
                         index === handTiles.length - 1 &&
-                        tile === state.drawnTile,
+                        tile === humanDrawnTile,
                     );
                     return (
                       <HandTileButton

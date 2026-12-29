@@ -96,6 +96,13 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(app).toContain("humanCanAct");
     expect(app).toContain("nextStepLeadsToHuman");
     expect(app).toContain("!humanCanAct(step.state)");
+    expect(app).toContain('next.event.kind === "flower"');
+    expect(app).toContain("const humanDrawnTile");
+    expect(app).toContain("movedToEnd(human.hand, humanDrawnTile)");
+    expect(app).toContain("tile === humanDrawnTile");
+    expect(app).not.toContain("movedToEnd(human.hand, state?.drawnTile");
+    expect(playerChip).toContain("state.current === seat");
+    expect(playerChip).toContain('state.phase === "discard"');
     expect(audio).toContain("hasActiveTableVoices");
     expect(tableMotion).toContain("copyVisualStyle");
     expect(tableMotion).toContain("landingPulse");

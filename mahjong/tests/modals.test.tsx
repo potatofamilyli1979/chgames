@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createGame, declareWin, isMatchOver } from "../src/core/game";
 import type { GameState } from "../src/core/types";
 import { ResumeModal, ResultModal, SettingsModal } from "../src/ui/Modals";
+import { PlayerChip } from "../src/ui/PlayerChip";
 
 const HAND = [
   "1m",
@@ -105,5 +106,23 @@ describe("牌桌弹窗渲染", () => {
     expect(html).toContain('data-action="reset-match"');
     expect(html).not.toContain('data-action="next-hand"');
     expect(html).toContain("整局已结束；再来一局会重新从每人 1000 分开始");
+  });
+
+  it("人类名牌只在自己摸牌时显示刚摸", () => {
+    const state = createGame({ seed: 9, humanSeat: 0 });
+    state.phase = "discard";
+    state.pending = null;
+    state.current = 1;
+    state.drawnTile = "6z";
+    const otherDraw = renderToStaticMarkup(
+      <PlayerChip state={state} seat={0} position="bottom" />,
+    );
+    expect(otherDraw).not.toContain("刚摸");
+    state.current = 0;
+    state.drawnTile = "3m";
+    const ownDraw = renderToStaticMarkup(
+      <PlayerChip state={state} seat={0} position="bottom" />,
+    );
+    expect(ownDraw).toContain("刚摸 三万");
   });
 });

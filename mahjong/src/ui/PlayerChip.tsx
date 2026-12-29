@@ -101,7 +101,10 @@ export function PlayerChip({
           {player.flowers.length > 0 && (
             <span title={flowerText}>花{player.flowers.length}</span>
           )}
-          {isHuman && state.drawnTile && (
+          {isHuman &&
+            state.current === seat &&
+            state.phase === "discard" &&
+            state.drawnTile && (
             <span className="mj-player-chip__drawn">
               刚摸 {tileName(state.drawnTile)}
             </span>

@@ -7,7 +7,8 @@
  * - 开局先掷两枚骰子、按点数起牌，再播放 53 张发牌动画；
  * - 整场第 1 局按“你 → 下家 → 对家 → 上家”播放四位角色的开场白，真实点击后开始发声；
  * - 出牌、吃碰杠、自摸/点和/抢杠和/流局按角色语音播报，人类过牌也播报；
- * - 电脑动作至少间隔 1 秒，并等待当前牌桌语音播完再继续；人类吃碰或轮到出牌立即响应；
+ * - 电脑动作至少间隔 1 秒，并等待当前牌桌语音播完再继续；人类吃碰、抓牌和补花立即响应；
+ *   电脑摸到与人类同名的牌时不重排人类手牌，人类名牌只在人类自己摸牌时显示“刚摸”；
  * - 操作栏的“谁打出什么牌”、起和番提示和吃碰杠过按钮使用不透明底色；
  * - 俯视牌桌：对家立牌在上、上家/下家在左右，四家头像与各自牌河，牌面为万/筒/条/字牌 SVG；
  * - 打牌飞出、抓牌从牌墙飞入；电脑出牌后人类可以碰时，牌先落牌河，再飞到人类副露区；
@@ -294,11 +295,18 @@ async function beginMotionRecording(cdp) {
         return;
       }
       const voice = document.querySelector('audio[data-mahjong-voice="table"]');
+      const handTiles = [...document.querySelectorAll(".mj-hand .mj-tile")];
+      const drawnLabel = document.querySelector(".mj-player-chip__drawn");
       records.push({
         kind,
         clones,
         time: performance.now(),
         voicePaused: voice ? voice.paused : null,
+        humanHand: handTiles.map((tile) => tile.getAttribute("data-tile")),
+        humanDrawn: handTiles
+          .filter((tile) => tile.classList.contains("is-drawn"))
+          .map((tile) => tile.getAttribute("data-tile")),
+        humanDrawnLabel: drawnLabel ? drawnLabel.textContent : null,
       });
     };
     const observer = new MutationObserver(record);
@@ -1141,6 +1149,9 @@ async function main() {
   const discardFixture = JSON.parse(
     readFileSync(new URL("../tests/fixtures/discard-state.json", import.meta.url), "utf8"),
   );
+  const humanDrawFixture = JSON.parse(
+    readFileSync(new URL("../tests/fixtures/human-draw-state.json", import.meta.url), "utf8"),
+  );
   const longRiverFixture = JSON.parse(
     readFileSync(new URL("../tests/fixtures/long-river-state.json", import.meta.url), "utf8"),
   );
@@ -1153,6 +1164,13 @@ async function main() {
   const meldOverlapFixture = JSON.parse(
     readFileSync(new URL("../tests/fixtures/meld-overlap-state.json", import.meta.url), "utf8"),
   );
+  // 让下一家抓到的 9p 也留在人类手里，验证电脑摸同名牌不会重排人类手牌。
+  const humanMatchIndex = discardFixture.players[0].hand.indexOf("2m");
+  if (humanMatchIndex < 0 || discardFixture.wall[1] !== "9p") {
+    throw new Error("出牌回归夹具无法构造电脑摸到人类同名牌的场景");
+  }
+  discardFixture.players[0].hand[humanMatchIndex] = "9p";
+  discardFixture.wall[1] = "2m";
   const longRiverExpected = {
     top: longRiverFixture.players[2].discards,
     right: longRiverFixture.players[1].discards,
@@ -1742,8 +1760,95 @@ async function main() {
       Boolean(drawRecord) && drawRecord.voicePaused === true,
       "抓牌动作已等待出牌语音播完",
     );
+    check(
+      Boolean(discardRecord && drawRecord) &&
+        discardRecord.humanHand.includes("9p") &&
+        !discardRecord.humanHand.includes("9s"),
+      "出牌回归夹具中人类仍持有电脑下一张摸到的 9p",
+    );
+    check(
+      Boolean(discardRecord && drawRecord) &&
+        JSON.stringify(drawRecord.humanHand) === JSON.stringify(discardRecord.humanHand) &&
+        drawRecord.humanDrawn.length === 0 &&
+        drawRecord.humanDrawnLabel === null,
+      "电脑摸到同名牌时不重排人类手牌，也不显示刚摸",
+    );
     await stopMotionRecording(cdp);
   }
+
+  section("人类抓牌立即响应");
+  await setViewport(cdp, 1280, 800);
+  await navigate(cdp, BASE_URL, "main", { clearStorage: true });
+  await cdp.evaluate(
+    `localStorage.setItem(${JSON.stringify(SAVED_GAME_KEY)}, ${JSON.stringify(JSON.stringify(humanDrawFixture))})`,
+  );
+  await navigate(cdp, APP_URL, '[data-testid="resume-modal"]', { preserveStorage: true });
+  await beginMotionRecording(cdp);
+  await cdp.evaluate(`(() => {
+    window.__mjHumanTurnAt = null;
+    window.__mjHumanTurnObserver?.disconnect();
+    const checkTurn = () => {
+      if (window.__mjHumanTurnAt === null && document.querySelector('[data-action="discard"]')) {
+        window.__mjHumanTurnAt = performance.now();
+      }
+    };
+    window.__mjHumanTurnObserver = new MutationObserver(checkTurn);
+    window.__mjHumanTurnObserver.observe(document.body, { childList: true, subtree: true });
+    checkTurn();
+  })()`);
+  await clickSelector(cdp, '[data-action="resume"]');
+  const humanTurnReady = await waitFor(
+    cdp.evaluate,
+    `Boolean(document.querySelector('.mj-hand .mj-tile.is-drawn')) &&
+      Boolean(document.querySelector('[data-action="discard"]'))`,
+    8000,
+  );
+  check(Boolean(humanTurnReady), "电脑出牌后人类直接抓牌并立即可以操作");
+  const humanTurnAt = await cdp.evaluate("window.__mjHumanTurnAt");
+  const humanDrawRecords = await readMotionRecords(cdp);
+  const humanDrawMotion = summarizeMotions(humanDrawRecords);
+  check(
+    humanDrawMotion.kinds[0] === "discard" && humanDrawMotion.kinds[1] === "draw",
+    "人类回合由电脑出牌后的人类抓牌开始",
+  );
+  const humanDrawDiscard = humanDrawRecords.find((record) => record.kind === "discard");
+  const humanDrawRecord = humanDrawRecords.find((record) => record.kind === "draw");
+  check(
+    Boolean(humanDrawDiscard && humanDrawRecord) &&
+      humanDrawRecord.time - humanDrawDiscard.time < 900,
+    "电脑出牌后人类直接抓牌，不等待电脑的一秒节奏",
+  );
+  check(
+    Boolean(humanDrawRecord) &&
+      typeof humanTurnAt === "number" &&
+      humanTurnAt - humanDrawRecord.time < 900,
+    "人类抓牌后立即显示可操作手牌，不再等待",
+  );
+  const humanDrawnState = await cdp.evaluate(`(() => {
+    const tiles = [...document.querySelectorAll(".mj-hand .mj-tile")];
+    return {
+      count: tiles.length,
+      order: tiles.map((tile) => tile.getAttribute("data-tile")),
+      drawn: tiles
+        .filter((tile) => tile.classList.contains("is-drawn"))
+        .map((tile) => tile.getAttribute("data-tile")),
+      label: document.querySelector(".mj-player-chip__drawn")?.textContent ?? null,
+    };
+  })()`);
+  check(
+    Boolean(humanDrawnState) &&
+      humanDrawnState.count === 14 &&
+      humanDrawnState.drawn.length === 1 &&
+      humanDrawnState.drawn[0] === "9p" &&
+      humanDrawnState.order[humanDrawnState.order.length - 1] === "9p" &&
+      humanDrawnState.label === "刚摸 九筒",
+    "人类自己抓牌时才把摸到的牌放到末尾并显示刚摸",
+  );
+  await cdp.evaluate(`(() => {
+    window.__mjHumanTurnObserver?.disconnect();
+    window.__mjHumanTurnObserver = null;
+  })()`);
+  await stopMotionRecording(cdp);
 
   section("鸣牌先落桌再飞副露");
   await setViewport(cdp, 1280, 800);
