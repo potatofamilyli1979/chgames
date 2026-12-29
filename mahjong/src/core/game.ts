@@ -619,6 +619,8 @@ function buildHumanOptions(
   tile: TileId,
   aiClaim: AiClaim | null,
 ): ClaimOption[] {
+  // 自己打出的牌不能被自己吃、碰、杠或和；只有其他座位能回应这张弃牌。
+  if (human === fromSeat) return [];
   const player = state.players[human];
   const nextSeat = asSeat(fromSeat + 1);
   const raw = rawClaimOptions(player.hand, tile, human === nextSeat);

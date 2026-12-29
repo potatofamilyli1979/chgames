@@ -326,4 +326,63 @@ describe("国标麻将完整对局流程", () => {
     expect(afterDiscard.drawnTile).toBe("6p");
     expect(afterDiscard.players[1].melds).toEqual([]);
   });
+
+  it("人类打出的牌不能给自己生成吃碰杠胡选项", () => {
+    const state = stateWith((draft) => {
+      draft.players[0].hand = [
+        "3m",
+        "3m",
+        "3m",
+        "1p",
+        "4p",
+        "7p",
+        "2s",
+        "5s",
+        "8s",
+        "1z",
+        "2z",
+        "4z",
+        "5z",
+        "6z",
+      ];
+      draft.drawnTile = "6z";
+      draft.current = 0;
+      draft.wall = ["9p"];
+    });
+    const afterDiscard = discardTile(state, "3m");
+    // 自己的弃牌不会再弹回给自己碰/杠；下一家正常摸牌。
+    expect(afterDiscard.pending).toBeNull();
+    expect(afterDiscard.players[0].discards).toContain("3m");
+    expect(afterDiscard.current).toBe(1);
+    expect(afterDiscard.phase).toBe("discard");
+  });
+
+  it("其他家打出的牌仍然可以碰", () => {
+    const state = stateWith((draft) => {
+      draft.players[0].hand = [
+        "3m",
+        "3m",
+        "1p",
+        "2p",
+        "4p",
+        "5p",
+        "7p",
+        "8p",
+        "1s",
+        "2s",
+        "4s",
+        "5s",
+        "7s",
+      ];
+      draft.players[1].hand = ["3m"];
+      draft.current = 1;
+      draft.drawnTile = "3m";
+      draft.wall = ["9p", "9p"];
+    });
+    const afterDiscard = discardTile(state, "3m");
+    expect(afterDiscard.pending?.fromSeat).toBe(1);
+    expect(
+      afterDiscard.pending?.options.some((option) => option.type === "peng"),
+    ).toBe(true);
+  });
 });
