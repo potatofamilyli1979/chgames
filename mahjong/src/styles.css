@@ -3087,6 +3087,7 @@ body {
 }
 
 .mj-zone--top .mj-river {
+  position: absolute;
   top: 210px;
   left: 50%;
   flex-direction: row;
@@ -3155,6 +3156,7 @@ body {
 
 .mj-zone--left .mj-river,
 .mj-zone--right .mj-river {
+  position: absolute;
   top: 48%;
   flex-direction: column;
   flex-wrap: nowrap;

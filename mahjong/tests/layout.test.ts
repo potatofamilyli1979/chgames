@@ -123,6 +123,11 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).toContain("--side-count");
     expect(css).toContain("width: var(--bot-long)");
     expect(css).toContain("width: var(--bot-short)");
+    // 三家电脑的牌河必须绝对定位到各自方向，不能堆在普通文档流里。
+    expect(css).toMatch(/\.mj-zone--top \.mj-river \{\s*position: absolute;/);
+    expect(css).toMatch(
+      /\.mj-zone--left \.mj-river,\s*\.mj-zone--right \.mj-river \{\s*position: absolute;/,
+    );
     expect(characters).toContain("WATER_MARGIN_NAMES");
     expect(characters).toContain("pickWaterMarginCharacters");
   });

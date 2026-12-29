@@ -13,6 +13,7 @@
  *   每侧最多 20 摞，放不下时只绘制容量内的方块；
  * - 牌墙牌与对家顶部手牌同尺寸：横屏横放、竖屏竖放且短边相接；
  *   竖屏左右两家手牌同尺寸并垂直居中；侧家头像跟随手牌（对家右上、自己左下）；
+ * - 三家电脑的牌河分别绝对定位在对应方向，不叠在顶部中央；
  * - 移动端触摸点击选牌/出牌、桌面端拖拽出牌、电脑应手；
  * - 未完成对局的“继续上一局”提示与恢复；
  * - 背景音乐与音效开关分离、实际播放、跨刷新记忆；
@@ -402,6 +403,18 @@ function diagnosticsExpression() {
     const wall = document.querySelector(".mj-wall");
     const wallA = document.querySelector(".mj-wall-group--a");
     const wallB = document.querySelector(".mj-wall-group--b");
+    const robotRivers = [".mj-zone--top .mj-river", ".mj-zone--left .mj-river", ".mj-zone--right .mj-river"].map(
+      (selector) => {
+        const element = document.querySelector(selector);
+        return {
+          selector,
+          position: element ? getComputedStyle(element).position : null,
+          rect: rect(element),
+          tiles: element ? element.querySelectorAll(".mj-tile").length : 0,
+          visible: visible(element),
+        };
+      },
+    );
     return {
       innerWidth,
       innerHeight,
@@ -463,6 +476,7 @@ function diagnosticsExpression() {
       wallAria: wall?.getAttribute("aria-label") ?? "",
       wallSummary: wall?.querySelector(".mj-wall-summary")?.textContent ?? "",
       meta: document.querySelector(".mj-topbar__meta")?.textContent ?? "",
+      robotRivers,
       actionLabels: [...document.querySelectorAll(".mj-actions button")].map((button) => button.textContent?.trim()),
       hasResultModal: Boolean(document.querySelector('[data-testid="result-modal"]')),
       hasSettingsModal: Boolean(document.querySelector('[data-testid="settings-modal"]')),
@@ -515,6 +529,11 @@ function checkLayout(diagnostics, viewport) {
   check(diagnostics.scrollWidth <= diagnostics.innerWidth + 1, `${label}: 无横向溢出`);
   check(diagnostics.seatCount === 3, `${label}: 显示三家电脑信息`);
   check(diagnostics.riverCount === 4, `${label}: 四家都有自己的牌河区域`);
+  check(
+    diagnostics.robotRivers?.length === 3 &&
+      diagnostics.robotRivers.every((river) => river.position === "absolute"),
+    `${label}: 三家电脑牌河使用独立绝对定位`,
+  );
   check(
     diagnostics.avatarCount === 4 && diagnostics.avatarsLoaded,
     `${label}: 四家头像都已加载`,
@@ -980,6 +999,23 @@ async function main() {
     "390×844: 对局继续或正常结算",
   );
   check(portraitDiagnostics.scrollWidth <= portraitDiagnostics.innerWidth + 1, "390×844: 交互后仍无横向溢出");
+  const robotRiverRects = (portraitDiagnostics.robotRivers ?? [])
+    .filter((river) => river.visible && river.tiles > 0 && river.rect)
+    .map((river) => river.rect);
+  check(
+    robotRiverRects.length > 0 &&
+      !robotRiverRects.some((a, i) =>
+        robotRiverRects.some(
+          (b, j) =>
+            i < j &&
+            a.left < b.right - 1 &&
+            b.left < a.right - 1 &&
+            a.top < b.bottom - 1 &&
+            b.top < a.bottom - 1,
+        ),
+      ),
+    "390×844: 三家电脑牌河不重叠",
+  );
   if (SCREENSHOT_DIR) {
     const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(SCREENSHOT_DIR, "portrait-play.png"), Buffer.from(shot.data, "base64"));
