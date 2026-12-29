@@ -7,13 +7,14 @@
  * - 开局先掷两枚骰子、按点数起牌，再播放 53 张发牌动画；
  * - 整场第 1 局按“你 → 下家 → 对家 → 上家”播放四位角色的开场白，真实点击后开始发声；
  * - 出牌、吃碰杠、自摸/点和/抢杠和/流局按角色语音播报，人类过牌也播报；
+ * - 打牌音效与角色语音同时开始；吃碰杠只播角色语音，不再叠加额外小音效；
  * - 电脑动作至少间隔 1 秒，并等待当前牌桌语音播完再继续；人类吃碰、抓牌和补花立即响应；
  *   电脑摸到与人类同名的牌时不重排人类手牌，人类名牌只在人类自己摸牌时显示“刚摸”；
  * - 操作栏的“谁打出什么牌”、起和番提示和吃碰杠过按钮使用不透明底色；
  * - 俯视牌桌：对家立牌在上、上家/下家在左右，四家头像与各自牌河，牌面为万/筒/条/字牌 SVG；
  * - 打牌飞出、抓牌从牌墙飞入；电脑出牌后人类可以碰时，牌先落牌河，再飞到人类副露区；
  * - 亮出的副露与弃牌重叠时弃牌在下层、副露不透明盖在上层，且不显示吃碰杠文字；
- *   人类听牌提示与胡牌动作特效；
+ *   人类出牌后立即出现的听牌提示与胡牌动作特效；
  * - 起手每家 1000 分，任一家降到 0 分或以下后整局结束，主按钮重新开一场；
  * - 360×640、390×844、407×904、568×320、667×375、844×390、768×1024、1024×768、1280×800
  *   九个视口无横向溢出，手牌、四家信息、圈风/门风、牌河与操作栏在视口内；
@@ -1718,6 +1719,25 @@ async function main() {
     await mouseClickSelector(cdp, '.mj-hand button[data-tile="9s"]');
     await waitSelectorEnabled(cdp, '[data-action="discard"]');
     await beginMotionRecording(cdp);
+    await cdp.evaluate(`(() => {
+      window.__mjAudioEvents = [];
+      window.__mjOriginalPlay = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        const src = this.currentSrc || this.src || "";
+        if (
+          src.includes("/audio/tile.wav") ||
+          this.getAttribute("data-mahjong-voice") === "table"
+        ) {
+          window.__mjAudioEvents.push({
+            src,
+            time: performance.now(),
+            voice: this.getAttribute("data-mahjong-voice"),
+            clip: this.getAttribute("data-voice-clip"),
+          });
+        }
+        return window.__mjOriginalPlay.apply(this, arguments);
+      };
+    })()`);
     await mouseClickSelector(cdp, '[data-action="discard"]');
     const discardFlying = await waitForMotionClone(cdp, "discard", 1200);
     check(Boolean(discardFlying), "打出的牌先从手牌飞向牌河");
@@ -1725,6 +1745,30 @@ async function main() {
       const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
       await writeFile(join(SCREENSHOT_DIR, "discard-fly.png"), Buffer.from(shot.data, "base64"));
     }
+    const discardAudioStart = await waitFor(
+      cdp.evaluate,
+      `(() => {
+        const events = window.__mjAudioEvents ?? [];
+        const tile = events.find((event) => event.src.includes("/audio/tile.wav"));
+        const voice = events.find(
+          (event) => event.voice === "table" && event.clip === "tile_9s",
+        );
+        if (!tile || !voice) return null;
+        return { tile, voice };
+      })()`,
+      1500,
+    );
+    check(
+      Boolean(discardAudioStart) &&
+        Math.abs(discardAudioStart.tile.time - discardAudioStart.voice.time) < 200,
+      "出牌“啪”声与角色整牌语音同时开始",
+    );
+    await cdp.evaluate(`(() => {
+      if (window.__mjOriginalPlay) {
+        HTMLMediaElement.prototype.play = window.__mjOriginalPlay;
+        window.__mjOriginalPlay = null;
+      }
+    })()`);
     const discardVoice = await waitFor(
       cdp.evaluate,
       `(() => {
@@ -1971,13 +2015,64 @@ async function main() {
   );
 
   await beginMotionRecording(cdp);
-  await clickSelector(cdp, '[data-action="peng"]');
+  await cdp.evaluate(`(() => {
+    window.__mjClaimVoicePlayed = null;
+    window.__mjClaimVoiceWatch = setInterval(() => {
+      const audio = document.querySelector('audio[data-mahjong-voice="table"]');
+      if (!audio) return;
+      if (
+        !audio.paused &&
+        audio.getAttribute("data-voice-id") === "shiqian" &&
+        audio.getAttribute("data-voice-clip") === "action_peng"
+      ) {
+        window.__mjClaimVoicePlayed = {
+          clip: audio.getAttribute("data-voice-clip"),
+          time: performance.now(),
+        };
+        clearInterval(window.__mjClaimVoiceWatch);
+      }
+    }, 40);
+    setTimeout(() => clearInterval(window.__mjClaimVoiceWatch), 5000);
+  })()`);
+  // 真实鼠标点击既触发碰牌，也解锁浏览器对角色语音的自动播放。
+  await mouseClickSelector(cdp, '[data-action="peng"]');
   const claimFlying = await waitForMotionClone(cdp, "claim", 2500);
   check(Boolean(claimFlying), "碰牌时被鸣的牌从牌河飞向人类副露区");
+  const claimVoiceQueued = await cdp.evaluate(`(() => {
+    const audio = document.querySelector('audio[data-mahjong-voice="table"]');
+    const queue = audio?.getAttribute("data-voice-queue") ?? "";
+    return {
+      clip: audio?.getAttribute("data-voice-clip") ?? null,
+      id: audio?.getAttribute("data-voice-id") ?? null,
+      queue,
+    };
+  })()`);
+  check(
+    Boolean(claimVoiceQueued) &&
+      (claimVoiceQueued.clip === "action_peng" ||
+        claimVoiceQueued.queue.includes("shiqian/action_peng")),
+    "吃碰杠由角色语音播报“碰”，不再叠加小音效",
+  );
   if (SCREENSHOT_DIR && claimFlying) {
     const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(SCREENSHOT_DIR, "claim-fly.png"), Buffer.from(shot.data, "base64"));
   }
+  const claimVoicePlayed = await waitFor(
+    cdp.evaluate,
+    `window.__mjClaimVoicePlayed ?? null`,
+    3000,
+  );
+  check(
+    Boolean(claimVoicePlayed) && claimVoicePlayed.clip === "action_peng",
+    "碰牌时实际播放角色语音“碰”",
+  );
+  await cdp.evaluate("clearInterval(window.__mjClaimVoiceWatch)");
+  const claimSfxUrl = await cdp.evaluate(`
+    performance.getEntriesByType("resource")
+      .map((entry) => entry.name)
+      .find((name) => name.includes("/audio/claim.wav")) ?? null
+  `);
+  check(claimSfxUrl === null, "吃碰杠不再播放额外的小音效");
   await waitMotionIdle(cdp, 5000);
   const claimFromSeat = pendingState?.fromSeat ?? 0;
   const claimedState = await waitFor(
@@ -2325,6 +2420,84 @@ async function main() {
     const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(SCREENSHOT_DIR, "tenpai-390x844.png"), Buffer.from(shot.data, "base64"));
   }
+
+  // 14 张手牌，打出额外摸到的 9s 后保留 13 张听牌手牌；提示应在本家出牌后立即出现。
+  const discardTenpaiFixture = JSON.parse(JSON.stringify(winningFixture));
+  const discardTenpaiHand = discardTenpaiFixture.players[0].hand;
+  const winningIndex2 = discardTenpaiHand.lastIndexOf("3m");
+  if (winningIndex2 >= 0) {
+    discardTenpaiHand.splice(winningIndex2, 1);
+    discardTenpaiFixture.wall.push("3m");
+  }
+  const extraTileIndex = discardTenpaiFixture.wall.indexOf("9s");
+  if (extraTileIndex >= 0) {
+    discardTenpaiFixture.wall.splice(extraTileIndex, 1);
+    discardTenpaiHand.push("9s");
+  }
+  discardTenpaiFixture.current = 0;
+  discardTenpaiFixture.phase = "discard";
+  discardTenpaiFixture.pending = null;
+  discardTenpaiFixture.drawnTile = "9s";
+  discardTenpaiFixture.result = null;
+  check(
+    winningIndex2 >= 0 &&
+      extraTileIndex >= 0 &&
+      discardTenpaiHand.length === 14 &&
+      discardTenpaiHand.includes("9s"),
+    "生成 14 张手牌、打出 9s 后听牌的测试状态",
+  );
+  await navigate(cdp, BASE_URL, "main", { clearStorage: true });
+  await cdp.evaluate(
+    `localStorage.setItem(${JSON.stringify(SAVED_GAME_KEY)}, ${JSON.stringify(JSON.stringify(discardTenpaiFixture))})`,
+  );
+  await navigate(cdp, APP_URL, '[data-testid="resume-modal"]', { preserveStorage: true });
+  await clickSelector(cdp, '[data-action="resume"]');
+  await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 10000);
+  const beforeDiscardTenpai = await cdp.evaluate(`(() => {
+    const effect = document.querySelector('[data-testid="effect"]');
+    return {
+      badge: Boolean(document.querySelector('[data-testid="tenpai"]')),
+      effectKind: effect ? effect.getAttribute("data-kind") : null,
+      hu: Boolean(document.querySelector('[data-action="hu"]')),
+      extraTile: Boolean(document.querySelector('.mj-hand button[data-tile="9s"]')),
+    };
+  })()`);
+  check(
+    Boolean(beforeDiscardTenpai) &&
+      !beforeDiscardTenpai.badge &&
+      beforeDiscardTenpai.effectKind !== "ting" &&
+      !beforeDiscardTenpai.hu &&
+      beforeDiscardTenpai.extraTile,
+    "14 张手牌未成听时没有听牌提示，额外 9s 可以打出",
+  );
+  await beginMotionRecording(cdp);
+  await mouseClickSelector(cdp, '.mj-hand button[data-tile="9s"]');
+  await waitSelectorEnabled(cdp, '[data-action="discard"]');
+  await clickSelector(cdp, '[data-action="discard"]');
+  const immediateTing = await waitFor(
+    cdp.evaluate,
+    `(() => {
+      const badge = document.querySelector('[data-testid="tenpai"]');
+      const effect = document.querySelector('[data-testid="effect"]');
+      if (!badge || !effect || effect.getAttribute("data-kind") !== "ting") return null;
+      return { badge: true, effect: true };
+    })()`,
+    1500,
+  );
+  check(Boolean(immediateTing), "人类出牌成听后立即显示听牌标记与听特效");
+  const tingMotionRecords = await readMotionRecords(cdp);
+  check(
+    tingMotionRecords.length === 1 && tingMotionRecords[0].kind === "discard",
+    "人类出牌成听的提示在下家动作前出现",
+  );
+  if (SCREENSHOT_DIR) {
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    await writeFile(
+      join(SCREENSHOT_DIR, "tenpai-after-discard-390x844.png"),
+      Buffer.from(shot.data, "base64"),
+    );
+  }
+  await stopMotionRecording(cdp);
 
   section("和牌结算弹窗");
   await setViewport(cdp, 390, 844);

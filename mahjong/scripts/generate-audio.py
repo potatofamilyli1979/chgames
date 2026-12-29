@@ -2,7 +2,7 @@
 """生成麻将桌面使用的本地 WAV 音效（无外部采样、无网络依赖）。
 
 用法：python3 scripts/generate-audio.py
-输出：public/audio/{claim,win}.wav
+输出：public/audio/win.wav
 
 出牌音效 ``tile.wav`` 与掷骰子音效 ``dice.mp3`` 由使用者提供的源文件复制而来，
 不在本脚本中生成，避免重新运行脚本时覆盖这两个素材。
@@ -38,22 +38,6 @@ def write_wav(name: str, samples: list[float]) -> None:
     print(f"wrote {OUT_DIR / name} ({len(data) / RATE:.2f}s)")
 
 
-def make_claim() -> list[float]:
-    length = int(RATE * 0.26)
-    out: list[float] = []
-    for i in range(length):
-        t = i / RATE
-        first = envelope(t, 800.0, 17.0) * (tone(t, 660.0, 0.42) + tone(t, 1320.0, 0.14))
-        delayed = t - 0.11
-        second = 0.0
-        if delayed > 0:
-            second = envelope(delayed, 900.0, 15.0) * (
-                tone(delayed, 990.0, 0.4) + tone(delayed, 1980.0, 0.1)
-            )
-        out.append((first + second) * 0.6)
-    return out
-
-
 def make_win() -> list[float]:
     notes = [523.25, 659.25, 783.99, 1046.5]
     length = int(RATE * 0.7)
@@ -74,7 +58,6 @@ def make_win() -> list[float]:
 
 
 def main() -> None:
-    write_wav("claim.wav", make_claim())
     write_wav("win.wav", make_win())
 
 

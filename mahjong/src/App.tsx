@@ -177,6 +177,8 @@ export default function App() {
           });
           const layer = motionLayerRef.current;
           if (!layer) continue;
+          // 角色语音和这一步的音效（如出牌“啪”声）同时开始；电脑动作仍会等语音播完再继续。
+          mahjongAudio.announceTableVoices(tableVoiceForStep(step.event, step.state));
           const playback = playMotionStep(step.event, sources, stepHumanSeat, layer);
           motionCleanupRef.current = playback.cancel;
           await playback.done;
@@ -184,7 +186,6 @@ export default function App() {
             motionCleanupRef.current = null;
           }
           if (token !== motionTokenRef.current) return;
-          mahjongAudio.announceTableVoices(tableVoiceForStep(step.event, step.state));
           const nextStep = index + 1 < steps.length ? steps[index + 1] : null;
           const shouldPace =
             !step.state.result &&
@@ -293,7 +294,6 @@ export default function App() {
 
     if (audioSettings.sfx) {
       if (fresh.some((entry) => entry.tone === "win")) mahjongAudio.play("win");
-      else if (fresh.some((entry) => /碰|吃|杠/.test(entry.text))) mahjongAudio.play("claim");
       else if (fresh.some((entry) => entry.text.includes("打出"))) mahjongAudio.play("tile");
     }
 
@@ -418,13 +418,14 @@ export default function App() {
 
   // 国标麻将没有报听/立直，这里只根据人类手牌形状提示“听牌”，不计入八番判定。
   const tenpai = useMemo(() => {
-    if (!state || !human || state.result || state.phase !== "discard") return false;
+    if (!state || !human || state.result) return false;
     if (human.hand.length % 3 !== 1) return false;
     return shantenOf(human.hand, human.melds) === 0;
   }, [state, human]);
 
+  // 人类出牌成听后立即提示，不等下一家动作或下一次轮到人类；每局只播一次。
   useEffect(() => {
-    if (!state || !human || humanSeat === null || intro || motionBusy || !tenpai) return;
+    if (!state || !human || humanSeat === null || intro || !tenpai) return;
     const key = `${state.seed}:${state.handNumber}`;
     if (tingHandKey.current === key) return;
     tingHandKey.current = key;
@@ -437,7 +438,7 @@ export default function App() {
       actor: human.name,
       seat: humanSeat,
     });
-  }, [state, human, humanSeat, intro, motionBusy, tenpai]);
+  }, [state, human, humanSeat, intro, tenpai]);
 
   const selected =
     selectedTile && human && human.hand.includes(selectedTile) ? selectedTile : null;

@@ -96,6 +96,20 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(app).toContain("humanCanAct");
     expect(app).toContain("nextStepLeadsToHuman");
     expect(app).toContain("!humanCanAct(step.state)");
+    expect(app).not.toContain('play("claim")');
+    const voiceAt = app.indexOf(
+      "mahjongAudio.announceTableVoices(tableVoiceForStep(step.event, step.state));",
+    );
+    const animationAt = app.indexOf(
+      "const playback = playMotionStep(step.event, sources, stepHumanSeat, layer);",
+    );
+    expect(voiceAt).toBeGreaterThan(-1);
+    expect(animationAt).toBeGreaterThan(-1);
+    expect(voiceAt).toBeLessThan(animationAt);
+    expect(app).toContain("if (!state || !human || state.result) return false;");
+    expect(app).toContain(
+      "if (!state || !human || humanSeat === null || intro || !tenpai) return;",
+    );
     expect(app).toContain('next.event.kind === "flower"');
     expect(app).toContain("const humanDrawnTile");
     expect(app).toContain("movedToEnd(human.hand, humanDrawnTile)");

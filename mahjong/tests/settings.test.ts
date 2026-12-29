@@ -69,7 +69,7 @@ describe("麻将音频与难度设置", () => {
 
   it("随包音频文件存在且体积可控", () => {
     const audioDir = resolve(process.cwd(), "public/audio");
-    for (const file of ["bgm.mp3", "tile.wav", "dice.mp3", "claim.wav", "win.wav"]) {
+    for (const file of ["bgm.mp3", "tile.wav", "dice.mp3", "win.wav"]) {
       const size = statSync(resolve(audioDir, file)).size;
       expect(size).toBeGreaterThan(1000);
     }
@@ -87,6 +87,7 @@ describe("麻将音频与难度设置", () => {
     expect(audio).toContain("voice/intro");
     expect(audio).toContain("voice/${line.voiceId}/${line.clipId}.wav");
     expect(audio).toContain("dice.mp3");
+    expect(audio).not.toContain("claim.wav");
     expect(audio).toContain('AUDIO_ASSET_VERSION = "20261229"');
     expect(audio).toContain("audio/${file}?v=${AUDIO_ASSET_VERSION}");
     expect(intro).toContain('play("dice")');

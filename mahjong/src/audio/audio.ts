@@ -2,18 +2,16 @@ import { isTauriRuntime } from "../runtime";
 import { loadAudioSettings, type AudioSettings } from "./settings";
 import type { TableVoiceLine } from "./tableVoice";
 
-export type SoundName = "tile" | "dice" | "claim" | "win";
+export type SoundName = "tile" | "dice" | "win";
 
 const VOLUME: Record<SoundName, number> = {
   tile: 0.45,
   dice: 0.55,
-  claim: 0.5,
   win: 0.6,
 };
 const SOUND_FILES: Record<SoundName, string> = {
   tile: "tile.wav",
   dice: "dice.mp3",
-  claim: "claim.wav",
   win: "win.wav",
 };
 /** 替换同名音效后提升版本，避免浏览器/WebView 继续播放缓存里的旧文件。 */
@@ -24,7 +22,7 @@ const VOICE_VOLUME = 0.85;
  * 本地背景音乐与音效。
  *
  * - 背景音乐：public/audio/bgm.mp3（牌桌闲声，60 秒循环）。
- * - 音效：public/audio/tile.wav、dice.mp3、claim.wav、win.wav。
+ * - 音效：public/audio/tile.wav、dice.mp3、win.wav；吃碰杠由角色语音承担。
  * - 角色语音：public/voice/intro/（开场白）与 public/voice/<角色id>/（牌桌播报）。
  * - 浏览器/WebView 自动播放受限时，在第一次 pointerdown/keydown/touchstart 后重试。
  * - Tauri/WebKitGTK 无法直接读取自定义协议媒体时，先 fetch 成 Blob URL 再播放。
