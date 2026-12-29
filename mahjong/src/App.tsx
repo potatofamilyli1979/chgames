@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { aiStep } from "./ai/ai";
 import { shantenOf } from "./ai/shanten";
 import { mahjongAudio } from "./audio/audio";
+import { introVoiceCharacterIds } from "./audio/intro";
 import {
   loadAudioSettings,
   saveAudioSettings,
@@ -175,6 +176,7 @@ export default function App() {
     stateRef.current = next;
     setState(next);
     setIntro(true);
+    mahjongAudio.playIntroVoices(introVoiceCharacterIds(next));
   }, []);
 
   useEffect(() => {
@@ -187,6 +189,7 @@ export default function App() {
       motionCleanupRef.current?.();
       motionCleanupRef.current = null;
       motionBusyRef.current = false;
+      mahjongAudio.stopIntroVoices();
     },
     [],
   );
@@ -396,6 +399,7 @@ export default function App() {
     setEffect(null);
     setResultReady(false);
     setIntro(true);
+    mahjongAudio.playIntroVoices(introVoiceCharacterIds(next));
   };
 
   const resumeGame = () => {
@@ -410,6 +414,7 @@ export default function App() {
     setEffect(null);
     setResultReady(false);
     setIntro(false);
+    mahjongAudio.stopIntroVoices();
   };
 
   const nextHand = () => {
@@ -425,6 +430,7 @@ export default function App() {
     setEffect(null);
     setResultReady(false);
     setIntro(true);
+    mahjongAudio.stopIntroVoices();
   };
 
   const changeDifficulty = (nextDifficulty: Difficulty) => {
@@ -448,6 +454,14 @@ export default function App() {
   const toggleBgm = () => {
     setAudioSettings((previous) => {
       const next = { ...previous, bgm: !previous.bgm };
+      saveAudioSettings(next);
+      return next;
+    });
+  };
+
+  const toggleVoice = () => {
+    setAudioSettings((previous) => {
+      const next = { ...previous, voice: !previous.voice };
       saveAudioSettings(next);
       return next;
     });
@@ -825,6 +839,7 @@ export default function App() {
           onDifficultyChange={changeDifficulty}
           onToggleBgm={toggleBgm}
           onToggleSfx={toggleSfx}
+          onToggleVoice={toggleVoice}
           onClose={() => setSettingsOpen(false)}
         />
       )}

@@ -5,6 +5,7 @@
  * 验证：
  * - 从大厅点击「麻将」进入 /mahjong/；
  * - 开局先掷两枚骰子、按点数起牌，再播放 53 张发牌动画；
+ * - 整场第 1 局按“你 → 下家 → 对家 → 上家”播放四位角色的开场白，真实点击后开始发声；
  * - 俯视牌桌：对家立牌在上、上家/下家在左右，四家头像与各自牌河，牌面为万/筒/条/字牌 SVG；
  * - 打牌飞出、抓牌从牌墙飞入；电脑出牌后人类可以碰时，牌先落牌河，再飞到人类副露区；
  * - 亮出的副露与弃牌重叠时弃牌在下层，副露半透明；人类听牌提示与胡牌动作特效；
@@ -22,7 +23,7 @@
  * - 右上角“番种图鉴”可打开全屏 81 番图鉴，支持搜索、查看示例牌图并关闭；
  * - 移动端触摸点击选牌/出牌、桌面端拖拽出牌、电脑应手；
  * - 未完成对局的“继续上一局”提示与恢复；
- * - 背景音乐与音效开关分离、实际播放、跨刷新记忆；
+ * - 背景音乐、音效与人声开关分离、实际播放、跨刷新记忆；
  * - 无 console error、无 404。
  *
  * 用法：
@@ -1235,8 +1236,57 @@ async function main() {
     const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(SCREENSHOT_DIR, "intro-deal.png"), Buffer.from(shot.data, "base64"));
   }
-  await skipIntro(cdp);
+  const introVoiceState = await cdp.evaluate(`(() => {
+    const raw = localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)});
+    if (!raw) return null;
+    const state = JSON.parse(raw);
+    const humanSeat = Math.max(0, state.players.findIndex((player) => player.isHuman));
+    return {
+      queue: [0, 1, 2, 3].map((offset) => state.players[(humanSeat + offset) % 4]?.characterId),
+    };
+  })()`);
+  check(
+    Boolean(introVoiceState) &&
+      introVoiceState.queue.length === 4 &&
+      new Set(introVoiceState.queue).size === 4,
+    "开局记录四个不同角色的开场白顺序",
+  );
+  // 真实鼠标点击既跳过动画，也触发浏览器自动播放解锁。
+  await mouseClickSelector(cdp, '[data-action="skip-intro"]');
   await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 10000);
+  const openingVoice = await waitFor(
+    cdp.evaluate,
+    `(() => {
+      const audio = document.querySelector('audio[data-mahjong-voice]');
+      if (!audio) return null;
+      return {
+        queue: audio.getAttribute("data-voice-queue"),
+        id: audio.getAttribute("data-voice-id"),
+        src: audio.currentSrc || audio.src,
+        paused: audio.paused,
+      };
+    })()`,
+    5000,
+  );
+  check(
+    Boolean(openingVoice) &&
+      Boolean(introVoiceState) &&
+      openingVoice.queue === introVoiceState.queue.join(","),
+    "四位角色的开场白按你、下家、对家、上家的顺序排队",
+  );
+  check(
+    Boolean(openingVoice) &&
+      Boolean(introVoiceState) &&
+      openingVoice.id === introVoiceState.queue[0],
+    "开场白从人类角色的台词开始",
+  );
+  check(
+    Boolean(openingVoice) &&
+      Boolean(introVoiceState) &&
+      openingVoice.paused === false &&
+      openingVoice.src.includes(`/voice/intro/${introVoiceState.queue[0]}.wav`),
+    "真实点击后第一句开场白开始播放",
+  );
 
   section("九个视口布局");
   for (const viewport of VIEWPORTS) {
@@ -2044,7 +2094,7 @@ async function main() {
     );
   }
 
-  section("背景音乐/音效分离开关与记忆");
+  section("背景音乐/音效/人声分离开关与记忆");
   await setViewport(cdp, 1280, 800);
   await navigate(cdp, APP_URL, ".mj-hand");
   await waitFor(cdp.evaluate, `Boolean(document.querySelector('audio[data-mahjong-music]'))`, 8000);
@@ -2052,21 +2102,32 @@ async function main() {
   check(audioInitial.audio.exists, "页面创建背景音乐音频元素");
   await clickSelector(cdp, '[data-action="settings"]');
   await waitFor(cdp.evaluate, `Boolean(document.querySelector('[data-testid="settings-modal"]'))`, 5000);
+  const voiceDefault = await cdp.evaluate(
+    `document.querySelector('[data-audio="voice-setting"]')?.getAttribute("aria-checked")`,
+  );
+  check(voiceDefault === "true", "设置弹窗默认开启人声播报");
   await clickSelector(cdp, '[data-difficulty="hard"]');
   await clickSelector(cdp, '[data-audio="bgm-setting"]');
   await clickSelector(cdp, '[data-audio="sfx-setting"]');
+  await clickSelector(cdp, '[data-audio="voice-setting"]');
   const settingsBeforeReload = await cdp.evaluate(`({
     audio: localStorage.getItem(${JSON.stringify(AUDIO_SETTINGS_KEY)}),
     difficulty: localStorage.getItem(${JSON.stringify(DIFFICULTY_KEY)}),
   })`);
   check(settingsBeforeReload.audio?.includes('"bgm":false'), "设置弹窗可关闭背景音乐");
   check(settingsBeforeReload.audio?.includes('"sfx":false'), "设置弹窗可关闭音效");
+  check(settingsBeforeReload.audio?.includes('"voice":false'), "设置弹窗可关闭人声播报");
   check(settingsBeforeReload.difficulty === '"hard"', "设置弹窗可切换困难难度");
   await clickSelector(cdp, '[data-action="close-settings"]');
   await waitFor(cdp.evaluate, `!document.querySelector('[data-testid="settings-modal"]')`, 5000);
   await sleep(300);
   const audioOff = await cdp.evaluate(diagnosticsExpression());
   check(audioOff.audio.exists && audioOff.audio.paused, "关闭背景音乐后音频暂停");
+  const voiceSilenced = await cdp.evaluate(`(() => {
+    const audio = document.querySelector('audio[data-mahjong-voice]');
+    return !audio || audio.paused;
+  })()`);
+  check(Boolean(voiceSilenced), "关闭人声播报后开场白停止");
   await navigate(cdp, APP_URL, '[data-testid="resume-modal"]', { preserveStorage: true });
   await clickSelector(cdp, '[data-action="resume"]');
   await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 10000);
@@ -2077,6 +2138,10 @@ async function main() {
   })`);
   check(persisted.bgm === "false" && persisted.sfx === "false", "音频开关跨刷新保持关闭");
   check(persisted.difficulty === '"hard"', "难度选择跨刷新保持");
+  const persistedAudio = await cdp.evaluate(
+    `localStorage.getItem(${JSON.stringify(AUDIO_SETTINGS_KEY)})`,
+  );
+  check(persistedAudio?.includes('"voice":false'), "人声播报开关跨刷新保持关闭");
   // 用真实鼠标点击，触发浏览器的用户手势；DOM click 不会解锁自动播放。
   await mouseClickSelector(cdp, '[data-audio="bgm"]');
   const bgmOn = await waitFor(

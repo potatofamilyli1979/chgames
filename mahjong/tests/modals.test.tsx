@@ -55,10 +55,11 @@ describe("牌桌弹窗渲染", () => {
     const html = renderToStaticMarkup(
       <SettingsModal
         difficulty="hard"
-        audioSettings={{ bgm: true, sfx: false }}
+        audioSettings={{ bgm: true, sfx: false, voice: true }}
         onDifficultyChange={() => {}}
         onToggleBgm={() => {}}
         onToggleSfx={() => {}}
+        onToggleVoice={() => {}}
         onClose={() => {}}
       />,
     );
@@ -66,8 +67,10 @@ describe("牌桌弹窗渲染", () => {
     expect(html).toContain("困难");
     expect(html).toContain("背景音乐");
     expect(html).toContain("本地音效");
+    expect(html).toContain("人声播报");
     expect(html).toContain('data-audio="bgm-setting"');
     expect(html).toContain('data-audio="sfx-setting"');
+    expect(html).toContain('data-audio="voice-setting"');
     expect(html).toContain('aria-checked="true"');
     expect(html).toContain('aria-checked="false"');
   });

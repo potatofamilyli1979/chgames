@@ -25,29 +25,29 @@ class MemoryStorage {
 }
 
 describe("麻将音频与难度设置", () => {
-  it("音乐和音效默认分别开启，并分别保存", () => {
+  it("音乐、音效和人声默认分别开启，并分别保存", () => {
     const storage = new MemoryStorage();
-    expect(loadAudioSettings(storage)).toEqual({ bgm: true, sfx: true });
-    saveAudioSettings({ bgm: false, sfx: true }, storage);
-    expect(loadAudioSettings(storage)).toEqual({ bgm: false, sfx: true });
-    saveAudioSettings({ bgm: true, sfx: false }, storage);
-    expect(loadAudioSettings(storage)).toEqual({ bgm: true, sfx: false });
-    expect(DEFAULT_AUDIO_SETTINGS).toEqual({ bgm: true, sfx: true });
+    expect(loadAudioSettings(storage)).toEqual({ bgm: true, sfx: true, voice: true });
+    saveAudioSettings({ bgm: false, sfx: true, voice: true }, storage);
+    expect(loadAudioSettings(storage)).toEqual({ bgm: false, sfx: true, voice: true });
+    saveAudioSettings({ bgm: true, sfx: false, voice: false }, storage);
+    expect(loadAudioSettings(storage)).toEqual({ bgm: true, sfx: false, voice: false });
+    expect(DEFAULT_AUDIO_SETTINGS).toEqual({ bgm: true, sfx: true, voice: true });
     expect(storage.getItem(AUDIO_SETTINGS_KEY)).toContain('"bgm":true');
   });
 
-  it("旧版只保存音效设置时兼容为背景音乐默认开启", () => {
+  it("旧版只保存背景音乐/音效时兼容为人声播报默认开启", () => {
     const storage = new MemoryStorage();
     storage.setItem(AUDIO_SETTINGS_KEY, JSON.stringify({ sfx: false }));
-    expect(loadAudioSettings(storage)).toEqual({ bgm: true, sfx: false });
+    expect(loadAudioSettings(storage)).toEqual({ bgm: true, sfx: false, voice: true });
   });
 
   it("损坏或类型错误的声音设置回退默认值", () => {
     const storage = new MemoryStorage();
     storage.setItem(AUDIO_SETTINGS_KEY, "{bad json");
-    expect(loadAudioSettings(storage)).toEqual({ bgm: true, sfx: true });
+    expect(loadAudioSettings(storage)).toEqual({ bgm: true, sfx: true, voice: true });
     storage.setItem(AUDIO_SETTINGS_KEY, JSON.stringify({ bgm: "yes", sfx: 1 }));
-    expect(loadAudioSettings(storage)).toEqual({ bgm: true, sfx: true });
+    expect(loadAudioSettings(storage)).toEqual({ bgm: true, sfx: true, voice: true });
   });
 
   it("三档难度可保存、读取，损坏值回退普通", () => {
@@ -77,12 +77,15 @@ describe("麻将音频与难度设置", () => {
     expect(statSync(resolve(audioDir, "tile.wav")).size).toBeLessThan(100 * 1024);
   });
 
-  it("音频实现分别处理背景音乐和音效，并使用本地资源", () => {
+  it("音频实现分别处理背景音乐、音效和人声，并使用本地资源", () => {
     const audio = readFileSync(resolve(process.cwd(), "src/audio/audio.ts"), "utf8");
     expect(audio).toContain("bgm.mp3");
     expect(audio).toContain('data-mahjong-music');
+    expect(audio).toContain('data-mahjong-voice');
+    expect(audio).toContain("voice/intro");
     expect(audio).toContain("this.settings.bgm");
     expect(audio).toContain("this.settings.sfx");
+    expect(audio).toContain("this.settings.voice");
     expect(audio).toContain("pointerdown");
     expect(audio).toContain("keydown");
     expect(audio).toContain("touchstart");

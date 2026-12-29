@@ -3,6 +3,8 @@ export interface AudioSettings {
   bgm: boolean;
   /** 本地音效开关。 */
   sfx: boolean;
+  /** 角色人声播报开关（目前用于每场开局的开场白）。 */
+  voice: boolean;
 }
 
 export const AUDIO_SETTINGS_KEY = "mahjong:audio:v1";
@@ -10,6 +12,7 @@ export const AUDIO_SETTINGS_KEY = "mahjong:audio:v1";
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   bgm: true,
   sfx: true,
+  voice: true,
 };
 
 export type StorageLike = Pick<Storage, "getItem" | "setItem">;
@@ -31,11 +34,12 @@ export function loadAudioSettings(
     if (!raw) return { ...DEFAULT_AUDIO_SETTINGS };
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed === "object" && parsed !== null) {
-      const value = parsed as { bgm?: unknown; sfx?: unknown };
-      // 向旧版只保存了 sfx 的设置兼容：缺省的 bgm 使用默认开启。
+      const value = parsed as { bgm?: unknown; sfx?: unknown; voice?: unknown };
+      // 旧版只保存了 bgm/sfx 时，缺省的人声播报使用默认开启。
       return {
         bgm: typeof value.bgm === "boolean" ? value.bgm : DEFAULT_AUDIO_SETTINGS.bgm,
         sfx: typeof value.sfx === "boolean" ? value.sfx : DEFAULT_AUDIO_SETTINGS.sfx,
+        voice: typeof value.voice === "boolean" ? value.voice : DEFAULT_AUDIO_SETTINGS.voice,
       };
     }
   } catch {
@@ -51,7 +55,7 @@ export function saveAudioSettings(
   try {
     storage?.setItem(
       AUDIO_SETTINGS_KEY,
-      JSON.stringify({ bgm: settings.bgm, sfx: settings.sfx }),
+      JSON.stringify({ bgm: settings.bgm, sfx: settings.sfx, voice: settings.voice }),
     );
   } catch {
     /* ignore */

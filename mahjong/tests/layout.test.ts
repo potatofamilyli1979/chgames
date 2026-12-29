@@ -32,6 +32,7 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
   const rootReadme = readParent("README.md");
   const lobbyReadme = readParent("game_lobby/README.txt");
   const voicePlan = read("docs/voice-plan.md");
+  const voiceSynthesis = read("docs/voice-synthesis.csv");
   const voiceLines = JSON.parse(read("docs/voice-lines.json")) as Array<{
     id: string;
     source: string;
@@ -298,5 +299,16 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(voicePlan).toContain("15 个角色");
     expect(voicePlan).toContain("120 个文件");
     expect(voicePlan).toContain("300 个文件");
+    expect(voicePlan).toContain("15 条现成 WAV");
+    expect(voicePlan).toContain("每场第 1 局");
+    expect(voicePlan).toContain("你 → 下家 → 对家 → 上家");
+    const synthesisRows = voiceSynthesis.trim().split(/\r?\n/);
+    expect(synthesisRows).toHaveLength(301);
+    expect(synthesisRows[1]).toBe(
+      "songjiang,宋江,rank_1,一,public/voice/songjiang/rank_1.wav",
+    );
+    expect(synthesisRows[synthesisRows.length - 1]).toBe(
+      "lishishi,李师师,action_guo,过,public/voice/lishishi/action_guo.wav",
+    );
   });
 });
