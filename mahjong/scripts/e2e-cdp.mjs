@@ -20,6 +20,7 @@
  * - 横屏手牌单行；竖屏人类手牌两排放大，操作栏、顶栏按钮与玩家名牌文字同步放大；
  *   牌墙按真实未抓张数/摞数计数，横屏在左右、竖屏在上下，
  *   每侧最多 20 摞，放不下时只绘制容量内的方块；先抓空一侧后再减少另一侧；
+ *   竖屏牌墙摘要紧贴桌心罗盘下方，并位于四家牌河之上不被弃牌遮挡；
  * - 牌墙牌与牌面长宽比一致（尺寸允许不同）：横屏横放、竖屏竖放且短边相接；
  *   竖屏左右两家手牌同尺寸并垂直居中；侧家头像跟随手牌（对家右上、自己左下）；
  * - 三家电脑的牌河分别绝对定位在对应方向，不叠在顶部中央；
@@ -949,6 +950,8 @@ function riverDiagnosticsExpression() {
       };
     });
     const ownMeld = document.querySelector(".mj-own__meld");
+    const summary = document.querySelector(".mj-wall-summary");
+    const summaryStyle = summary ? getComputedStyle(summary) : null;
     return {
       innerWidth,
       innerHeight,
@@ -965,6 +968,7 @@ function riverDiagnosticsExpression() {
         .map(rect)
         .filter(Boolean),
       center: rect(document.querySelector(".mj-center-mark")),
+      wallSummary: summary ? { ...rect(summary), display: summaryStyle.display } : null,
       actions: rect(document.querySelector(".mj-actions")),
       hand: rect(document.querySelector(".mj-hand")),
       wallA: document.querySelectorAll(".mj-wall-group--a .mj-wall-stack").length,
@@ -1037,6 +1041,32 @@ function checkLongRivers(diagnostics, expectedBySide, label, expectedWallStacks)
     diagnostics.rivers.some((river) => river.scale !== null && river.scale < 0.999),
     `${label}: 长局中空间不足的牌河自动缩小`,
   );
+  if (diagnostics.innerWidth < diagnostics.innerHeight) {
+    const summary = diagnostics.wallSummary;
+    const bottomRiver = diagnostics.rivers.find((river) => river.side === "bottom");
+    check(
+      Boolean(summary && summary.display !== "none"),
+      `${label}: 竖屏牌墙摘要显示在桌心`,
+    );
+    check(
+      Boolean(summary && diagnostics.center) &&
+        summary.top >= diagnostics.center.bottom - 1 &&
+        summary.top - diagnostics.center.bottom <= 6,
+      `${label}: 竖屏牌墙摘要紧贴罗盘下方`,
+    );
+    check(
+      Boolean(summary && bottomRiver?.rect) &&
+        summary.bottom <= bottomRiver.rect.top + 1,
+      `${label}: 竖屏牌墙摘要位于人类牌河上方`,
+    );
+    check(
+      Boolean(summary) &&
+        diagnostics.rivers.every(
+          (river) => !river.slots.some((slot) => overlaps(slot.rect, summary)),
+        ),
+      `${label}: 竖屏牌墙摘要不被四家弃牌遮挡`,
+    );
+  }
 
   for (const river of diagnostics.rivers) {
     const expected = expectedBySide[river.side];
@@ -1381,6 +1411,7 @@ async function main() {
     { width: 568, height: 320, label: "568x320" },
     { width: 390, height: 844, label: "390x844" },
     { width: 407, height: 904, label: "407x904" },
+    { width: 390, height: 700, label: "390x700" },
   ]) {
     await setViewport(cdp, viewport.width, viewport.height);
     await openSavedGame(cdp, longRiverFixture);

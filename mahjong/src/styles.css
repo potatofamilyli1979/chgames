@@ -3571,7 +3571,7 @@ body {
 
   .mj-wall-summary {
     position: absolute;
-    top: 126px;
+    top: calc(40% + 12px);
     left: 50%;
     z-index: 9;
     display: block;
@@ -3690,7 +3690,7 @@ body {
   }
 
   .mj-center-mark {
-    top: 40%;
+    top: calc(40% - 6px);
   }
 
   .mj-center-mark .mj-compass {
@@ -3877,7 +3877,7 @@ body {
   }
 
   .mj-wall-summary {
-    top: 340px;
+    top: 233px;
   }
 
   .mj-zone--top .mj-river {
@@ -3885,7 +3885,7 @@ body {
   }
 
   .mj-center-mark {
-    top: 221px;
+    top: 215px;
   }
 
   .mj-zone--left .mj-river,
@@ -4380,7 +4380,7 @@ body {
     --river-side-bottom: calc(100% - 548px);
     --river-top-top: 200px;
     --river-top-bottom: calc(60% + 24px);
-    --river-human-top: calc(40% + 24px);
+    --river-human-top: calc(40% + 30px);
     --river-human-bottom: calc(100% - 552px);
   }
 }
@@ -4389,7 +4389,7 @@ body {
   .mj-table {
     --river-top-top: 142px;
     --river-top-bottom: calc(100% - 197px);
-    --river-human-top: 245px;
+    --river-human-top: 251px;
     --river-human-bottom: calc(100% - 308px);
     --river-side-top: 150px;
     --river-side-bottom: calc(100% - 308px);

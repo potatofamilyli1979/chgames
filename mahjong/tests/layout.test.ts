@@ -133,6 +133,12 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).toContain("min-height: 44px;");
     expect(css).toContain("font-size: 14px;");
     expect(css).toContain("--river-human-bottom: calc(var(--own-action-bottom) + 98px)");
+    expect(css).toContain("top: calc(40% + 12px)");
+    expect(css).toContain("top: calc(40% - 6px)");
+    expect(css).toContain("top: 233px");
+    expect(css).toContain("top: 215px");
+    expect(css).toContain("--river-human-top: calc(40% + 30px)");
+    expect(css).toContain("--river-human-top: 251px");
   });
 
   it("俯视牌桌保留四方向手牌、头像、牌河与左右/上下牌墙", () => {
