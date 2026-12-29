@@ -47,10 +47,13 @@ describe("15 位角色的麻将开场白", () => {
     expect(app).toContain("introVoiceCharacterIds");
     expect(app).toContain("playIntroVoices");
     expect(app).toContain("stopIntroVoices");
+    expect(app).toContain("announceTableVoices");
+    expect(app).toContain("stopTableVoices");
     expect(app).toContain("onToggleVoice");
     expect(audio).toContain("voice/intro");
     expect(audio).toContain('data-mahjong-voice');
     expect(audio).toContain("data-voice-queue");
+    expect(audio).toContain('"table"');
     expect(audio).toContain("this.settings.voice");
     expect(audio).toContain("NotAllowedError");
   });

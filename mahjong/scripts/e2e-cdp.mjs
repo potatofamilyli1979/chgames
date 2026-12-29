@@ -6,6 +6,8 @@
  * - 从大厅点击「麻将」进入 /mahjong/；
  * - 开局先掷两枚骰子、按点数起牌，再播放 53 张发牌动画；
  * - 整场第 1 局按“你 → 下家 → 对家 → 上家”播放四位角色的开场白，真实点击后开始发声；
+ * - 出牌、吃碰杠、自摸/点和/抢杠和/流局按角色语音播报，人类过牌也播报；
+ * - 操作栏的“谁打出什么牌”、起和番提示和吃碰杠过按钮使用不透明底色；
  * - 俯视牌桌：对家立牌在上、上家/下家在左右，四家头像与各自牌河，牌面为万/筒/条/字牌 SVG；
  * - 打牌飞出、抓牌从牌墙飞入；电脑出牌后人类可以碰时，牌先落牌河，再飞到人类副露区；
  * - 亮出的副露与弃牌重叠时弃牌在下层，副露半透明；人类听牌提示与胡牌动作特效；
@@ -1257,7 +1259,7 @@ async function main() {
   const openingVoice = await waitFor(
     cdp.evaluate,
     `(() => {
-      const audio = document.querySelector('audio[data-mahjong-voice]');
+      const audio = document.querySelector('audio[data-mahjong-voice="intro"]');
       if (!audio) return null;
       return {
         queue: audio.getAttribute("data-voice-queue"),
@@ -1398,6 +1400,7 @@ async function main() {
       return {
         hasHu: Boolean(document.querySelector('[data-action="hu"]')),
         hintText: hint?.textContent?.replace(/\\s+/g, " ").trim() ?? "",
+        hintBackground: hint ? getComputedStyle(hint).backgroundColor : "",
         hintRect: rect(hint),
         actions: rect(document.querySelector(".mj-actions")),
         river: rect(document.querySelector(".mj-own__river .mj-river")),
@@ -1429,6 +1432,10 @@ async function main() {
     check(
       !lowFan.hintText.includes("花牌另加"),
       `${viewport.label}: 没有花牌时不显示花牌加分说明`,
+    );
+    check(
+      lowFan.hintBackground === "rgb(8, 33, 63)",
+      `${viewport.label}: 起和番提示使用不透明底色`,
     );
     check(
       lowFan.scrollWidth <= lowFan.innerWidth + 1 &&
@@ -1604,10 +1611,33 @@ async function main() {
   );
   check(Boolean(oneBall), "出牌测试夹具中东风可以选中");
   if (oneBall) {
-    await clickSelector(cdp, '.mj-hand button[data-tile="1z"]');
+    // 真实鼠标点击既选中手牌/出牌，也解锁浏览器自动播放。
+    await mouseClickSelector(cdp, '.mj-hand button[data-tile="1z"]');
     await waitSelectorEnabled(cdp, '[data-action="discard"]');
     await beginMotionRecording(cdp);
-    await clickSelector(cdp, '[data-action="discard"]');
+    await mouseClickSelector(cdp, '[data-action="discard"]');
+    const discardVoice = await waitFor(
+      cdp.evaluate,
+      `(() => {
+        const audio = document.querySelector('audio[data-mahjong-voice="table"]');
+        if (!audio) return null;
+        return {
+          id: audio.getAttribute("data-voice-id"),
+          clip: audio.getAttribute("data-voice-clip"),
+          queue: audio.getAttribute("data-voice-queue"),
+          paused: audio.paused,
+        };
+      })()`,
+      4000,
+    );
+    check(
+      Boolean(discardVoice) &&
+        discardVoice.id === "wuyong" &&
+        discardVoice.clip === "honor_east" &&
+        discardVoice.queue.startsWith("wuyong/honor_east") &&
+        discardVoice.paused === false,
+      "真实出牌后按人类角色语音播报“东风”",
+    );
     const discardFlying = await waitForMotionClone(cdp, "discard", 1200);
     check(Boolean(discardFlying), "打出的牌先从手牌飞向牌河");
     if (SCREENSHOT_DIR && discardFlying) {
@@ -1687,6 +1717,39 @@ async function main() {
   );
   check(landingMotion.clones.includes("discard"), "落桌阶段能看到打出的牌飞出");
   await stopMotionRecording(cdp);
+  const actionStyles = await cdp.evaluate(`(() => {
+    const styleOf = (selector) => {
+      const element = document.querySelector(selector);
+      if (!element) return null;
+      const style = getComputedStyle(element);
+      return {
+        backgroundColor: style.backgroundColor,
+        backgroundImage: style.backgroundImage,
+        opacity: style.opacity,
+      };
+    };
+    return {
+      title: styleOf(".mj-actions__title"),
+      peng: styleOf('[data-action="peng"]'),
+      pass: styleOf('[data-action="pass"]'),
+    };
+  })()`);
+  check(
+    Boolean(actionStyles.title) &&
+      actionStyles.title.backgroundColor === "rgb(8, 33, 63)" &&
+      actionStyles.title.opacity === "1",
+    "“谁打出什么牌”提示使用不透明底色",
+  );
+  check(
+    Boolean(actionStyles.peng) &&
+      actionStyles.peng.backgroundColor === "rgb(142, 203, 241)" &&
+      actionStyles.peng.backgroundImage.includes("linear-gradient") &&
+      actionStyles.peng.opacity === "1" &&
+      Boolean(actionStyles.pass) &&
+      actionStyles.pass.backgroundColor === "rgb(10, 41, 67)" &&
+      actionStyles.pass.opacity === "1",
+    "吃碰杠与过按钮使用不透明底色",
+  );
 
   await beginMotionRecording(cdp);
   await clickSelector(cdp, '[data-action="peng"]');
@@ -1732,6 +1795,102 @@ async function main() {
     "碰牌动画从牌河飞向副露区",
   );
   await stopMotionRecording(cdp);
+
+  section("待响应操作栏不透明与小屏布局");
+  for (const viewport of [
+    { width: 1280, height: 800, label: "1280x800" },
+    { width: 390, height: 844, label: "390x844" },
+    { width: 320, height: 568, label: "320x568" },
+    { width: 568, height: 320, label: "568x320" },
+  ]) {
+    await setViewport(cdp, viewport.width, viewport.height);
+    await openSavedGame(cdp, claimFixture);
+    const pendingButtons = await waitFor(
+      cdp.evaluate,
+      `Boolean(document.querySelector('[data-action="peng"]'))`,
+      10000,
+    );
+    const layout = await cdp.evaluate(`(() => {
+      const rect = (selector) => {
+        const element = document.querySelector(selector);
+        if (!element) return null;
+        const box = element.getBoundingClientRect();
+        return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+      };
+      const title = document.querySelector(".mj-actions__title");
+      const buttons = [...document.querySelectorAll(".mj-actions .mj-btn")].map((button) => {
+        const style = getComputedStyle(button);
+        return {
+          action: button.getAttribute("data-action"),
+          backgroundColor: style.backgroundColor,
+          backgroundImage: style.backgroundImage,
+          opacity: style.opacity,
+        };
+      });
+      return {
+        titleBackground: title ? getComputedStyle(title).backgroundColor : "",
+        titleRect: rect(".mj-actions__title"),
+        buttons,
+        actions: rect(".mj-actions"),
+        river: rect(".mj-own__river .mj-river"),
+        meld: rect(".mj-own__meld"),
+        hand: rect(".mj-hand"),
+        innerWidth,
+        innerHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+      };
+    })()`);
+    const overlaps = (a, b) =>
+      Boolean(
+        a &&
+          b &&
+          a.left < b.right - 1 &&
+          b.left < a.right - 1 &&
+          a.top < b.bottom - 1 &&
+          b.top < a.bottom - 1,
+      );
+    const opaqueColor = (color) => {
+      const match = color.match(/^rgba?\(([^)]+)\)$/);
+      if (!match) return false;
+      const parts = match[1].split(",").map((part) => Number(part.trim()));
+      return parts.length >= 3 && (parts.length === 3 || parts[3] === 1);
+    };
+    check(Boolean(pendingButtons), `${viewport.label}: 出现吃碰杠等待响应按钮`);
+    check(
+      layout.titleBackground === "rgb(8, 33, 63)",
+      `${viewport.label}: “谁打出什么牌”提示不透明`,
+    );
+    check(
+      layout.buttons.length > 0 &&
+        layout.buttons.every(
+          (button) =>
+            opaqueColor(button.backgroundColor) &&
+            button.backgroundImage.includes("linear-gradient") &&
+            button.opacity === "1",
+        ),
+      `${viewport.label}: 待响应的吃碰杠过按钮均为不透明底色`,
+    );
+    check(
+      layout.scrollWidth <= layout.innerWidth + 1 &&
+        layout.actions &&
+        layout.actions.top >= -1 &&
+        layout.actions.bottom <= layout.innerHeight + 1,
+      `${viewport.label}: 待响应操作栏在视口内且不横向溢出`,
+    );
+    check(
+      !overlaps(layout.actions, layout.river) &&
+        !overlaps(layout.actions, layout.meld) &&
+        !overlaps(layout.actions, layout.hand),
+      `${viewport.label}: 待响应操作栏不遮挡牌河、副露和手牌`,
+    );
+    if (SCREENSHOT_DIR) {
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      await writeFile(
+        join(SCREENSHOT_DIR, `pending-actions-${viewport.label}.png`),
+        Buffer.from(shot.data, "base64"),
+      );
+    }
+  }
 
   section("新局确认与动画重播");
   await setViewport(cdp, 390, 844);
@@ -2124,10 +2283,10 @@ async function main() {
   const audioOff = await cdp.evaluate(diagnosticsExpression());
   check(audioOff.audio.exists && audioOff.audio.paused, "关闭背景音乐后音频暂停");
   const voiceSilenced = await cdp.evaluate(`(() => {
-    const audio = document.querySelector('audio[data-mahjong-voice]');
-    return !audio || audio.paused;
+    const audios = [...document.querySelectorAll('audio[data-mahjong-voice]')];
+    return audios.every((audio) => audio.paused);
   })()`);
-  check(Boolean(voiceSilenced), "关闭人声播报后开场白停止");
+  check(Boolean(voiceSilenced), "关闭人声播报后所有角色语音停止");
   await navigate(cdp, APP_URL, '[data-testid="resume-modal"]', { preserveStorage: true });
   await clickSelector(cdp, '[data-action="resume"]');
   await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 10000);

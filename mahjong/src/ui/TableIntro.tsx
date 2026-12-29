@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { mahjongAudio } from "../audio/audio";
 import { characterName } from "../characters";
 import { openingDealOrder } from "../core/opening";
 import { seatWind, windName } from "../core/tiles";
@@ -77,11 +78,18 @@ export function TableIntro({
   const [roller, setRoller] = useState<[number, number]>([randomDie(), randomDie()]);
   const [rolling, setRolling] = useState(true);
   const onDoneRef = useRef(onDone);
+  const diceSoundPlayed = useRef(false);
   onDoneRef.current = onDone;
 
   const dealSequence = useMemo(() => {
     return openingDealOrder(opening, state.dealer);
   }, [opening, state.dealer]);
+
+  useEffect(() => {
+    if (phase !== "dice" || diceSoundPlayed.current) return;
+    diceSoundPlayed.current = true;
+    mahjongAudio.play("dice");
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== "dice") return;

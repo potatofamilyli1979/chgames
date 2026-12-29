@@ -35,6 +35,7 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
   const voiceSynthesis = read("docs/voice-synthesis.csv");
   const voiceLines = JSON.parse(read("docs/voice-lines.json")) as Array<{
     id: string;
+    text: string;
     source: string;
   }>;
 
@@ -96,6 +97,15 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).toContain("aspect-ratio: 3 / 4");
     expect(css).toContain(".mj-btn {\n  min-height: 44px;");
     expect(css).toContain("min-height: 44px;");
+  });
+
+  it("人类操作栏的提示、状态和按钮使用不透明底色", () => {
+    expect(css).toContain("操作栏提示与按钮统一使用不透明底色");
+    expect(css).toContain("background-color: #8ecbf1");
+    expect(css).toContain("background-image: linear-gradient(180deg, #d9f1ff, #8ecbf1)");
+    expect(css).toContain("background-color: #0a2943");
+    expect(css).toContain("background: #08213f");
+    expect(css).toContain(".mj-actions__hint.mj-actions__fan-hint");
   });
 
   it("俯视牌桌保留四方向手牌、头像、牌河与左右/上下牌墙", () => {
@@ -295,6 +305,9 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(voiceLines).toHaveLength(28);
     expect(voiceLines.filter((line) => line.source === "doudizhu")).toHaveLength(8);
     expect(voiceLines.filter((line) => line.source === "generate")).toHaveLength(20);
+    expect(voiceLines.find((line) => line.id === "honor_east")?.text).toBe("东风");
+    expect(voiceLines.find((line) => line.id === "honor_white")?.text).toBe("白板");
+    expect(voiceLines.find((line) => line.id === "honor_red")?.text).toBe("红中");
     expect(voicePlan).toContain("每个角色 28 种");
     expect(voicePlan).toContain("15 个角色");
     expect(voicePlan).toContain("120 个文件");
@@ -302,10 +315,18 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(voicePlan).toContain("15 条现成 WAV");
     expect(voicePlan).toContain("每场第 1 局");
     expect(voicePlan).toContain("你 → 下家 → 对家 → 上家");
+    expect(voicePlan).toContain("牌桌播报（已接入）");
+    expect(voicePlan).toContain("已由 MiniMax 生成");
     const synthesisRows = voiceSynthesis.trim().split(/\r?\n/);
     expect(synthesisRows).toHaveLength(301);
     expect(synthesisRows[1]).toBe(
       "songjiang,宋江,rank_1,一,public/voice/songjiang/rank_1.wav",
+    );
+    expect(synthesisRows[5]).toBe(
+      "songjiang,宋江,honor_east,东风,public/voice/songjiang/honor_east.wav",
+    );
+    expect(synthesisRows[9]).toBe(
+      "songjiang,宋江,honor_white,白板,public/voice/songjiang/honor_white.wav",
     );
     expect(synthesisRows[synthesisRows.length - 1]).toBe(
       "lishishi,李师师,action_guo,过,public/voice/lishishi/action_guo.wav",

@@ -5,6 +5,10 @@ import { shantenOf } from "./ai/shanten";
 import { mahjongAudio } from "./audio/audio";
 import { introVoiceCharacterIds } from "./audio/intro";
 import {
+  tableVoiceForSeatClip,
+  tableVoiceForStep,
+} from "./audio/tableVoice";
+import {
   loadAudioSettings,
   saveAudioSettings,
   type AudioSettings,
@@ -133,6 +137,7 @@ export default function App() {
             motionCleanupRef.current = null;
           }
           if (token !== motionTokenRef.current) return;
+          mahjongAudio.announceTableVoices(tableVoiceForStep(step.event, step.state));
           if (index < steps.length - 1) {
             await new Promise<void>((resolve) => {
               window.setTimeout(resolve, MOTION_GAP_MS);
@@ -190,6 +195,7 @@ export default function App() {
       motionCleanupRef.current = null;
       motionBusyRef.current = false;
       mahjongAudio.stopIntroVoices();
+      mahjongAudio.stopTableVoices();
     },
     [],
   );
@@ -399,6 +405,7 @@ export default function App() {
     setEffect(null);
     setResultReady(false);
     setIntro(true);
+    mahjongAudio.stopTableVoices();
     mahjongAudio.playIntroVoices(introVoiceCharacterIds(next));
   };
 
@@ -415,6 +422,7 @@ export default function App() {
     setResultReady(false);
     setIntro(false);
     mahjongAudio.stopIntroVoices();
+    mahjongAudio.stopTableVoices();
   };
 
   const nextHand = () => {
@@ -431,6 +439,7 @@ export default function App() {
     setResultReady(false);
     setIntro(true);
     mahjongAudio.stopIntroVoices();
+    mahjongAudio.stopTableVoices();
   };
 
   const changeDifficulty = (nextDifficulty: Difficulty) => {
@@ -480,6 +489,11 @@ export default function App() {
 
   const handleHumanAction = (action: HumanAction) => {
     if (!state || intro || motionBusy) return;
+    if (action.type === "pass" && state.pending && humanSeat !== null) {
+      mahjongAudio.announceTableVoices(
+        tableVoiceForSeatClip(state, humanSeat, "action_guo"),
+      );
+    }
     runGameAction((current, trace) => respondHuman(current, action, trace));
   };
 
