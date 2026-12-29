@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aiStep } from "../src/ai/ai";
-import { createGame } from "../src/core/game";
+import { createGame, STARTING_SCORE } from "../src/core/game";
 import type { GameState } from "../src/core/types";
 
 function totalTiles(state: GameState): number {
@@ -33,7 +33,7 @@ function playAllAi(seed: number): { state: GameState; steps: number } {
 }
 
 describe("四家 AI 整局模拟", () => {
-  it("多组种子都能合法结束，牌数守恒且分数为零和", () => {
+  it("多组种子都能合法结束，牌数守恒且总分等于四家起手分", () => {
     const outcomes: string[] = [];
     let wins = 0;
     let draws = 0;
@@ -57,7 +57,9 @@ describe("四家 AI 整局模拟", () => {
         expect(state.result!.deltas).toEqual([0, 0, 0, 0]);
       }
       expect(state.result!.deltas.reduce((sum, value) => sum + value, 0)).toBe(0);
-      expect(state.result!.scores.reduce((sum, value) => sum + value, 0)).toBe(0);
+      expect(state.result!.scores.reduce((sum, value) => sum + value, 0)).toBe(
+        STARTING_SCORE * 4,
+      );
       for (const player of state.players) {
         totalMelds += player.melds.length;
         for (const meld of player.melds) meldKinds.add(meld.kind);

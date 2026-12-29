@@ -47,6 +47,24 @@ describe("未完成对局存档", () => {
     expect(storage.getItem(SAVED_GAME_KEY)).toBe(before);
   });
 
+  it("旧版 0 分起算的未完成存档读取时补到每家 1000 分，新版存档保持原样", () => {
+    const storage = new MemoryStorage();
+    const legacy = createGame({ seed: 6, humanSeat: 0 });
+    [40, -10, -5, -25].forEach((score, seat) => {
+      legacy.players[seat].score = score;
+    });
+    storage.setItem(SAVED_GAME_KEY, JSON.stringify(legacy));
+    expect(loadSavedGame(storage)?.players.map((player) => player.score)).toEqual([
+      1040, 990, 995, 975,
+    ]);
+
+    const current = createGame({ seed: 7, humanSeat: 0 });
+    storage.setItem(SAVED_GAME_KEY, JSON.stringify(current));
+    expect(loadSavedGame(storage)?.players.map((player) => player.score)).toEqual([
+      1000, 1000, 1000, 1000,
+    ]);
+  });
+
   it("损坏 JSON、未知版本、牌数不守恒都会拒绝恢复", () => {
     const storage = new MemoryStorage();
     const state = createGame({ seed: 2, humanSeat: 0 });

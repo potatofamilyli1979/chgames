@@ -1151,22 +1151,6 @@ a {
   border-color: var(--gold);
 }
 
-.is-discard-latest.is-discard-from-top {
-  animation: mj-discard-from-top 280ms ease-out both;
-}
-
-.is-discard-latest.is-discard-from-right {
-  animation: mj-discard-from-right 280ms ease-out both;
-}
-
-.is-discard-latest.is-discard-from-bottom {
-  animation: mj-discard-from-bottom 280ms ease-out both;
-}
-
-.is-discard-latest.is-discard-from-left {
-  animation: mj-discard-from-left 280ms ease-out both;
-}
-
 /* ============ 开局掷骰与发牌 ============ */
 .mj-intro {
   position: fixed;
@@ -2490,50 +2474,6 @@ a {
     top: var(--ty, 50%);
     opacity: 0.95;
     transform: scale(1);
-  }
-}
-
-@keyframes mj-discard-from-top {
-  0% {
-    opacity: 0;
-    transform: translateY(-26px) scale(1.22) rotate(-5deg);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1) rotate(0);
-  }
-}
-
-@keyframes mj-discard-from-bottom {
-  0% {
-    opacity: 0;
-    transform: translateY(26px) scale(1.22) rotate(5deg);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1) rotate(0);
-  }
-}
-
-@keyframes mj-discard-from-left {
-  0% {
-    opacity: 0;
-    transform: translateX(-26px) scale(1.22) rotate(-5deg);
-  }
-  100% {
-    opacity: 1;
-    transform: translateX(0) scale(1) rotate(0);
-  }
-}
-
-@keyframes mj-discard-from-right {
-  0% {
-    opacity: 0;
-    transform: translateX(26px) scale(1.22) rotate(5deg);
-  }
-  100% {
-    opacity: 1;
-    transform: translateX(0) scale(1) rotate(0);
   }
 }
 
@@ -4832,4 +4772,59 @@ body {
   .mj-fanbook__score-group {
     margin-top: 12px;
   }
+}
+
+/* ============================================================
+   动作飞行层：抓牌、出牌、鸣牌按步骤在牌桌上方飞行
+   ============================================================ */
+.mj-motion-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mj-motion-layer > * {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* 亮出的副露与弃牌重叠时，弃牌在下层，副露半透明压在上面。 */
+.mj-zone .mj-river {
+  z-index: 1;
+}
+
+.mj-zone .mj-melds {
+  z-index: 2;
+}
+
+.mj-own__river {
+  z-index: 1;
+}
+
+.mj-own__meld {
+  z-index: 2;
+}
+
+.mj-own > .mj-actions,
+.mj-own .mj-hand {
+  z-index: 3;
+}
+
+.mj-table .mj-meld .mj-tile {
+  opacity: 0.82;
+}
+
+.mj-match-end {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1px solid rgba(216, 181, 107, 0.45);
+  border-radius: 10px;
+  background: rgba(216, 181, 107, 0.1);
+  color: var(--gold-strong);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
 }

@@ -36,6 +36,7 @@ export function TileVisual({
       className={`mj-tile mj-tile--${suit} mj-tile--${tile} ${honor ? "mj-tile--honor" : ""} ${className}`}
       role="img"
       aria-label={tileName(tile)}
+      data-tile={tile}
     >
       <TileArt tile={tile} />
     </span>
@@ -63,7 +64,13 @@ export function MeldRow({
       {melds.map((meld) => {
         const hidden = hideConcealed && meld.kind === "gang" && meld.gangKind === "concealed";
         return (
-          <div className={`mj-meld mj-meld--${meld.kind}`} key={meld.id}>
+          <div
+            className={`mj-meld mj-meld--${meld.kind}`}
+            key={meld.id}
+            data-meld-id={meld.id}
+            data-meld-kind={meld.kind}
+            data-gang-kind={meld.gangKind ?? ""}
+          >
             <span className="mj-meld__label">{meldLabel(meld)}</span>
             <span className="mj-meld__tiles">
               {meld.tiles.map((tile, index) => (
@@ -84,11 +91,9 @@ export function MeldRow({
 export function RiverRow({
   tiles,
   label = "牌河",
-  latestPosition,
 }: {
   tiles: TileId[];
   label?: string;
-  latestPosition?: "top" | "right" | "bottom" | "left" | null;
 }) {
   const riverRef = useRef<HTMLDivElement>(null);
   const { capacity, scale } = useRiverLayout(riverRef, tiles.length);
@@ -117,14 +122,7 @@ export function RiverRow({
           }`}
           key={`${offset + index}-${tile}`}
         >
-          <TileVisual
-            tile={tile}
-            className={
-              latestPosition && offset + index === tiles.length - 1
-                ? `is-discard-latest is-discard-from-${latestPosition}`
-                : ""
-            }
-          />
+          <TileVisual tile={tile} />
         </span>
       ))}
     </div>

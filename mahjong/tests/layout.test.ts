@@ -20,6 +20,8 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
   const tableWall = read("src/ui/TableWall.tsx");
   const intro = read("src/ui/TableIntro.tsx");
   const tileArt = read("src/ui/TileArt.tsx");
+  const tileFace = read("src/ui/TileFace.tsx");
+  const tableMotion = read("src/ui/tableMotion.ts");
   const characters = read("src/characters.ts");
   const effects = read("src/ui/effects.ts");
   const audio = read("src/audio/audio.ts");
@@ -71,14 +73,24 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(app).not.toContain("onMouseOver");
     expect(css).not.toContain("backdrop-filter");
     expect(css).not.toContain("infinite");
-    // 掷骰、发牌、出牌和动作特效使用有限的关键帧动画。
+    // 掷骰、发牌和动作特效使用有限的关键帧动画；出牌/抓牌/鸣牌由有穷的逐帧队列驱动。
     expect(css).toContain("@keyframes mj-die-roll");
     expect(css).toContain("@keyframes mj-deal-fly");
-    expect(css).toContain("@keyframes mj-discard-from-bottom");
     expect(css).toContain("@keyframes mj-effect-pop");
     expect(css).toContain("animation: mj-die-roll");
     expect(css).toContain("animation: mj-deal-fly");
     expect(css).toContain("animation: mj-effect-pop");
+    expect(css).not.toContain("is-discard-latest");
+    expect(css).not.toContain("@keyframes mj-discard-from");
+    expect(css).toContain(".mj-motion-layer");
+    expect(css).toContain("will-change: transform");
+    expect(app).toContain("data-motion-busy");
+    expect(app).toContain("captureMotionSources");
+    expect(app).toContain("playMotionStep");
+    expect(app).toContain("flushSync");
+    expect(app).toContain("MOTION_GAP_MS");
+    expect(tableMotion).toContain("copyVisualStyle");
+    expect(tableMotion).toContain("landingPulse");
     expect(css).toContain("touch-action: none");
     expect(css).toContain("aspect-ratio: 3 / 4");
     expect(css).toContain(".mj-btn {\n  min-height: 44px;");
@@ -94,8 +106,9 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(app).not.toContain("PlayerPanel");
     expect(seatPanel).toContain('data-position={position}');
     expect(seatPanel).toContain("RiverRow");
-    expect(seatPanel).toContain("latestPosition");
     expect(seatPanel).toContain("mj-standing");
+    expect(tileFace).toContain("data-meld-id={meld.id}");
+    expect(tileFace).toContain("data-tile={tile}");
     expect(playerChip).toContain("PlayerAvatar");
     expect(playerChip).toContain('data-testid="tenpai"');
     expect(playerChip).toContain("characterId");
@@ -225,6 +238,23 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(app).toContain("isTauriRuntime");
     expect(app).toContain('href="../"');
     expect(app).toContain("返回棋牌大厅");
+  });
+
+  it("亮出的副露压在弃牌上层并半透明显示", () => {
+    expect(css).toContain(".mj-zone .mj-river {\n  z-index: 1;");
+    expect(css).toContain(".mj-zone .mj-melds {\n  z-index: 2;");
+    expect(css).toContain(".mj-own__river {\n  z-index: 1;");
+    expect(css).toContain(".mj-own__meld {\n  z-index: 2;");
+    expect(css).toContain(".mj-table .mj-meld .mj-tile {\n  opacity: 0.82;");
+  });
+
+  it("起手每家 1000 分，任一家输光后整场结束", () => {
+    expect(modals).toContain("isMatchOver");
+    expect(modals).toContain("整局结束");
+    expect(modals).toContain("已输光");
+    expect(modals).toContain("每人起手 1000 分");
+    expect(modals).toContain("整局已结束；再来一局会重新从每人 1000 分开始");
+    expect(app).toContain("isMatchOver");
   });
 
   it("Tauri 使用独立标识、端口 1440 和四麻窗口尺寸", () => {

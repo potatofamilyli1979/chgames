@@ -22,8 +22,6 @@ export function SeatPanel({
 }) {
   const player = state.players[seat];
   const relation = RELATION[position];
-  const latestPosition =
-    state.lastDiscard?.seat === seat ? position : null;
 
   return (
     <section
@@ -48,7 +46,6 @@ export function SeatPanel({
       <RiverRow
         tiles={player.discards}
         label={`${player.name} 的牌河`}
-        latestPosition={latestPosition}
       />
     </section>
   );

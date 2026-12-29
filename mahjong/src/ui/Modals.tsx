@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { getHumanSeat } from "../core/game";
+import { getHumanSeat, isMatchOver } from "../core/game";
 import { seatWind, sortTiles, windName } from "../core/tiles";
 import type { GameState } from "../core/types";
 import type { AudioSettings } from "../audio/settings";
@@ -178,6 +178,7 @@ export function SettingsModal({
         <h3 id="mj-rules-title">规则速览</h3>
         <ul className="mj-rules">
           <li>144 张牌，含 8 张花牌；共四家，庄家先出牌，按逆时针轮转。</li>
+          <li>每人起手 1000 分；每次和牌结算后，只要有一家降到 0 分或以下，整场结束。</li>
           <li>8 番起和。花牌每张 1 番，但花牌番数不计入起和。</li>
           <li>截和制：一张牌有多家可和时，离出牌者最近的一家和牌，不设一炮多响。</li>
           <li>支持吃、碰、明杠、暗杠、补杠、抢杠和、杠上开花、海底捞月、妙手回春与荒牌流局。</li>
@@ -245,10 +246,25 @@ export function ResultModal({
   const winnerWind = result.winner === null ? null : seatWind(result.winner, state.dealer);
   const humanSeat = getHumanSeat(state);
   const isWin = result.kind === "win";
+  const matchOver = isMatchOver(state);
+  const bankruptNames = matchOver
+    ? state.players
+        .filter((player) => result.scores[player.seat] <= 0)
+        .map((player) => player.name)
+        .join("、")
+    : "";
   return (
     <ModalCard id="mj-result-title" className="mj-modal__card--wide" testId="result-modal">
-      <p className="mj-eyebrow">{isWin ? "本局结算" : "流局结算"}</p>
+      <p className="mj-eyebrow">
+        {matchOver ? "整局结束" : isWin ? "本局结算" : "流局结算"}
+      </p>
       <h2 id="mj-result-title">{resultTitle(state)}</h2>
+      {matchOver && (
+        <p className="mj-modal__lead mj-match-end" data-testid="match-end">
+          整局结束：{bankruptNames} 已输光（分数降到 0 或以下）。每人起手 1000 分，
+          任一家输光即结束本场。
+        </p>
+      )}
       {isWin && winner && result.evaluation ? (
         <>
           <p className="mj-modal__lead">
@@ -347,7 +363,10 @@ export function ResultModal({
         </>
       ) : (
         <p className="mj-modal__lead">
-          {result.reason}。本局不计分，牌墙与手牌已经重置；下一局庄家按规则轮转。
+          {result.reason}。
+          {matchOver
+            ? "本局不计分，整局结束。"
+            : "本局不计分，牌墙与手牌已经重置；下一局庄家按规则轮转。"}
         </p>
       )}
       <div className="mj-score-summary">
@@ -358,15 +377,35 @@ export function ResultModal({
         ))}
       </div>
       <div className="mj-modal__actions">
-        <button type="button" className="mj-btn mj-btn--primary" onClick={onNext} data-action="next-hand">
-          再来一局
-        </button>
-        <button type="button" className="mj-btn" onClick={onReset} data-action="reset-match">
-          重置比分
-        </button>
+        {matchOver ? (
+          <button
+            type="button"
+            className="mj-btn mj-btn--primary"
+            onClick={onReset}
+            data-action="reset-match"
+          >
+            再来一局
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="mj-btn mj-btn--primary"
+              onClick={onNext}
+              data-action="next-hand"
+            >
+              再来一局
+            </button>
+            <button type="button" className="mj-btn" onClick={onReset} data-action="reset-match">
+              重置比分
+            </button>
+          </>
+        )}
       </div>
       <p className="mj-modal__hint">
-        再来一局保留累计分：庄家和牌连庄，否则轮庄；轮过一圈进一圈风。
+        {matchOver
+          ? "整局已结束；再来一局会重新从每人 1000 分开始，并重抽本桌角色。"
+          : "再来一局保留累计分：庄家和牌连庄，否则轮庄；轮过一圈进一圈风。每人起手 1000 分，任一家降到 0 分或以下整局结束。"}
       </p>
     </ModalCard>
   );

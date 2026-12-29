@@ -7,6 +7,10 @@ import {
 } from "../characters";
 import { claimPriority, rawClaimOptions } from "./claims";
 import { getRuleSet } from "./rule-set";
+import {
+  recordMotion,
+  type MotionTrace,
+} from "./motion";
 import { rollOpening } from "./opening";
 import { nextRandom, shuffleWithState } from "./rng";
 import type {
@@ -52,6 +56,9 @@ export interface CreateGameOptions {
   /** 下一局沿用同一桌角色；不传则按 seed 随机抽 4 位水浒人物。 */
   characterIds?: CharacterId[];
 }
+
+/** 每场（由多局组成）开始时四家的初始分数。 */
+export const STARTING_SCORE = 1000;
 
 function normalizeSeed(seed: number | undefined): number {
   const value = seed ?? Math.floor(Math.random() * 0xffffffff);
@@ -123,7 +130,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   const names = characterIds.map((characterId, seat) =>
     humanSeat === seat ? "你" : characterName(characterId),
   );
-  const scores = [0, 1, 2, 3].map((seat) => options.scores?.[seat] ?? 0);
+  const scores = [0, 1, 2, 3].map((seat) => options.scores?.[seat] ?? STARTING_SCORE);
   const players = [0, 1, 2, 3].map((seat) =>
     newPlayer(
       asSeat(seat),
@@ -344,16 +351,25 @@ export function getSelfKongOptions(
   return options;
 }
 
-function advanceAfterDiscard(state: GameState, fromSeat: Seat): void {
+function advanceAfterDiscard(
+  state: GameState,
+  fromSeat: Seat,
+  trace?: MotionTrace,
+): void {
   const next = asSeat(fromSeat + 1);
   if (state.wall.length === 0) {
-    finishDraw(state, "牌墙已摸完，无人和牌");
+    finishDraw(state, "牌墙已摸完，无人和牌", trace);
     return;
   }
-  drawForSeat(state, next, false);
+  drawForSeat(state, next, false, trace);
 }
 
-function drawForSeat(state: GameState, seat: Seat, replacementFromKong: boolean): void {
+function drawForSeat(
+  state: GameState,
+  seat: Seat,
+  replacementFromKong: boolean,
+  trace?: MotionTrace,
+): void {
   state.current = seat;
   state.pending = null;
   state.drawnTile = null;
@@ -363,15 +379,31 @@ function drawForSeat(state: GameState, seat: Seat, replacementFromKong: boolean)
   const player = state.players[seat];
   for (;;) {
     if (state.wall.length === 0) {
-      finishDraw(state, replacementFromKong ? "杠后无牌可补，荒牌流局" : "牌墙已摸完，无人和牌");
+      finishDraw(
+        state,
+        replacementFromKong ? "杠后无牌可补，荒牌流局" : "牌墙已摸完，无人和牌",
+        trace,
+      );
       return;
     }
-    const tile = replacementFromKong || afterFlower ? (state.wall.pop() as TileId) : (state.wall.shift() as TileId);
+    const fromEnd = replacementFromKong || afterFlower;
+    const tile = fromEnd ? (state.wall.pop() as TileId) : (state.wall.shift() as TileId);
     if (isFlower(tile)) {
       player.flowers.push(tile);
       player.flowers = sortTiles(player.flowers);
       flowers += 1;
       afterFlower = true;
+      recordMotion(
+        trace,
+        {
+          kind: "flower",
+          seat,
+          tile,
+          source: replacementFromKong ? "kong" : "normal",
+          fromEnd,
+        },
+        state,
+      );
       continue;
     }
     player.hand.push(tile);
@@ -387,11 +419,28 @@ function drawForSeat(state: GameState, seat: Seat, replacementFromKong: boolean)
     if (flowers > 0) {
       addLog(state, `${player.name} 补花 ${flowers} 张`, "normal");
     }
+    recordMotion(
+      trace,
+      {
+        kind: "draw",
+        seat,
+        tile,
+        source: replacementFromKong ? "kong" : "normal",
+        fromEnd,
+      },
+      state,
+    );
     return;
   }
 }
 
-function completeAddedKong(state: GameState, seat: Seat, tile: TileId, meldId: number): void {
+function completeAddedKong(
+  state: GameState,
+  seat: Seat,
+  tile: TileId,
+  meldId: number,
+  trace?: MotionTrace,
+): void {
   const player = state.players[seat];
   const meld = player.melds.find((candidate) => candidate.id === meldId && candidate.kind === "peng");
   if (!meld) return;
@@ -402,6 +451,19 @@ function completeAddedKong(state: GameState, seat: Seat, tile: TileId, meldId: n
   state.drawnTile = null;
   state.drawInfo = null;
   state.phase = "claim";
+  recordMotion(
+    trace,
+    {
+      kind: "kong",
+      seat,
+      tile,
+      kongKind: "added",
+      meldId,
+      handTiles: [tile],
+      addedIndex: meld.tiles.length - 1,
+    },
+    state,
+  );
 }
 
 function applyClaimForSeat(
@@ -411,6 +473,7 @@ function applyClaimForSeat(
   tile: TileId,
   action: "peng" | "gang" | "chi",
   chiTiles?: TileId[],
+  trace?: MotionTrace,
 ): void {
   const player = state.players[seat];
   const discarder = state.players[fromSeat];
@@ -466,13 +529,30 @@ function applyClaimForSeat(
   state.drawnTile = null;
   state.drawInfo = null;
 
+  const claimedIndex = Math.max(meld.tiles.indexOf(tile), 0);
+  const handTiles = meld.tiles.filter((_, index) => index !== claimedIndex);
   if (action === "peng") {
     addLog(state, `${player.name} 碰 ${tileName(tile)}`, "action");
+    recordMotion(
+      trace,
+      { kind: "claim", seat, fromSeat, tile, claim: "peng", meldId: meld.id, handTiles, claimedIndex },
+      state,
+    );
   } else if (action === "gang") {
     addLog(state, `${player.name} 明杠 ${tileName(tile)}`, "action");
-    drawForSeat(state, seat, true);
+    recordMotion(
+      trace,
+      { kind: "claim", seat, fromSeat, tile, claim: "gang", meldId: meld.id, handTiles, claimedIndex },
+      state,
+    );
+    drawForSeat(state, seat, true, trace);
   } else {
     addLog(state, `${player.name} 吃 ${tileName(tile)}`, "action");
+    recordMotion(
+      trace,
+      { kind: "claim", seat, fromSeat, tile, claim: "chi", meldId: meld.id, handTiles, claimedIndex },
+      state,
+    );
   }
 }
 
@@ -546,7 +626,7 @@ function finishWin(
   }
 }
 
-function finishDraw(state: GameState, reason: string): void {
+function finishDraw(state: GameState, reason: string, trace?: MotionTrace): void {
   state.phase = "ended";
   state.pending = null;
   state.drawnTile = null;
@@ -564,9 +644,10 @@ function finishDraw(state: GameState, reason: string): void {
     snapshot: null,
   };
   addLog(state, `荒牌流局：${reason}`, "win");
+  recordMotion(trace, { kind: "draw-end", reason }, state);
 }
 
-function settleSelfWin(state: GameState, seat: Seat): void {
+function settleSelfWin(state: GameState, seat: Seat, trace?: MotionTrace): void {
   const evaluation = getSelfWin(state, seat);
   if (!evaluation) return;
   const player = state.players[seat];
@@ -577,6 +658,17 @@ function settleSelfWin(state: GameState, seat: Seat): void {
     flowers: player.flowers.slice(),
   };
   finishWin(state, seat, null, "self-draw", evaluation, snapshot);
+  recordMotion(
+    trace,
+    {
+      kind: "win",
+      winner: seat,
+      fromSeat: null,
+      winKind: "self-draw",
+      tile: snapshot.winningTile,
+    },
+    state,
+  );
 }
 
 function settleClaimWin(
@@ -585,6 +677,7 @@ function settleClaimWin(
   fromSeat: Seat,
   tile: TileId,
   source: "discard" | "robbed-kong",
+  trace?: MotionTrace,
 ): void {
   const evaluation = evaluateClaimWin(state, winner, tile, source);
   if (!evaluation.canWin) return;
@@ -596,6 +689,17 @@ function settleClaimWin(
     flowers: player.flowers.slice(),
   };
   finishWin(state, winner, fromSeat, source === "robbed-kong" ? "robbed-kong" : "ron", evaluation, snapshot);
+  recordMotion(
+    trace,
+    {
+      kind: "win",
+      winner,
+      fromSeat,
+      winKind: source === "robbed-kong" ? "robbed-kong" : "ron",
+      tile,
+    },
+    state,
+  );
 }
 
 function huEntries(
@@ -713,7 +817,7 @@ function findHumanClaim(
   return null;
 }
 
-function prepareDiscardClaims(state: GameState): void {
+function prepareDiscardClaims(state: GameState, trace?: MotionTrace): void {
   const last = state.lastDiscard;
   if (!last) return;
   const { seat: fromSeat, tile } = last;
@@ -736,6 +840,7 @@ function prepareDiscardClaims(state: GameState): void {
           aiHuSeats,
           aiClaim: null,
         };
+        recordMotion(trace, { kind: "pending", reason: "discard" }, state);
         return;
       }
       const nonHu = collectNonHuActions(state, fromSeat, tile, human);
@@ -750,14 +855,15 @@ function prepareDiscardClaims(state: GameState): void {
         aiHuSeats: [],
         aiClaim: nonHu.aiClaim,
       };
+      recordMotion(trace, { kind: "pending", reason: "discard" }, state);
       return;
     }
-    settleClaimWin(state, closest.seat, fromSeat, tile, "discard");
+    settleClaimWin(state, closest.seat, fromSeat, tile, "discard", trace);
     return;
   }
 
   if (state.wall.length === 0) {
-    finishDraw(state, "牌墙已摸完，无人和牌");
+    finishDraw(state, "牌墙已摸完，无人和牌", trace);
     return;
   }
   const nonHu = collectNonHuActions(state, fromSeat, tile, human);
@@ -773,20 +879,31 @@ function prepareDiscardClaims(state: GameState): void {
       aiHuSeats: [],
       aiClaim: nonHu.aiClaim,
     };
+    recordMotion(trace, { kind: "pending", reason: "discard" }, state);
     return;
   }
   if (nonHu.aiClaim) {
-    applyAiClaim(state, nonHu.aiClaim, fromSeat, tile);
+    applyAiClaim(state, nonHu.aiClaim, fromSeat, tile, trace);
     return;
   }
-  advanceAfterDiscard(state, fromSeat);
+  advanceAfterDiscard(state, fromSeat, trace);
 }
 
-function applyAiClaim(state: GameState, claim: AiClaim, fromSeat: Seat, tile: TileId): void {
-  applyClaimForSeat(state, claim.seat, fromSeat, tile, claim.action, claim.tiles);
+function applyAiClaim(
+  state: GameState,
+  claim: AiClaim,
+  fromSeat: Seat,
+  tile: TileId,
+  trace?: MotionTrace,
+): void {
+  applyClaimForSeat(state, claim.seat, fromSeat, tile, claim.action, claim.tiles, trace);
 }
 
-export function discardTile(state: GameState, tile: TileId): GameState {
+export function discardTile(
+  state: GameState,
+  tile: TileId,
+  trace?: MotionTrace,
+): GameState {
   if (state.phase !== "discard" || state.result?.kind) return state;
   const player = state.players[state.current];
   if (!player.hand.includes(tile)) return state;
@@ -800,20 +917,29 @@ export function discardTile(state: GameState, tile: TileId): GameState {
   next.phase = "claim";
   next.lastDiscard = { seat: actor.seat, tile };
   addLog(next, `${actor.name} 打出 ${tileName(tile)}`, "action");
-  prepareDiscardClaims(next);
+  recordMotion(trace, { kind: "discard", seat: actor.seat, tile }, next);
+  prepareDiscardClaims(next, trace);
   return next;
 }
 
-export function declareWin(state: GameState, seat: number = state.current): GameState {
+export function declareWin(
+  state: GameState,
+  seat: number = state.current,
+  trace?: MotionTrace,
+): GameState {
   if (state.phase !== "discard" || state.current !== seat) return state;
   const evaluation = getSelfWin(state, seat);
   if (!evaluation) return state;
   const next = structuredClone(state);
-  settleSelfWin(next, asSeat(seat));
+  settleSelfWin(next, asSeat(seat), trace);
   return next;
 }
 
-export function declareSelfKong(state: GameState, option: SelfKongOption): GameState {
+export function declareSelfKong(
+  state: GameState,
+  option: SelfKongOption,
+  trace?: MotionTrace,
+): GameState {
   if (state.phase !== "discard" || !state.drawnTile || state.wall.length === 0) return state;
   const seat = state.current;
   const player = state.players[seat];
@@ -822,9 +948,10 @@ export function declareSelfKong(state: GameState, option: SelfKongOption): GameS
     if (count !== 4) return state;
     const next = structuredClone(state);
     const actor = next.players[seat];
+    const meldId = next.nextMeldId;
     actor.hand = removeTiles(actor.hand, [option.tile, option.tile, option.tile, option.tile]);
     actor.melds.push({
-      id: next.nextMeldId,
+      id: meldId,
       kind: "gang",
       tiles: [option.tile, option.tile, option.tile, option.tile],
       from: null,
@@ -832,7 +959,22 @@ export function declareSelfKong(state: GameState, option: SelfKongOption): GameS
     });
     next.nextMeldId += 1;
     addLog(next, `${actor.name} 暗杠 ${tileName(option.tile)}`, "action");
-    drawForSeat(next, seat, true);
+    next.drawnTile = null;
+    next.drawInfo = null;
+    next.phase = "claim";
+    recordMotion(
+      trace,
+      {
+        kind: "kong",
+        seat,
+        tile: option.tile,
+        kongKind: "concealed",
+        meldId,
+        handTiles: [option.tile, option.tile, option.tile, option.tile],
+      },
+      next,
+    );
+    drawForSeat(next, seat, true, trace);
     return next;
   }
 
@@ -846,6 +988,11 @@ export function declareSelfKong(state: GameState, option: SelfKongOption): GameS
   addLog(next, `${actor.name} 补杠 ${tileName(option.tile)}`, "action");
   const robbers = huEntries(next, seat, option.tile, "robbed-kong");
   if (robbers.length > 0) {
+    recordMotion(
+      trace,
+      { kind: "kong-attempt", seat, tile: option.tile, meldId: meld.id },
+      next,
+    );
     const human = getHumanSeat(next);
     const closest = robbers[0];
     if (human !== null && closest.seat === human) {
@@ -861,18 +1008,23 @@ export function declareSelfKong(state: GameState, option: SelfKongOption): GameS
         aiClaim: null,
         meldId: meld.id,
       };
+      recordMotion(trace, { kind: "pending", reason: "robbed-kong" }, next);
       return next;
     }
-    settleClaimWin(next, closest.seat, seat, option.tile, "robbed-kong");
+    settleClaimWin(next, closest.seat, seat, option.tile, "robbed-kong", trace);
     return next;
   }
 
-  completeAddedKong(next, seat, option.tile, meld.id);
-  drawForSeat(next, seat, true);
+  completeAddedKong(next, seat, option.tile, meld.id, trace);
+  drawForSeat(next, seat, true, trace);
   return next;
 }
 
-export function respondHuman(state: GameState, action: HumanAction): GameState {
+export function respondHuman(
+  state: GameState,
+  action: HumanAction,
+  trace?: MotionTrace,
+): GameState {
   const pending = state.pending;
   const human = getHumanSeat(state);
   if (!pending || human === null || state.phase !== "claim") return state;
@@ -881,9 +1033,9 @@ export function respondHuman(state: GameState, action: HumanAction): GameState {
     if (!pending.canHu) return state;
     const next = structuredClone(state);
     if (pending.kind === "robbed-kong") {
-      settleClaimWin(next, human, pending.fromSeat, pending.tile, "robbed-kong");
+      settleClaimWin(next, human, pending.fromSeat, pending.tile, "robbed-kong", trace);
     } else {
-      settleClaimWin(next, human, pending.fromSeat, pending.tile, "discard");
+      settleClaimWin(next, human, pending.fromSeat, pending.tile, "discard", trace);
     }
     return next;
   }
@@ -892,22 +1044,22 @@ export function respondHuman(state: GameState, action: HumanAction): GameState {
     if (action.type !== "pass") return state;
     const next = structuredClone(state);
     if (pending.aiHuSeats.length > 0) {
-      settleClaimWin(next, pending.aiHuSeats[0], pending.fromSeat, pending.tile, "robbed-kong");
+      settleClaimWin(next, pending.aiHuSeats[0], pending.fromSeat, pending.tile, "robbed-kong", trace);
       return next;
     }
     if (pending.meldId === undefined) return state;
-    completeAddedKong(next, pending.fromSeat, pending.tile, pending.meldId);
-    drawForSeat(next, pending.fromSeat, true);
+    completeAddedKong(next, pending.fromSeat, pending.tile, pending.meldId, trace);
+    drawForSeat(next, pending.fromSeat, true, trace);
     return next;
   }
 
   if (action.type === "pass") {
     const next = structuredClone(state);
     if (pending.aiHuSeats.length > 0) {
-      settleClaimWin(next, pending.aiHuSeats[0], pending.fromSeat, pending.tile, "discard");
+      settleClaimWin(next, pending.aiHuSeats[0], pending.fromSeat, pending.tile, "discard", trace);
       return next;
     }
-    applyResolutionAfterPass(next, pending);
+    applyResolutionAfterPass(next, pending, trace);
     return next;
   }
 
@@ -916,7 +1068,7 @@ export function respondHuman(state: GameState, action: HumanAction): GameState {
 
   const next = structuredClone(state);
   if (pending.aiHuSeats.length > 0) {
-    settleClaimWin(next, pending.aiHuSeats[0], pending.fromSeat, pending.tile, "discard");
+    settleClaimWin(next, pending.aiHuSeats[0], pending.fromSeat, pending.tile, "discard", trace);
     return next;
   }
   const humanDistance = turnDistance(pending.fromSeat, human);
@@ -927,25 +1079,29 @@ export function respondHuman(state: GameState, action: HumanAction): GameState {
     priority > aiClaim.priority ||
     (priority === aiClaim.priority && humanDistance < aiClaim.distance);
   if (humanWinsPriority) {
-    applyClaimForSeat(next, human, pending.fromSeat, pending.tile, claim.kind, claim.tiles);
+    applyClaimForSeat(next, human, pending.fromSeat, pending.tile, claim.kind, claim.tiles, trace);
   } else if (aiClaim) {
-    applyAiClaim(next, aiClaim, pending.fromSeat, pending.tile);
+    applyAiClaim(next, aiClaim, pending.fromSeat, pending.tile, trace);
   } else {
-    applyResolutionAfterPass(next, pending);
+    applyResolutionAfterPass(next, pending, trace);
   }
   return next;
 }
 
-function applyResolutionAfterPass(state: GameState, pending: PendingHuman): void {
+function applyResolutionAfterPass(
+  state: GameState,
+  pending: PendingHuman,
+  trace?: MotionTrace,
+): void {
   if (pending.aiClaim) {
-    applyAiClaim(state, pending.aiClaim, pending.fromSeat, pending.tile);
+    applyAiClaim(state, pending.aiClaim, pending.fromSeat, pending.tile, trace);
     return;
   }
   if (state.wall.length === 0) {
-    finishDraw(state, "牌墙已摸完，无人和牌");
+    finishDraw(state, "牌墙已摸完，无人和牌", trace);
     return;
   }
-  advanceAfterDiscard(state, pending.fromSeat);
+  advanceAfterDiscard(state, pending.fromSeat, trace);
 }
 
 /** 一局结束后进入下一局：庄家和牌连庄，否则轮庄；轮过一圈进一圈风。 */
@@ -979,10 +1135,18 @@ export function resetToNewGame(state: GameState, seed?: number): GameState {
     dealer: 0,
     roundWind: 0,
     handNumber: 1,
-    scores: [0, 0, 0, 0],
+    scores: [STARTING_SCORE, STARTING_SCORE, STARTING_SCORE, STARTING_SCORE],
     difficulty: state.difficulty,
     humanSeat: getHumanSeat(state),
   });
+}
+
+/**
+ * 整场是否结束。每场起手每人 1000 分；只要有一家在最近一局结算后降到
+ * 0 分或以下，就结束整场，不再开下一局。
+ */
+export function isMatchOver(state: GameState): boolean {
+  return Boolean(state.result && state.result.scores.some((score) => score <= 0));
 }
 
 export function visibleTileCount(state: GameState, tile: TileId): number {

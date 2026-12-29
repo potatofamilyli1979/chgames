@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { createGame, declareWin } from "../src/core/game";
+import { createGame, declareWin, isMatchOver } from "../src/core/game";
+import type { GameState } from "../src/core/types";
 import { ResumeModal, ResultModal, SettingsModal } from "../src/ui/Modals";
 
 const HAND = [
@@ -19,6 +20,24 @@ const HAND = [
   "7s",
   "3m",
 ];
+
+function winningState(lowScoreSeat?: number): GameState {
+  let state = createGame({ seed: 2, humanSeat: 0 });
+  state.players[0].hand = HAND;
+  state.drawnTile = "3m";
+  state.current = 0;
+  state.phase = "discard";
+  state.pending = null;
+  state.drawInfo = {
+    source: "normal",
+    kongReplacement: false,
+    lastTile: false,
+    flowersReplaced: 0,
+  };
+  state.players[0].flowers = ["1f", "2f"];
+  if (lowScoreSeat !== undefined) state.players[lowScoreSeat].score = 1;
+  return declareWin(state, 0);
+}
 
 describe("牌桌弹窗渲染", () => {
   it("续玩弹窗提供继续与新开", () => {
@@ -54,20 +73,7 @@ describe("牌桌弹窗渲染", () => {
   });
 
   it("和牌结算弹窗显示手牌、番种、起和番、花牌和分数", () => {
-    let state = createGame({ seed: 2, humanSeat: 0 });
-    state.players[0].hand = HAND;
-    state.drawnTile = "3m";
-    state.current = 0;
-    state.phase = "discard";
-    state.pending = null;
-    state.drawInfo = {
-      source: "normal",
-      kongReplacement: false,
-      lastTile: false,
-      flowersReplaced: 0,
-    };
-    state.players[0].flowers = ["1f", "2f"];
-    state = declareWin(state, 0);
+    const state = winningState();
     expect(state.result?.kind).toBe("win");
     const html = renderToStaticMarkup(
       <ResultModal state={state} onNext={() => {}} onReset={() => {}} />,
@@ -82,5 +88,19 @@ describe("牌桌弹窗渲染", () => {
     expect(html).toContain("重置比分");
     expect(html).toContain("本局");
     expect(html).toContain("累计");
+  });
+
+  it("有人输光的结算弹窗标记整局结束，只提供重新开一场", () => {
+    const state = winningState(1);
+    expect(isMatchOver(state)).toBe(true);
+    const html = renderToStaticMarkup(
+      <ResultModal state={state} onNext={() => {}} onReset={() => {}} />,
+    );
+    expect(html).toContain("整局结束");
+    expect(html).toContain("已输光");
+    expect(html).toContain("每人起手 1000 分");
+    expect(html).toContain('data-action="reset-match"');
+    expect(html).not.toContain('data-action="next-hand"');
+    expect(html).toContain("整局已结束；再来一局会重新从每人 1000 分开始");
   });
 });

@@ -1,4 +1,5 @@
 import type { GameState, Meld, PendingHuman, PlayerState, Seat } from "./core/types";
+import { STARTING_SCORE } from "./core/game";
 import {
   characterName,
   isCharacterId,
@@ -154,6 +155,17 @@ export function ensurePlayerCharacters(state: GameState): GameState {
   return state;
 }
 
+/**
+ * 旧版整场从 0 分起算，未完成对局四家总分恒为 0；新版每人起手 1000 分，总分恒为 4000。
+ * 读到总分为 0 的旧存档时，为每家补上 1000 分，保留相对分差并让新的整场结束规则生效。
+ */
+export function ensureStartingScores(state: GameState): GameState {
+  const total = state.players.reduce((sum, player) => sum + player.score, 0);
+  if (total !== 0) return state;
+  for (const player of state.players) player.score += STARTING_SCORE;
+  return state;
+}
+
 export function saveGame(
   state: GameState,
   storage: StorageLike | null = storageOrNull(),
@@ -173,7 +185,7 @@ export function loadSavedGame(
   try {
     const raw = storage.getItem(SAVED_GAME_KEY);
     const state = raw ? deserializeGame(raw) : null;
-    return state ? ensurePlayerCharacters(state) : null;
+    return state ? ensureStartingScores(ensurePlayerCharacters(state)) : null;
   } catch {
     return null;
   }

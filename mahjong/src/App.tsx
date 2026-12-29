@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import { aiStep } from "./ai/ai";
 import { shantenOf } from "./ai/shanten";
 import { mahjongAudio } from "./audio/audio";
@@ -16,9 +17,11 @@ import {
   getHumanSeat,
   getSelfKongOptions,
   getSelfWinEvaluation,
+  isMatchOver,
   resetToNewGame,
   respondHuman,
 } from "./core/game";
+import { createMotionTrace, type MotionStep, type MotionTrace } from "./core/motion";
 import { seatWind, tileName, windName, type TileId } from "./core/tiles";
 import type { Difficulty, GameState, HumanAction, Seat } from "./core/types";
 import { clearSavedGame, loadSavedGame, saveGame } from "./persistence";
@@ -33,6 +36,11 @@ import { effectFromLog, type EffectSignal } from "./ui/effects";
 import { FanGuide } from "./ui/FanGuide";
 import { useTableMetrics } from "./ui/tableMetrics";
 import {
+  captureMotionSources,
+  playMotionStep,
+  seatPosition,
+} from "./ui/tableMotion";
+import {
   HandTileButton,
   MeldRow,
   movedToEnd,
@@ -41,8 +49,8 @@ import {
 
 const AI_DELAY_MS = 320;
 const EFFECT_MS = 1500;
-
-type BoardPosition = "top" | "right" | "bottom" | "left";
+/** 两个动作步骤之间留出一小段时间，让落桌/翻面后的最后一步先被看见。 */
+const MOTION_GAP_MS = 150;
 
 interface TableEffect extends EffectSignal {
   id: number;
@@ -54,12 +62,6 @@ function makeSeed(): number {
 
 function offsetSeat(seat: Seat, offset: number): Seat {
   return (((seat + offset) % 4) + 4) % 4 as Seat;
-}
-
-/** 根据人类座位换算四个屏幕方向，方便特效和牌桌对齐。 */
-function seatPosition(seat: Seat, humanSeat: Seat | null): BoardPosition {
-  const relative = (seat - (humanSeat ?? 0) + 4) % 4;
-  return (["bottom", "right", "top", "left"] as const)[relative as 0 | 1 | 2 | 3];
 }
 
 function actionForOption(option: {
@@ -86,6 +88,81 @@ export default function App() {
   const logCursor = useRef<number | null>(null);
   const effectId = useRef(0);
   const tingHandKey = useRef<string | null>(null);
+  const [motionBusy, setMotionBusy] = useState(false);
+  const stateRef = useRef<GameState | null>(null);
+  const motionBusyRef = useRef(false);
+  const motionTokenRef = useRef(0);
+  const motionLayerRef = useRef<HTMLDivElement>(null);
+  const motionCleanupRef = useRef<(() => void) | null>(null);
+
+  const cancelMotions = (): void => {
+    motionTokenRef.current += 1;
+    motionCleanupRef.current?.();
+    motionCleanupRef.current = null;
+    motionBusyRef.current = false;
+    setMotionBusy(false);
+  };
+
+  /**
+   * 按动作轨迹逐个应用状态；每个状态应用后先播完对应的飞牌动画，再推进下一步。
+   * 动画期间 humanTurn 与电脑计时都会被 motionBusy 阻断。
+   */
+  const startMotion = (steps: MotionStep[]): void => {
+    if (steps.length === 0 || motionBusyRef.current) return;
+    motionBusyRef.current = true;
+    setMotionBusy(true);
+    const token = ++motionTokenRef.current;
+    void (async () => {
+      try {
+        for (let index = 0; index < steps.length; index += 1) {
+          const step = steps[index];
+          if (token !== motionTokenRef.current) return;
+          const stepHumanSeat = getHumanSeat(step.state);
+          const sources = captureMotionSources(step.event, stepHumanSeat);
+          stateRef.current = step.state;
+          flushSync(() => {
+            setState(step.state);
+          });
+          const layer = motionLayerRef.current;
+          if (!layer) continue;
+          const playback = playMotionStep(step.event, sources, stepHumanSeat, layer);
+          motionCleanupRef.current = playback.cancel;
+          await playback.done;
+          if (motionCleanupRef.current === playback.cancel) {
+            motionCleanupRef.current = null;
+          }
+          if (token !== motionTokenRef.current) return;
+          if (index < steps.length - 1) {
+            await new Promise<void>((resolve) => {
+              window.setTimeout(resolve, MOTION_GAP_MS);
+            });
+          }
+        }
+      } finally {
+        if (token === motionTokenRef.current) {
+          motionBusyRef.current = false;
+          setMotionBusy(false);
+        }
+      }
+    })();
+  };
+
+  const runGameAction = (
+    produce: (current: GameState, trace: MotionTrace) => GameState,
+  ): void => {
+    if (motionBusyRef.current) return;
+    const current = stateRef.current;
+    if (!current) return;
+    const trace = createMotionTrace();
+    const next = produce(current, trace);
+    if (next === current) return;
+    if (trace.steps.length === 0) {
+      stateRef.current = next;
+      setState(next);
+      return;
+    }
+    startMotion(trace.steps);
+  };
 
   useEffect(() => {
     const saved = loadSavedGame();
@@ -95,15 +172,43 @@ export default function App() {
     }
     const next = createGame({ difficulty: loadDifficulty() });
     logCursor.current = next.log[next.log.length - 1]?.id ?? null;
+    stateRef.current = next;
     setState(next);
     setIntro(true);
   }, []);
 
   useEffect(() => {
-    if (!state) return;
-    if (state.phase === "ended" || state.result) clearSavedGame();
-    else saveGame(state);
+    stateRef.current = state;
   }, [state]);
+
+  useEffect(
+    () => () => {
+      motionTokenRef.current += 1;
+      motionCleanupRef.current?.();
+      motionCleanupRef.current = null;
+      motionBusyRef.current = false;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!state) return;
+    if (state.phase === "ended" || state.result) {
+      clearSavedGame();
+      return;
+    }
+    // 等整段动作播放完再保存，避免存档里留下尚未响应的中间状态。
+    if (motionBusy) return;
+    saveGame(state);
+  }, [state, motionBusy]);
+
+  // 难度设置如果在动画播放期间被修改，等动画结束后再同步到最终状态。
+  useEffect(() => {
+    if (!state || motionBusy || state.difficulty === difficulty) return;
+    const next = { ...state, difficulty };
+    stateRef.current = next;
+    setState(next);
+  }, [state, motionBusy, difficulty]);
 
   useEffect(() => {
     mahjongAudio.setSettings(audioSettings);
@@ -164,6 +269,7 @@ export default function App() {
       !state ||
       intro ||
       fanGuideOpen ||
+      motionBusy ||
       state.phase !== "discard" ||
       state.pending ||
       state.result
@@ -173,14 +279,10 @@ export default function App() {
     const player = state.players[state.current];
     if (!player || player.isHuman) return;
     const timer = window.setTimeout(() => {
-      setState((previous) => {
-        if (!previous) return previous;
-        const next = aiStep(previous);
-        return next === previous ? previous : next;
-      });
+      runGameAction((current, trace) => aiStep(current, trace));
     }, AI_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [state, intro, fanGuideOpen]);
+  }, [state, intro, fanGuideOpen, motionBusy]);
 
   useEffect(() => {
     setSelectedTile(null);
@@ -231,7 +333,8 @@ export default function App() {
       humanSeat !== null &&
       state.phase === "discard" &&
       state.current === humanSeat &&
-      !state.result,
+      !state.result &&
+      !motionBusy,
   );
   const pending = state?.pending ?? null;
   const selfWinEvaluation = useMemo(
@@ -255,7 +358,7 @@ export default function App() {
   }, [state, human]);
 
   useEffect(() => {
-    if (!state || !human || humanSeat === null || intro || !tenpai) return;
+    if (!state || !human || humanSeat === null || intro || motionBusy || !tenpai) return;
     const key = `${state.seed}:${state.handNumber}`;
     if (tingHandKey.current === key) return;
     tingHandKey.current = key;
@@ -268,7 +371,7 @@ export default function App() {
       actor: human.name,
       seat: humanSeat,
     });
-  }, [state, human, humanSeat, intro, tenpai]);
+  }, [state, human, humanSeat, intro, motionBusy, tenpai]);
 
   const selected =
     selectedTile && human && human.hand.includes(selectedTile) ? selectedTile : null;
@@ -277,12 +380,15 @@ export default function App() {
   const isDesktop = isTauriRuntime();
 
   const startNewGame = () => {
-    const next = state
-      ? resetToNewGame(state, makeSeed())
+    cancelMotions();
+    const current = stateRef.current ?? state;
+    const next = current
+      ? resetToNewGame(current, makeSeed())
       : createGame({ seed: makeSeed(), difficulty });
     clearSavedGame();
     logCursor.current = null;
     tingHandKey.current = null;
+    stateRef.current = next;
     setState(next);
     setResumePrompt(null);
     setConfirmNew(false);
@@ -294,9 +400,11 @@ export default function App() {
 
   const resumeGame = () => {
     if (!resumePrompt) return;
+    cancelMotions();
     logCursor.current = null;
     setDifficulty(resumePrompt.difficulty);
     saveDifficulty(resumePrompt.difficulty);
+    stateRef.current = resumePrompt;
     setState(resumePrompt);
     setResumePrompt(null);
     setEffect(null);
@@ -305,10 +413,13 @@ export default function App() {
   };
 
   const nextHand = () => {
-    if (!state) return;
-    const next = createNextHand(state, { seed: makeSeed() });
+    const current = stateRef.current ?? state;
+    if (!current || isMatchOver(current)) return;
+    cancelMotions();
+    const next = createNextHand(current, { seed: makeSeed() });
     logCursor.current = null;
     tingHandKey.current = null;
+    stateRef.current = next;
     setState(next);
     setSelectedTile(null);
     setEffect(null);
@@ -319,9 +430,11 @@ export default function App() {
   const changeDifficulty = (nextDifficulty: Difficulty) => {
     setDifficulty(nextDifficulty);
     saveDifficulty(nextDifficulty);
-    setState((previous) =>
-      previous ? { ...previous, difficulty: nextDifficulty } : previous,
-    );
+    const previous = stateRef.current;
+    if (!previous) return;
+    const next = { ...previous, difficulty: nextDifficulty };
+    stateRef.current = next;
+    setState(next);
   };
 
   const toggleSfx = () => {
@@ -346,32 +459,24 @@ export default function App() {
   };
 
   const handleDiscard = (tile: TileId) => {
-    if (!state || !humanTurn || humanSeat === null || intro) return;
-    const next = discardTile(state, tile);
-    if (next === state) return;
-    setState(next);
+    if (!humanTurn || humanSeat === null || intro) return;
+    runGameAction((current, trace) => discardTile(current, tile, trace));
     setSelectedTile(null);
   };
 
   const handleHumanAction = (action: HumanAction) => {
-    if (!state || intro) return;
-    const next = respondHuman(state, action);
-    if (next === state) return;
-    setState(next);
+    if (!state || intro || motionBusy) return;
+    runGameAction((current, trace) => respondHuman(current, action, trace));
   };
 
   const handleWin = () => {
-    if (!state || humanSeat === null || intro) return;
-    const next = declareWin(state, humanSeat);
-    if (next === state) return;
-    setState(next);
+    if (!state || humanSeat === null || intro || motionBusy) return;
+    runGameAction((current, trace) => declareWin(current, humanSeat, trace));
   };
 
   const handleKong = (option: Parameters<typeof declareSelfKong>[1]) => {
-    if (!state || intro) return;
-    const next = declareSelfKong(state, option);
-    if (next === state) return;
-    setState(next);
+    if (!state || intro || motionBusy) return;
+    runGameAction((current, trace) => declareSelfKong(current, option, trace));
     setSelectedTile(null);
   };
 
@@ -380,7 +485,12 @@ export default function App() {
     : null;
 
   return (
-    <div className="mj-app" data-testid="app">
+    <div
+      className="mj-app"
+      data-testid="app"
+      data-motion-busy={motionBusy ? "true" : "false"}
+      aria-busy={motionBusy}
+    >
       <header className="mj-topbar">
         <div className="mj-topbar__left">
           {!isDesktop && (
@@ -521,7 +631,6 @@ export default function App() {
                   <RiverRow
                     tiles={human.discards}
                     label="你的牌河"
-                    latestPosition="bottom"
                   />
                 </div>
 
@@ -536,7 +645,7 @@ export default function App() {
                   data-testid="action-bar"
                   aria-live="polite"
                 >
-                  {pending ? (
+                  {pending && !motionBusy ? (
                     <>
                       <span className="mj-actions__title">
                         {state.players[pending.fromSeat].name}{" "}
@@ -629,7 +738,7 @@ export default function App() {
                     </>
                   ) : !state.result ? (
                     <span className="mj-thinking">
-                      {currentPlayer?.name ?? "电脑"} 思考中…
+                      {motionBusy ? "动作播放中…" : `${currentPlayer?.name ?? "电脑"} 思考中…`}
                     </span>
                   ) : null}
                 </div>
@@ -674,6 +783,13 @@ export default function App() {
       )}
 
       {state && intro && <TableIntro state={state} onDone={() => setIntro(false)} />}
+
+      <div
+        className="mj-motion-layer"
+        ref={motionLayerRef}
+        data-testid="motion-layer"
+        aria-hidden="true"
+      />
 
       {effect && (
         <div

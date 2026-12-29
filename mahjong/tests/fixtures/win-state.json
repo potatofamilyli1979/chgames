@@ -121,7 +121,7 @@
         "1f",
         "2f"
       ],
-      "score": 0
+      "score": 1000
     },
     {
       "seat": 1,
@@ -145,7 +145,7 @@
       "melds": [],
       "discards": [],
       "flowers": [],
-      "score": 0
+      "score": 1000
     },
     {
       "seat": 2,
@@ -169,7 +169,7 @@
       "melds": [],
       "discards": [],
       "flowers": [],
-      "score": 0
+      "score": 1000
     },
     {
       "seat": 3,
@@ -193,7 +193,7 @@
       "melds": [],
       "discards": [],
       "flowers": [],
-      "score": 0
+      "score": 1000
     }
   ],
   "dealer": 0,

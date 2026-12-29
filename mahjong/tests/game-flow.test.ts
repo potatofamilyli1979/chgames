@@ -298,14 +298,14 @@ describe("国标麻将完整对局流程", () => {
     expect(newRound.roundWind).toBe(1);
   });
 
-  it("重置比分：回到东场东家、累计分清零", () => {
+  it("重置比分：回到东场东家、四家重新从 1000 分开始", () => {
     const state = createGame({ seed: 1, dealer: 2, roundWind: 3, humanSeat: 0, scores: [10, 20, 30, 40] });
     state.result = resultWith({ scores: [10, 20, 30, 40] });
     const reset = resetToNewGame(state, 4);
     expect(reset.dealer).toBe(0);
     expect(reset.roundWind).toBe(0);
     expect(reset.handNumber).toBe(1);
-    expect(reset.players.map((player) => player.score)).toEqual([0, 0, 0, 0]);
+    expect(reset.players.map((player) => player.score)).toEqual([1000, 1000, 1000, 1000]);
     expect(reset.players[0].isHuman).toBe(true);
   });
 

@@ -6,7 +6,9 @@
  * - 从大厅点击「麻将」进入 /mahjong/；
  * - 开局先掷两枚骰子、按点数起牌，再播放 53 张发牌动画；
  * - 俯视牌桌：对家立牌在上、上家/下家在左右，四家头像与各自牌河，牌面为万/筒/条/字牌 SVG；
- * - 打牌飞到本家牌河，人类听牌提示与胡牌动作特效；
+ * - 打牌飞出、抓牌从牌墙飞入；电脑出牌后人类可以碰时，牌先落牌河，再飞到人类副露区；
+ * - 亮出的副露与弃牌重叠时弃牌在下层，副露半透明；人类听牌提示与胡牌动作特效；
+ * - 起手每家 1000 分，任一家降到 0 分或以下后整局结束，主按钮重新开一场；
  * - 320×568、360×640、390×844、568×320、667×375、844×390、768×1024、1024×768、1280×800
  *   九个视口无横向溢出，手牌、四家信息、圈风/门风、牌河与操作栏在视口内；
  * - 手牌单行；牌墙按真实未抓张数/摞数计数，横屏在左右、竖屏在上下，
@@ -263,6 +265,103 @@ async function waitSelectorEnabled(cdp, selector, timeoutMs = 10000) {
     })()`,
     timeoutMs,
   );
+}
+
+async function beginMotionRecording(cdp) {
+  const ok = await cdp.evaluate(`(() => {
+    if (window.__mjMotionObserver) {
+      window.__mjMotionObserver.disconnect();
+      window.__mjMotionObserver = null;
+    }
+    window.__mjMotionRecords = [];
+    const layer = document.querySelector('[data-testid="motion-layer"]');
+    if (!layer) return false;
+    const record = () => {
+      const kind = layer.getAttribute("data-motion-kind");
+      if (!kind) return;
+      const clones = [...layer.querySelectorAll("[data-motion-clone]")].map(
+        (element) => element.getAttribute("data-motion-clone"),
+      );
+      const records = window.__mjMotionRecords;
+      const last = records[records.length - 1];
+      if (last && last.kind === kind && last.clones.join(",") === clones.join(",")) {
+        return;
+      }
+      records.push({ kind, clones });
+    };
+    const observer = new MutationObserver(record);
+    observer.observe(layer, {
+      attributes: true,
+      attributeFilter: ["data-motion-kind"],
+      childList: true,
+      subtree: true,
+    });
+    window.__mjMotionObserver = observer;
+    record();
+    return true;
+  })()`);
+  if (!ok) throw new Error("找不到动作飞行层");
+}
+
+async function readMotionRecords(cdp) {
+  return cdp.evaluate("window.__mjMotionRecords ?? []");
+}
+
+async function stopMotionRecording(cdp) {
+  await cdp.evaluate(
+    `(() => { window.__mjMotionObserver?.disconnect(); window.__mjMotionObserver = null; })()`,
+  );
+}
+
+function summarizeMotions(records) {
+  const kinds = [];
+  const clones = [];
+  for (const record of records) {
+    if (!kinds.includes(record.kind)) kinds.push(record.kind);
+    for (const clone of record.clones) {
+      if (!clones.includes(clone)) clones.push(clone);
+    }
+  }
+  return { kinds, clones };
+}
+
+async function waitMotionIdle(cdp, timeoutMs = 5000) {
+  return waitFor(
+    cdp.evaluate,
+    `document.querySelector('[data-testid="app"]')?.getAttribute('data-motion-busy') === 'false'`,
+    timeoutMs,
+  );
+}
+
+async function waitForMotionClone(cdp, kind, timeoutMs = 2000) {
+  return cdp.evaluate(`new Promise((resolve) => {
+    const selector = '.mj-motion-layer [data-motion-clone="${kind}"]';
+    const found = () => Boolean(document.querySelector(selector));
+    if (found()) {
+      resolve(true);
+      return;
+    }
+    const layer = document.querySelector('[data-testid="motion-layer"]');
+    if (!layer) {
+      resolve(false);
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      if (!found()) return;
+      observer.disconnect();
+      resolve(true);
+    });
+    observer.observe(layer, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-motion-kind"],
+    });
+    window.setTimeout(() => {
+      observer.disconnect();
+      resolve(false);
+    }, ${timeoutMs});
+  })`);
 }
 
 async function readSaved(cdp) {
@@ -824,6 +923,52 @@ function riverDiagnosticsExpression() {
   })()`;
 }
 
+function stackingDiagnosticsExpression() {
+  return `(() => {
+    const rect = (element) => {
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+    };
+    const overlaps = (a, b) =>
+      Boolean(
+        a &&
+          b &&
+          a.left < b.right - 1 &&
+          b.left < a.right - 1 &&
+          a.top < b.bottom - 1 &&
+          b.top < a.bottom - 1,
+      );
+    const topMeldTiles = [...document.querySelectorAll(".mj-zone--top .mj-meld .mj-tile")].map(rect);
+    const topRiverTiles = [...document.querySelectorAll(".mj-zone--top .mj-river .mj-tile")].map(rect);
+    const topMeld = document.querySelector(".mj-zone--top .mj-meld .mj-tile");
+    const topMeldLayer = document.querySelector(".mj-zone--top .mj-melds");
+    const topRiver = document.querySelector(".mj-zone--top .mj-river");
+    const ownMeld = document.querySelector(".mj-own__meld");
+    const ownRiver = document.querySelector(".mj-own__river");
+    const ownMeldTile = document.querySelector(".mj-own__meld .mj-meld .mj-tile");
+    return {
+      innerWidth,
+      innerHeight,
+      top: {
+        meldTiles: topMeldTiles.length,
+        riverTiles: topRiverTiles.length,
+        overlapping: topMeldTiles.some((meld) =>
+          topRiverTiles.some((river) => overlaps(meld, river)),
+        ),
+        meldZ: topMeldLayer ? Number(getComputedStyle(topMeldLayer).zIndex) : null,
+        riverZ: topRiver ? Number(getComputedStyle(topRiver).zIndex) : null,
+        meldOpacity: topMeld ? Number(getComputedStyle(topMeld).opacity) : null,
+      },
+      own: {
+        meldZ: ownMeld ? Number(getComputedStyle(ownMeld).zIndex) : null,
+        riverZ: ownRiver ? Number(getComputedStyle(ownRiver).zIndex) : null,
+        meldOpacity: ownMeldTile ? Number(getComputedStyle(ownMeldTile).opacity) : null,
+      },
+    };
+  })()`;
+}
+
 function checkLongRivers(diagnostics, expectedBySide, label, expectedWallStacks) {
   const overlaps = (a, b) =>
     Boolean(
@@ -957,6 +1102,12 @@ async function main() {
   );
   const lowFanFixture = JSON.parse(
     readFileSync(new URL("../tests/fixtures/low-fan-state.json", import.meta.url), "utf8"),
+  );
+  const claimFixture = JSON.parse(
+    readFileSync(new URL("../tests/fixtures/claim-state.json", import.meta.url), "utf8"),
+  );
+  const meldOverlapFixture = JSON.parse(
+    readFileSync(new URL("../tests/fixtures/meld-overlap-state.json", import.meta.url), "utf8"),
   );
   const longRiverExpected = {
     top: longRiverFixture.players[2].discards,
@@ -1141,6 +1292,33 @@ async function main() {
       const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
       await writeFile(
         join(SCREENSHOT_DIR, `long-river-${viewport.label}.png`),
+        Buffer.from(shot.data, "base64"),
+      );
+    }
+  }
+
+  section("副露压住牌河");
+  for (const viewport of [{ width: 1024, height: 768, label: "1024x768" }]) {
+    await setViewport(cdp, viewport.width, viewport.height);
+    await openSavedGame(cdp, meldOverlapFixture);
+    const stacking = await cdp.evaluate(stackingDiagnosticsExpression());
+    check(
+      stacking.top.overlapping,
+      `${viewport.label}: 对家副露与实际弃牌存在重叠，用于验证层级`,
+    );
+    check(
+      stacking.top.meldZ > stacking.top.riverZ &&
+        stacking.own.meldZ > stacking.own.riverZ,
+      `${viewport.label}: 亮出的副露层级高于牌河`,
+    );
+    check(
+      stacking.top.meldOpacity < 1 && stacking.own.meldOpacity < 1,
+      `${viewport.label}: 亮出的副露半透明显示`,
+    );
+    if (SCREENSHOT_DIR) {
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      await writeFile(
+        join(SCREENSHOT_DIR, `meld-over-river-${viewport.label}.png`),
         Buffer.from(shot.data, "base64"),
       );
     }
@@ -1378,32 +1556,132 @@ async function main() {
   if (oneBall) {
     await clickSelector(cdp, '.mj-hand button[data-tile="1z"]');
     await waitSelectorEnabled(cdp, '[data-action="discard"]');
+    await beginMotionRecording(cdp);
     await clickSelector(cdp, '[data-action="discard"]');
-    const discardVisual = await waitFor(
-      cdp.evaluate,
-      `(() => {
-        const element = document.querySelector(".mj-own__river .mj-river .is-discard-latest");
-        if (!element) return null;
-        return {
-          className: element.className,
-          animation: getComputedStyle(element).animationName,
-          label: element.getAttribute("aria-label"),
-          riverTiles: document.querySelectorAll(".mj-own__river .mj-river .mj-tile").length,
-        };
-      })()`,
-      1200,
-    );
-    check(
-      Boolean(discardVisual) &&
-        discardVisual.animation.includes("mj-discard-from-bottom") &&
-        discardVisual.riverTiles === 1,
-      "打出的牌飞入自己方向的牌河区域",
-    );
-    if (SCREENSHOT_DIR) {
+    const discardFlying = await waitForMotionClone(cdp, "discard", 1200);
+    check(Boolean(discardFlying), "打出的牌先从手牌飞向牌河");
+    if (SCREENSHOT_DIR && discardFlying) {
       const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
       await writeFile(join(SCREENSHOT_DIR, "discard-fly.png"), Buffer.from(shot.data, "base64"));
     }
+    await waitMotionIdle(cdp, 5000);
+    const discardLanded = await waitFor(
+      cdp.evaluate,
+      `(() => {
+        const tiles = [...document.querySelectorAll(".mj-own__river .mj-river .mj-river__slot .mj-tile")];
+        if (tiles.length !== 1) return null;
+        return { tile: tiles[0].getAttribute("data-tile") };
+      })()`,
+      5000,
+    );
+    check(
+      discardLanded?.tile === "1z",
+      "打出的牌最终落在自己方向的牌河",
+    );
+    const motion = summarizeMotions(await readMotionRecords(cdp));
+    check(
+      motion.kinds[0] === "discard" && motion.kinds[1] === "draw",
+      "出牌后紧接着播放下一家从牌墙抓牌的动画",
+    );
+    check(
+      motion.clones.includes("discard") && motion.clones.includes("draw"),
+      "出牌与抓牌都有可见飞行",
+    );
+    await stopMotionRecording(cdp);
   }
+
+  section("鸣牌先落桌再飞副露");
+  await setViewport(cdp, 1280, 800);
+  await navigate(cdp, BASE_URL, "main", { clearStorage: true });
+  await cdp.evaluate(
+    `localStorage.setItem(${JSON.stringify(SAVED_GAME_KEY)}, ${JSON.stringify(JSON.stringify(claimFixture))})`,
+  );
+  await navigate(cdp, APP_URL, '[data-testid="resume-modal"]', { preserveStorage: true });
+  await beginMotionRecording(cdp);
+  const aiDiscardFlying = waitForMotionClone(cdp, "discard", 6000);
+  await clickSelector(cdp, '[data-action="resume"]');
+  check(Boolean(await aiDiscardFlying), "电脑打出的牌先向牌河飞出");
+  const pengReady = await waitFor(
+    cdp.evaluate,
+    `Boolean(document.querySelector('[data-action="peng"]'))`,
+    10000,
+  );
+  check(Boolean(pengReady), "电脑出牌后人类出现碰牌选择");
+  const pendingState = await waitFor(
+    cdp.evaluate,
+    `(() => {
+      const raw = localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)});
+      if (!raw) return null;
+      const state = JSON.parse(raw);
+      if (state.phase !== "claim" || !state.pending) return null;
+      return {
+        tile: state.pending.tile,
+        fromSeat: state.pending.fromSeat,
+        fromRiver: state.players[state.pending.fromSeat].discards,
+        options: state.pending.options.map((option) => option.type),
+        humanMelds: state.players[0].melds.length,
+      };
+    })()`,
+    5000,
+  );
+  check(
+    Boolean(pendingState) &&
+      pendingState.fromRiver.at(-1) === pendingState.tile &&
+      pendingState.options.includes("peng"),
+    "被鸣的牌先落在出牌者牌河，再等待人类决定",
+  );
+  const landingMotion = summarizeMotions(await readMotionRecords(cdp));
+  check(
+    landingMotion.kinds[0] === "discard" && landingMotion.kinds.includes("pending"),
+    "电脑出牌后先播放落桌，再进入待响应步骤",
+  );
+  check(landingMotion.clones.includes("discard"), "落桌阶段能看到打出的牌飞出");
+  await stopMotionRecording(cdp);
+
+  await beginMotionRecording(cdp);
+  await clickSelector(cdp, '[data-action="peng"]');
+  const claimFlying = await waitForMotionClone(cdp, "claim", 2500);
+  check(Boolean(claimFlying), "碰牌时被鸣的牌从牌河飞向人类副露区");
+  if (SCREENSHOT_DIR && claimFlying) {
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    await writeFile(join(SCREENSHOT_DIR, "claim-fly.png"), Buffer.from(shot.data, "base64"));
+  }
+  await waitMotionIdle(cdp, 5000);
+  const claimFromSeat = pendingState?.fromSeat ?? 0;
+  const claimedState = await waitFor(
+    cdp.evaluate,
+    `(() => {
+      const raw = localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)});
+      if (!raw) return null;
+      const state = JSON.parse(raw);
+      if (state.phase !== "discard") return null;
+      return {
+        melds: state.players[0].melds.map((meld) => meld.kind),
+        fromRiver: state.players[${claimFromSeat}]?.discards ?? null,
+      };
+    })()`,
+    5000,
+  );
+  check(
+    Boolean(pendingState) &&
+      Boolean(claimedState) &&
+      claimedState.melds.length === pendingState.humanMelds + 1 &&
+      claimedState.melds.includes("peng"),
+    "碰牌后形成新的三张副露",
+  );
+  check(
+    Boolean(pendingState) &&
+      Boolean(claimedState) &&
+      Array.isArray(claimedState.fromRiver) &&
+      claimedState.fromRiver.length === pendingState.fromRiver.length - 1,
+    "被碰走的牌从原出牌者牌河中移除",
+  );
+  const claimMotion = summarizeMotions(await readMotionRecords(cdp));
+  check(
+    claimMotion.kinds[0] === "claim" && claimMotion.clones.includes("claim"),
+    "碰牌动画从牌河飞向副露区",
+  );
+  await stopMotionRecording(cdp);
 
   section("新局确认与动画重播");
   await setViewport(cdp, 390, 844);
@@ -1438,9 +1716,9 @@ async function main() {
     check(
       Boolean(resetState) &&
         resetState.handNumber === 1 &&
-        resetState.scores.every((score) => score === 0) &&
+        resetState.scores.every((score) => score === 1000) &&
         resetState.opening,
-      "确认新局后重置比分并记录新的骰子",
+      "确认新局后重置为每人 1000 分并记录新的骰子",
     );
   }
 
@@ -1682,6 +1960,88 @@ async function main() {
     check(Boolean(nextHandIntro), "再来一局后重新播放掷骰/发牌动画");
     await skipIntro(cdp);
     await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 5000);
+  }
+
+  section("整局输光结束");
+  const matchEndFixture = JSON.parse(JSON.stringify(winningFixture));
+  matchEndFixture.players[1].score = 1;
+  await setViewport(cdp, 390, 844);
+  await navigate(cdp, BASE_URL, "main", { clearStorage: true });
+  await cdp.evaluate(
+    `localStorage.setItem(${JSON.stringify(SAVED_GAME_KEY)}, ${JSON.stringify(JSON.stringify(matchEndFixture))})`,
+  );
+  await navigate(cdp, APP_URL, '[data-testid="resume-modal"]', { preserveStorage: true });
+  await clickSelector(cdp, '[data-action="resume"]');
+  await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 10000);
+  const matchHu = await waitFor(
+    cdp.evaluate,
+    `Boolean(document.querySelector('[data-action="hu"]'))`,
+    10000,
+  );
+  check(Boolean(matchHu), "整局结束测试夹具恢复后出现胡牌按钮");
+  if (matchHu) {
+    await clickSelector(cdp, '[data-action="hu"]');
+    const matchResult = await waitFor(
+      cdp.evaluate,
+      `(() => {
+        const modal = document.querySelector('[data-testid="result-modal"]');
+        if (!modal) return null;
+        return {
+          text: modal.textContent?.replace(/\\s+/g, " ").trim() ?? "",
+          matchText:
+            modal.querySelector('[data-testid="match-end"]')?.textContent
+              ?.replace(/\\s+/g, " ")
+              .trim() ?? "",
+          hasNext: Boolean(modal.querySelector('[data-action="next-hand"]')),
+          hasReset: Boolean(modal.querySelector('[data-action="reset-match"]')),
+        };
+      })()`,
+      10000,
+    );
+    check(
+      Boolean(matchResult) &&
+        matchResult.matchText.includes("整局结束") &&
+        matchResult.matchText.includes("已输光"),
+      "有人输光后结算弹窗标记整局结束",
+    );
+    check(
+      Boolean(matchResult) && !matchResult.hasNext && matchResult.hasReset,
+      "整局结束后不再提供保留分数的下一局",
+    );
+    check(
+      Boolean(matchResult) && matchResult.text.includes("每人起手 1000 分"),
+      "整局结束时说明每家起手 1000 分",
+    );
+    if (SCREENSHOT_DIR) {
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      await writeFile(
+        join(SCREENSHOT_DIR, "match-end-390x844.png"),
+        Buffer.from(shot.data, "base64"),
+      );
+    }
+    await clickSelector(cdp, '[data-action="reset-match"]');
+    const matchIntro = await waitFor(
+      cdp.evaluate,
+      `Boolean(document.querySelector('[data-testid="intro"]'))`,
+      5000,
+    );
+    check(Boolean(matchIntro), "整局结束后再来一局重新播放开局动画");
+    await skipIntro(cdp);
+    await waitFor(cdp.evaluate, `Boolean(document.querySelector(".mj-hand"))`, 5000);
+    const resetScores = await waitFor(
+      cdp.evaluate,
+      `(() => {
+        const raw = localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)});
+        if (!raw) return null;
+        const state = JSON.parse(raw);
+        return state.players.map((player) => player.score);
+      })()`,
+      5000,
+    );
+    check(
+      Array.isArray(resetScores) && resetScores.every((score) => score === 1000),
+      "整局结束后重新开一场回到每家 1000 分",
+    );
   }
 
   section("背景音乐/音效分离开关与记忆");
