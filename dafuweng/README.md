@@ -83,11 +83,16 @@ Tauri 2 + React 19 + TypeScript + Vite 的四人单机大富翁。玩家从水�
 - 建筑为 `scripts/generate-buildings.py` 生成的 8 张城市表，每城 **5 类 × 4 级 = 20 帧**
   （民居 / 商铺 / 楼阁 / 寺观 / 名胜），单帧 192×224，透明 WebP。
   当前对局只加载长安的 `changan.webp`；其他城市表先作为未来城市占位。
-- 同一城市 44 处地标复用这 5 类外观；等级越高体量越大。8 处名胜大盘共用 `major` 一类，
-  如需每处独立名楼，需要追加每处 4 帧的美术。
+- 同一城市 44 处地标目前复用这 5 类外观；等级越高体量越大。8 处名胜大盘共用 `major` 一类，
+  已确认的 Blender 方案建议为 8 处名胜各做 4 级独立名楼；角色先沿用现有 120 张精灵。
 - 道路、48 块路边地块、44 处地标、4 个角点、价格、街坊、名称、等级点、景区水景、树木、
-  路牌与棋子都由程序绘制；美术只需要替换角色、建筑、道路/地块底图等可选图片。
-- 美术对齐模板与交付说明见 [docs/art-spec.md](docs/art-spec.md)：
+  路牌与棋子仍由程序绘制；已确认改用 Blender 预渲染一张完整空棋盘底图，底图交付后替换
+  程序绘制的地形、道路、底座和景区地面。
+- Blender 底图模板与坐标清单：
+  - [空棋盘底图模板（无文字，6000×4000）](./docs/changan-base-plate-template.png)、
+    [编号参考图](./docs/changan-base-plate-labeled.png)、[透明叠图](./docs/changan-base-plate-overlay.png)
+  - [48 处地点坐标清单](./docs/changan-art-sites.md) / [CSV](./docs/changan-art-sites.csv)
+- 美术规格与交付说明见 [docs/art-spec.md](docs/art-spec.md)：
   - [48 格道路 + 路边地块俯视图](./docs/changan-48-grid.png)、
     [48 格道路 + 路边地块等距图](./docs/changan-48-iso-grid.png)
   - [5 类 × 4 级建筑预览](./docs/building-preview.png)
