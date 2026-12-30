@@ -197,6 +197,21 @@ async function waitFor(client, selector, timeout = 15000) {
   throw new Error(`等待 ${selector} 超时`);
 }
 
+/** 导航并等新文档加载完成；用文档标记区分同一地址的两次导航。 */
+async function navigate(client, url, timeout = 15000) {
+  await client.eval("window.__dwE2eMark = true").catch(() => {});
+  await client.send("Page.navigate", { url });
+  const started = Date.now();
+  while (Date.now() - started < timeout) {
+    const state = await client
+      .eval(`({ ready: document.readyState, marked: Boolean(window.__dwE2eMark), href: location.href })`)
+      .catch(() => null);
+    if (state && !state.marked && state.ready === "complete" && state.href === url) return;
+    await sleep(120);
+  }
+  throw new Error(`等待导航 ${url} 超时`);
+}
+
 async function waitForEnabled(client, selector, timeout = 15000) {
   const started = Date.now();
   while (Date.now() - started < timeout) {
@@ -401,10 +416,10 @@ async function main() {
   watchEvents(client);
 
   await setViewport(client, 1280, 800);
-  await client.send("Page.navigate", { url: BASE_URL });
+  await navigate(client, BASE_URL);
   await waitFor(client, "a.game-card");
   await client.eval("localStorage.clear()");
-  await client.send("Page.navigate", { url: BASE_URL });
+  await navigate(client, BASE_URL);
   await waitFor(client, "a.game-card");
 
   // 大厅
