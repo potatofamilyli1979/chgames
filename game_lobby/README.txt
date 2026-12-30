@@ -6,7 +6,8 @@
 - index.html          生产首页（样式全部内联，无 JavaScript）
 - assets/bg.webp      2560×1440 夜景背景（由设计稿 bg.png 导出）
 - assets/doudizhu.webp / mahjong.webp / xiangqi.webp  1024×1024 卡片插画
-- assets/weiqi.webp / wuziqi.webp / dafuweng.webp     1024×1024 新游戏插画（占位）
+- assets/weiqi.webp / wuziqi.webp                     1024×1024 围棋、五子棋占位插画
+- assets/dafuweng.webp                               1024×1024 大富翁插画（已开放）
 - assets/favicon.svg  圆章“棋”图标
 - bg.png、img_*.png   原始设计稿位图，在当前工作区保留作源文件；生产首页不引用（未纳入生产构建）
 
@@ -14,6 +15,8 @@
 - 「斗地主」是链接，指向同级目录 doudizhu/（部署时为 /doudizhu/）。
 - 「中国象棋」是链接，指向同级目录 xiangqi/（部署时为 /xiangqi/）。
 - 「麻将」是链接，指向同级目录 mahjong/（部署时为 /mahjong/），文案为「国标麻将 · 八番起和 截和制」。
+- 「大富翁」是链接，指向同级目录 dafuweng/（部署时为 /dafuweng/），文案为「中华名城 · 置业经营 富甲天下」。
+- 「围棋」「五子棋」仍为占位卡片，按钮「敬请期待」。
 - 顶部头像/金币/设置和底部任务/活动/排行榜/商城均为占位；底部首页当前高亮。
 - 没有 JavaScript。
 
@@ -24,9 +27,9 @@
 - 手机横屏（orientation: landscape，且视口高度≤560px、宽度≤1000px）：三列两行横卡（左图右文），六张卡全部可见；导航改为普通页脚并显示五项；高度≤360px 时隐藏卡片说明文字。
 - 使用 safe-area inset、100dvh 和 viewport-fit=cover 适配刘海屏/底部安全区。
 
-本地预览（需要和斗地主、象棋、麻将三个子目录一起放在服务器根目录）：
+本地预览（需要和斗地主、象棋、麻将、大富翁四个子目录一起放在服务器根目录）：
   cd /var/www/chgames    # 或任意临时目录
   python3 -m http.server 8000
-然后打开 http://localhost:8000/；斗地主入口为 http://localhost:8000/doudizhu/，象棋入口为 http://localhost:8000/xiangqi/，麻将入口为 http://localhost:8000/mahjong/。
+然后打开 http://localhost:8000/；斗地主入口为 http://localhost:8000/doudizhu/，象棋入口为 http://localhost:8000/xiangqi/，麻将入口为 http://localhost:8000/mahjong/，大富翁入口为 http://localhost:8000/dafuweng/。
 
-斗地主、象棋、麻将的网页构建与整体部署说明见 ../doudizhu/README.md、../xiangqi/README.md、../mahjong/README.md 和 ../README.md。
+斗地主、象棋、麻将、大富翁的网页构建与整体部署说明见 ../doudizhu/README.md、../xiangqi/README.md、../mahjong/README.md、../dafuweng/README.md 和 ../README.md。

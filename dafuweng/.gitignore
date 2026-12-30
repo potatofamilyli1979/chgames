@@ -1,0 +1,12 @@
+# 用户提供的音效与语音源文件只作本地备份，不进入仓库；运行时使用 public/ 下的副本。
+sounds/
+public/art/incoming/
+.pnpm-store/
+.chrome-profile/
+.chrome-profile-1280/
+
+# Python 生成脚本的缓存
+__pycache__/
+*.pyc
+
+.preview-site/
