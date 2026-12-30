@@ -1,9 +1,9 @@
 import {
-  CITIES,
-  CITY_BY_ID,
+  ACTIVE_CITY,
   LEVEL_NAMES,
   MAX_LEVEL,
   TILE_BY_INDEX,
+  WARD_BY_ID,
   rentForTile,
   upgradeCostFor,
 } from "../core/board";
@@ -51,9 +51,10 @@ export function CityFullDetails({
     );
   }
 
-  const city = CITY_BY_ID[tile.cityId];
+  const city = ACTIVE_CITY;
   const landmark = city.landmarks.find((item) => item.id === tile.landmarkId);
-  if (!landmark) return null;
+  const ward = landmark ? WARD_BY_ID[landmark.wardId] : null;
+  if (!landmark || !ward) return null;
   const property = state.ownership[String(tile.index)];
   const rent = property ? rentForTile(state.ownership, tile.index) : landmark.baseRent;
   const nextCost = property
@@ -76,11 +77,13 @@ export function CityFullDetails({
 
       <div className="dw-city-full__body">
         <div className="dw-city-full__landmark">
-          <span className="dw-city-full__glyph" style={{ background: city.color }}>
+          <span className="dw-city-full__glyph" style={{ background: ward.color }}>
             {landmark.glyph}
           </span>
           <div>
-            <p className="dw-eyebrow">第 {tile.index + 1} 格 · 名城地标</p>
+            <p className="dw-eyebrow">
+              第 {tile.index + 1} 格 · {ward.name}
+            </p>
             <h3>{landmark.name}</h3>
             <p className="dw-city-full__feature">
               {landmark.feature}
@@ -107,23 +110,24 @@ export function CityFullDetails({
 
         <div className="dw-city-full__status">
           <OwnerChip state={state} property={property} />
-          <span className="dw-city-full__rule">
-            同城三处地标集齐，过路费 ×2
-          </span>
+          <span className="dw-city-full__rule">同坊四处地标集齐，过路费 ×2</span>
         </div>
 
-        <div className="dw-landmark-list" aria-label={`${city.name}三处地标`}>
-          {city.landmarks.map((item) => {
+        <div className="dw-landmark-list" aria-label={`${ward.name}四处地标`}>
+          {ward.landmarks.map((item) => {
             const owned = state.ownership[String(item.tile)];
             return (
               <div
                 key={item.id}
                 className={`dw-landmark-row ${item.tile === tile.index ? "is-current" : ""}`}
               >
-                <span className="dw-landmark-row__glyph" style={{ borderColor: city.color }}>
+                <span className="dw-landmark-row__glyph" style={{ borderColor: ward.color }}>
                   {item.glyph}
                 </span>
-                <span className="dw-landmark-row__name">{item.name}</span>
+                <span className="dw-landmark-row__name">
+                  {item.name}
+                  {item.major && <em className="dw-landmark-row__major">名胜</em>}
+                </span>
                 <span className="dw-landmark-row__owner">
                   {owned
                     ? `${state.players[owned.owner].isHuman ? "你" : state.players[owned.owner].name} · ${
@@ -174,30 +178,32 @@ export function CityPanel({
             <p>{tile.description}</p>
           </div>
         </div>
-        <p className="dw-eyebrow dw-city-index__title">八城名录</p>
-        <div className="dw-city-index" aria-label="八城名录">
-          {CITIES.map((city) => (
+        <p className="dw-eyebrow dw-city-index__title">长安十一坊</p>
+        <div className="dw-city-index" aria-label="长安十一坊">
+          {ACTIVE_CITY.wards.map((ward) => (
             <button
-              key={city.id}
+              key={ward.id}
               type="button"
               className="dw-city-index__item"
-              onClick={() => onOpenCity(city.landmarks[0].tile)}
-              aria-label={`查看${city.name}城市卡片`}
+              onClick={() => onOpenCity(ward.landmarks[0].tile)}
+              aria-label={`查看${ward.name}`}
             >
-              <i style={{ background: city.color }} />
-              <span>{city.name}</span>
-              <small>{city.epithet}</small>
+              <i style={{ background: ward.color }} />
+              <span>{ward.name}</span>
+              <small>{ward.landmarks.length} 处</small>
             </button>
           ))}
         </div>
-        <p className="dw-citypanel__tip">点击棋盘任意一格，查看对应城市与地标。</p>
+        <p className="dw-citypanel__tip">点击棋盘任意一格，查看地标与所属街坊。</p>
       </aside>
     );
   }
 
-  const city = CITY_BY_ID[tile.cityId];
+  const city = ACTIVE_CITY;
   const landmark = city.landmarks.find((item) => item.id === tile.landmarkId);
   if (!landmark) return null;
+  const ward = WARD_BY_ID[landmark.wardId];
+  if (!ward) return null;
   const property = state.ownership[String(tile.index)];
 
   return (
@@ -206,7 +212,9 @@ export function CityPanel({
         <CityScene cityId={city.id} />
         <div className="dw-citypanel__compact-copy">
           <div>
-            <span className="dw-eyebrow">{city.name} · {city.epithet}</span>
+            <span className="dw-eyebrow">
+              {ward.name} · {city.name}
+            </span>
             <h2>{landmark.name}</h2>
           </div>
           <div className="dw-citypanel__compact-meta">
@@ -221,7 +229,7 @@ export function CityPanel({
               onClick={() => onOpenCity(tile.index)}
               data-action="city-detail"
             >
-              城市详情
+              长安详情
             </button>
           </div>
         </div>
@@ -229,7 +237,7 @@ export function CityPanel({
       <div className="dw-citypanel__full">
         <CityFullDetails state={state} tileIndex={tile.index} />
       </div>
-      <p className="dw-citypanel__tip">点击棋盘任意一格，查看对应城市与地标。</p>
+      <p className="dw-citypanel__tip">点击棋盘任意一格，查看地标与所属街坊。</p>
     </aside>
   );
 }

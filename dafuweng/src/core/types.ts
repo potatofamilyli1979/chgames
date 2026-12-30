@@ -30,7 +30,7 @@ export interface PlayerState {
   characterId: CharacterId;
   isHuman: boolean;
   cash: number;
-  /** 当前所在格（0–27）。 */
+  /** 当前所在格（0–47）。 */
   position: number;
   /** 还需服刑的回合数；0 表示自由。 */
   jailTurns: number;
@@ -54,7 +54,7 @@ export interface LogEntry {
 
 export interface PendingCard {
   cardId: string;
-  /** 名城/天灾事件指向的城市；财神等通用卡为 null。 */
+  /** 城坊/天灾事件指向的城市；财神等通用卡为 null。 */
   cityId: string | null;
   cityName: string;
   title: string;
@@ -86,7 +86,7 @@ export interface GameResult {
 }
 
 export interface GameState {
-  version: 1;
+  version: 2;
   seed: number;
   rngState: number;
   difficulty: Difficulty;
@@ -101,7 +101,7 @@ export interface GameState {
   /** 等待玩家决定购买/升级的地产格。 */
   pendingTile: number | null;
   pendingCard: PendingCard | null;
-  /** 名城事件牌堆（顶部在数组末尾）。 */
+  /** 城坊事件牌堆（顶部在数组末尾）。 */
   eventDeck: string[];
   eventDiscard: string[];
   /** 以地产格 index 为键。 */

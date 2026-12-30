@@ -18,8 +18,8 @@ export const DIFFICULTY_OPTIONS: Array<{
   hint: string;
 }> = [
   { value: "easy", label: "简单", hint: "电脑更谨慎地买地与升级，留足现银" },
-  { value: "normal", label: "普通", hint: "电脑按城市组合与现金余量稳健经营" },
-  { value: "hard", label: "困难", hint: "电脑积极抢地、集齐一城并连续升级" },
+  { value: "normal", label: "普通", hint: "电脑按街坊组合与现金余量稳健经营" },
+  { value: "hard", label: "困难", hint: "电脑积极抢地、集齐一坊并连续升级" },
 ];
 
 export function isDifficulty(value: unknown): value is Difficulty {

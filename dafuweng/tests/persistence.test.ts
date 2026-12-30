@@ -17,7 +17,7 @@ describe("未完成对局保存", () => {
     const storage = new MemoryStorage();
     const state = createGame({ seed: 123, difficulty: "hard", humanSeat: 0 });
     saveGame(state, storage);
-    expect(SAVED_GAME_KEY).toBe("dafuweng:saved-game:v1");
+    expect(SAVED_GAME_KEY).toBe("dafuweng:saved-game:v2");
     expect(storage.getItem(SAVED_GAME_KEY)).not.toBeNull();
     const loaded = loadSavedGame(storage);
     expect(loaded).not.toBeNull();
@@ -44,17 +44,17 @@ describe("未完成对局保存", () => {
     saveGame(state, storage);
     expect(loadSavedGame(storage)?.phase).toBe("await-upgrade");
 
-    const card = placeCurrent(createGame({ seed: 9, humanSeat: 0 }), 19);
-    card.eventDeck = ["bianliang-curfew"];
-    card.eventDiscard = EVENT_CARDS.map((entry) => entry.id).filter((id) => id !== "bianliang-curfew");
+    const card = placeCurrent(createGame({ seed: 9, humanSeat: 0 }), 37);
+    card.eventDeck = ["changan-curfew"];
+    card.eventDiscard = EVENT_CARDS.map((entry) => entry.id).filter((id) => id !== "changan-curfew");
     const drawn = rollDice(card, [1, 1]);
     expect(drawn.phase).toBe("await-card");
     saveGame(drawn, storage);
     const loaded = loadSavedGame(storage);
     expect(loaded?.phase).toBe("await-card");
     expect(loaded?.players[0].jailTurns).toBe(1);
-    expect(loaded?.pendingCard?.title).toBe("东京夜禁");
-    expect(loaded?.eventDiscard).toContain("bianliang-curfew");
+    expect(loaded?.pendingCard?.title).toBe("长安宵禁");
+    expect(loaded?.eventDiscard).toContain("changan-curfew");
 
     const afterCard = dismissCard(loaded!);
     saveGame(afterCard, storage);
@@ -78,7 +78,7 @@ describe("未完成对局保存", () => {
     storage.setItem(SAVED_GAME_KEY, "{broken");
     expect(loadSavedGame(storage)).toBeNull();
 
-    const wrongVersion = { ...state, version: 2 };
+    const wrongVersion = { ...state, version: 1 };
     storage.setItem(SAVED_GAME_KEY, JSON.stringify(wrongVersion));
     expect(loadSavedGame(storage)).toBeNull();
 

@@ -82,7 +82,7 @@ describe("界面组件服务端渲染", () => {
     );
     expect(buyMarkup).toContain('data-action="buy"');
     expect(buyMarkup).toContain('data-action="skip-buy"');
-    expect(buyMarkup).toContain("1,280");
+    expect(buyMarkup).toContain("1,090");
 
     const rollMarkup = renderToStaticMarkup(
       <ActionBar
@@ -101,14 +101,15 @@ describe("界面组件服务端渲染", () => {
 
   it("城市卡片与事件弹窗渲染地标、城市场景和操作按钮", () => {
     const state = createGame({ seed: 5, humanSeat: 0 });
-    state.ownership["3"] = { owner: 0, level: 2 };
+    state.ownership["14"] = { owner: 0, level: 2 };
     const cityMarkup = renderToStaticMarkup(
-      <CityPanel state={state} tileIndex={3} onOpenCity={noop} />,
+      <CityPanel state={state} tileIndex={14} onOpenCity={noop} />,
     );
     expect(cityMarkup).toContain("大唐西市");
     expect(cityMarkup).toContain("长安");
+    expect(cityMarkup).toContain("西市坊");
     expect(cityMarkup).toContain("丝路东端");
-    expect(cityMarkup).toContain("城市详情");
+    expect(cityMarkup).toContain("长安详情");
     expect(cityMarkup).toContain("大唐西市");
 
     const cardMarkup = renderToStaticMarkup(

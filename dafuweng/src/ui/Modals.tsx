@@ -231,10 +231,10 @@ export function SettingsModal({
         <h3 id="dw-rules-title">玩法速览</h3>
         <ul className="dw-rule-list">
           <li>四人开局，各持现银 30,000 两。经过驿站领俸禄 3,000 两，停在驿站再得落脚赏银 1,500 两。</li>
-          <li>沿不规则地图的 28 格掷骰前进：24 处名城地标、税关、监牢与庙会。每城一处「名胜大盘」地价更高，买地后可连续升级，最高为 4 级「名楼」。</li>
-          <li>过路费 = 基础租金 × 等级倍率（1 / 3 / 7 / 14）；同一座城集齐三处地标，该城租金翻倍。</li>
+          <li>沿长安城不规则地图的 48 格掷骰前进：44 处长安地标、税关、监牢与庙会。8 处「名胜大盘」地价更高，买地后可连续升级，最高为 4 级「名楼」。</li>
+          <li>过路费 = 基础租金 × 等级倍率（1 / 3 / 7 / 14）；同一街坊集齐四处地标，该坊租金翻倍。</li>
           <li>现银不足时自动按五成估值变卖地产；仍不足则破产。最后一位未破产者获胜；第 {MAX_ROUNDS} 轮结束按现银与地产估值结算。</li>
-          <li>庙会抽 23 张事件卡：名城赏银、随喜、捐输、免费升级、回到驿站，另有财神、衰神、幸运星三种携带状态，以及会毁坏随机名城建筑的随机天灾。人物可自由选择，玩家 1 位 + 电脑 3 位。</li>
+          <li>庙会抽 23 张事件卡：长安城赏银、随喜、捐输、免费升级、回到驿站，另有财神、衰神、幸运星三种携带状态，以及会毁坏随机街坊建筑的随机天灾。人物可自由选择，玩家 1 位 + 电脑 3 位。</li>
         </ul>
       </section>
     </ModalShell>
@@ -258,7 +258,7 @@ export function CardDialog({
         </div>
       )}
       <div className="dw-card-dialog__body">
-        <p className="dw-eyebrow">名城事件 · {card.cityName}</p>
+          <p className="dw-eyebrow">城坊事件 · {card.cityName}</p>
         <h2 id="dw-card-title">{card.title}</h2>
         <p className="dw-card-dialog__text">{card.text}</p>
         <p className="dw-card-dialog__result">{card.result}</p>
@@ -355,8 +355,8 @@ export function CityInfoModal({
     <ModalShell id="dw-city-info-title" className="dw-modal__card--city" testId="city-info-modal">
       <div className="dw-modal__head">
         <div>
-          <p className="dw-eyebrow">名城全图</p>
-          <h2 id="dw-city-info-title">城市与地标</h2>
+          <p className="dw-eyebrow">长安全图</p>
+          <h2 id="dw-city-info-title">长安与地标</h2>
         </div>
         <button
           type="button"

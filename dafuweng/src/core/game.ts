@@ -7,8 +7,10 @@ import {
   type CharacterId,
 } from "../characters";
 import {
-  CITIES,
+  ACTIVE_CITY,
+  ACTIVE_CITY_ID,
   CITY_BY_ID,
+  WARD_BY_ID,
   type CityId,
   MAX_LEVEL,
   MAX_ROUNDS,
@@ -20,7 +22,7 @@ import {
   TILE_COUNT,
   ownedCount,
   ownedCountInCity,
-  cityOwnedGroup,
+  wardOwnedGroup,
   netWorth,
   propertyInvested,
   rentForTile,
@@ -131,7 +133,7 @@ export function createGame(options: CreateGameOptions = {}): GameState {
   }));
 
   const state: GameState = {
-    version: 1,
+    version: 2,
     seed,
     rngState: shuffledDeck.state || 0x9e3779b9,
     difficulty: options.difficulty ?? "normal",
@@ -592,19 +594,19 @@ function applyEventCard(state: GameState, card: EventCard): EventOutcome {
     };
   }
   if (effect.kind === "disaster") {
-    const candidates = CITIES.filter((city) =>
-      city.landmarks.some((landmark) => state.ownership[String(landmark.tile)]),
+    const candidates = ACTIVE_CITY.wards.filter((ward) =>
+      ward.landmarks.some((landmark) => state.ownership[String(landmark.tile)]),
     );
     if (candidates.length === 0) {
-      return { result: "天灾掠过空城，暂无建筑可毁", ...noCity };
+      return { result: "天灾掠过空坊，暂无建筑可毁", ...noCity };
     }
     const roll = nextRandom(state.rngState);
     state.rngState = roll.state;
-    const city = candidates[Math.min(candidates.length - 1, Math.floor(roll.value * candidates.length))];
+    const ward = candidates[Math.min(candidates.length - 1, Math.floor(roll.value * candidates.length))];
     let lowered = 0;
     let destroyed = 0;
     let protectedCount = 0;
-    for (const landmark of city.landmarks) {
+    for (const landmark of ward.landmarks) {
       const property = state.ownership[String(landmark.tile)];
       if (!property) continue;
       const owner = state.players[property.owner];
@@ -624,8 +626,8 @@ function applyEventCard(state: GameState, card: EventCard): EventOutcome {
     const parts = [`${lowered} 处降级`, `${destroyed} 处化为废墟`];
     if (protectedCount > 0) parts.push(`${protectedCount} 处受幸运星庇护`);
     return {
-      result: `${city.name}遭${card.title}：${parts.join("，")}`,
-      cityId: city.id,
+      result: `${ward.name}遭${card.title}：${parts.join("，")}`,
+      cityId: ACTIVE_CITY_ID,
     };
   }
   return { result: "平安无事", ...noCity };
@@ -690,8 +692,9 @@ export function buyProperty(state: GameState): GameState {
     "money",
     "buy",
   );
-  if (cityOwnedGroup(next.ownership, cityId, next.current)) {
-    appendLog(next, `${player.name}集齐${CITY_BY_ID[cityId].name}三处地标，该城租金翻倍！`, "good");
+  const ward = tile.wardId ? WARD_BY_ID[tile.wardId] : null;
+  if (ward && wardOwnedGroup(next.ownership, ward.id, next.current)) {
+    appendLog(next, `${player.name}集齐${ward.name}四处地标，该坊租金翻倍！`, "good");
   }
   const upgradeCost = upgradeCostFor(tile.index, 1);
   if (player.cash >= upgradeCost && MAX_LEVEL > 1) {

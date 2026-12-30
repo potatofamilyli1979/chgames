@@ -5,8 +5,8 @@
  * 覆盖：
  * - 大厅六张卡与「大富翁 → /dafuweng/」入口，围棋/五子棋仍为占位；
  * - 角色选择 15 人、选择角色、开始对局；
- * - 45° 等距棋盘（Canvas + 镜头全图/跟随）、四家信息、城市卡片与操作栏；
- * - 掷骰走子、买地、升级、收租、事件卡、随机天灾、结束一局；
+ * - 长安 48 格、十一坊、45° 等距棋盘（Canvas + 镜头全图/跟随）、四家信息、街坊卡片与操作栏；
+ * - 掷骰走子、买地、升级、收租、事件卡、按街坊结算的随机天灾、结束一局；
  * - 未完成对局刷新后「继续上一局」恢复；
  * - 9 个目标视口的布局检查：无横向溢出、无主要区域重叠、按钮可见；
  * - 每局只请求上场 4 位角色的 32 张 8 方向精灵表，不加载其余 11 人；
@@ -22,7 +22,7 @@ import { resolve } from "node:path";
 const CDP_URL = process.env.CDP_URL ?? "http://127.0.0.1:9222";
 const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:8095/";
 const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR;
-const SAVED_GAME_KEY = "dafuweng:saved-game:v1";
+const SAVED_GAME_KEY = "dafuweng:saved-game:v2";
 const APP_URL = new URL("dafuweng/", BASE_URL).href;
 const VIEWPORTS = [
   [1280, 800],
@@ -38,20 +38,20 @@ const VIEWPORTS = [
 const EVENT_IDS = [
   "changan-silk",
   "changan-exam",
-  "luoyang-peony",
-  "luoyang-grotto",
-  "yanjing-gongyuan",
-  "yanjing-relay",
-  "bianliang-qingming",
-  "bianliang-curfew",
-  "linan-xihu",
-  "linan-lingyin",
-  "jinguan-shujin",
-  "jinguan-weir",
-  "dali-sanyue",
-  "dali-tea",
-  "luoxie-shoton",
-  "luoxie-kora",
+  "changan-qujiang",
+  "changan-daming",
+  "changan-xingyuan",
+  "changan-relay",
+  "changan-dongshi",
+  "changan-curfew",
+  "changan-liuyin",
+  "changan-bell",
+  "changan-westmarket",
+  "changan-canal",
+  "changan-lantern",
+  "changan-tea",
+  "changan-nuoxi",
+  "changan-kora",
   "god-caishen",
   "god-shuaishen",
   "god-lucky",
@@ -521,6 +521,9 @@ async function main() {
   await sleep(650);
   const gameSetup = await readSavedGame(client);
   assert(Array.isArray(gameSetup.players) && gameSetup.players.length === 4, "开局保存四家状态");
+  assert(gameSetup.version === 2, "新棋盘的存档版本为 v2");
+  const wardCount = await client.eval("document.querySelectorAll('.dw-city-index__item').length");
+  assert(wardCount === 11, `长安十一坊名录完整（实际 ${wardCount}）`);
   const activeCharacters = new Set(gameSetup.players.map((player) => player.characterId));
   assert(activeCharacters.has("wusong") && activeCharacters.size === 4, "本局上场角色含武松且共 4 人");
 
@@ -555,20 +558,20 @@ async function main() {
   await click(client, '[data-action="roll-dice"]');
   await waitForEnabled(client, '[data-action="buy"]');
   const boughtState = await readSavedGame(client);
-  assert(boughtState.phase === "await-buy" && boughtState.pendingTile === 3, "掷出 1+2 后停在可购买的大唐西市");
+  assert(boughtState.phase === "await-buy" && boughtState.pendingTile === 3, "掷出 1+2 后停在可购买的曲江池");
   await click(client, '[data-action="buy"]');
   await waitForEnabled(client, '[data-action="upgrade"]');
   const afterBuy = await readSavedGame(client);
   assert(
-    afterBuy.ownership["3"]?.owner === 0 && afterBuy.ownership["3"]?.level === 1 && afterBuy.players[0].cash === 28720,
-    "买地扣 1,280 两并取得大唐西市",
+    afterBuy.ownership["3"]?.owner === 0 && afterBuy.ownership["3"]?.level === 1 && afterBuy.players[0].cash === 28910,
+    "买地扣 1,090 两并取得曲江池",
   );
   await click(client, '[data-action="upgrade"]');
   await waitForEnabled(client, '[data-action="end-turn"]');
   const afterUpgrade = await readSavedGame(client);
   assert(
-    afterUpgrade.ownership["3"]?.level === 2 && afterUpgrade.players[0].cash === 27950,
-    "升级扣 770 两并将大唐西市升至 2 级",
+    afterUpgrade.ownership["3"]?.level === 2 && afterUpgrade.players[0].cash === 28260,
+    "升级扣 650 两并将曲江池升至 2 级",
   );
   if (SCREENSHOT_DIR) await screenshot(client, "bought-upgraded");
 
@@ -581,8 +584,8 @@ async function main() {
   await waitForEnabled(client, '[data-action="end-turn"]');
   const rentState = await readSavedGame(client);
   assert(
-    rentState.players[0].cash === 29490 && rentState.players[1].cash === 30510,
-    "落在大唐西市向武松缴纳 510 两过路费",
+    rentState.players[0].cash === 29560 && rentState.players[1].cash === 30440,
+    "落在曲江池向武松缴纳 440 两过路费",
   );
   assert(rentState.log.some((entry) => entry.text.includes("过路费")), "对局记录写入过路费");
 
@@ -590,25 +593,25 @@ async function main() {
   await injectAndResume(
     client,
     `state.rngState = 1;
-     state.players[0].position = 19;
+     state.players[0].position = 37;
      state.eventDeck = ["changan-silk"];
      state.eventDiscard = ${JSON.stringify(EVENT_IDS)}.filter((id) => id !== "changan-silk");`,
   );
   await click(client, '[data-action="roll-dice"]');
   await waitFor(client, '[data-testid="card-dialog"]');
   const cardTitle = await client.eval("document.querySelector('#dw-card-title')?.textContent");
-  assert(cardTitle === "丝路驼铃", `庙会抽到名城事件卡「${cardTitle}」`);
+  assert(cardTitle === "丝路驼铃", `庙会抽到城坊事件卡「${cardTitle}」`);
   await click(client, '[data-action="dismiss-card-modal"]');
   await waitForEnabled(client, '[data-action="end-turn"]');
   const eventState = await readSavedGame(client);
   assert(eventState.players[0].cash === 31800, "丝路驼铃事件增加 1,800 两");
   assert(eventState.pendingCard === null, "收下事件卡后弹窗关闭");
 
-  // 随机天灾：随机毁坏有建筑的名城
+  // 随机天灾：随机毁坏有建筑的街坊
   await injectAndResume(
     client,
     `state.rngState = 1;
-     state.players[0].position = 19;
+     state.players[0].position = 37;
      state.ownership["1"] = { owner: 0, level: 2 };
      state.ownership["2"] = { owner: 2, level: 1 };
      state.eventDeck = ["disaster-fire"];
@@ -623,7 +626,7 @@ async function main() {
   const disasterState = await readSavedGame(client);
   assert(
     disasterState.ownership["1"]?.level === 1 && disasterState.ownership["2"] === undefined,
-    "长安天灾：一处降级、一处化为废墟",
+    "曲江坊天灾：一处降级、一处化为废墟",
   );
 
   // 结束一局

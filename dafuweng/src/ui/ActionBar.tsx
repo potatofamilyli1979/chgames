@@ -60,7 +60,7 @@ export function ActionBar({
   } else if (!humanTurn) {
     hint = aiPhaseText(state);
   } else if (state.phase === "await-roll") {
-    hint = "掷两颗骰子，沿外环逐格前进。";
+    hint = "掷两颗骰子，沿长安四十八格棋盘逐格前进。";
   } else if (state.phase === "await-buy" && tile) {
     hint = `是否花 ${formatMoney(tile.price ?? 0)} 两买下${tile.name}？`;
   } else if (state.phase === "await-upgrade" && tile && property) {

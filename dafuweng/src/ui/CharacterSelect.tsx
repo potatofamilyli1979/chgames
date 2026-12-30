@@ -66,10 +66,10 @@ export function CharacterSelect({
 
       <main className="dw-pick__main">
         <section className="dw-pick__intro">
-          <p className="dw-eyebrow">水浒四杰 · 八城争富</p>
+          <p className="dw-eyebrow">水浒四杰 · 长安争富</p>
           <h1>富甲天下</h1>
           <p className="dw-pick__lead">
-            选一位水浒人物上场，与三位电脑对手沿八座中华名城掷骰行棋。买地、升级、收租、抽事件卡，
+            选一位水浒人物上场，与三位电脑对手沿长安城四十八格掷骰行棋。买地、升级、收租、抽事件卡，
             在破产与结算之间成为最后的富翁。
           </p>
           {savedGame && (

@@ -1,9 +1,9 @@
 import {
   MAX_ROUNDS,
   ownedCount,
-  ownedCountInCity,
-  cityOwnedGroup,
+  ownedCountInWard,
   upgradeCostFor,
+  wardOwnedGroup,
 } from "../core/board";
 import { TILE_BY_INDEX } from "../core/board";
 import {
@@ -19,32 +19,32 @@ import {
 import type { GameState } from "../core/types";
 
 /**
- * 三档电脑的置地策略：现金余量（买后还剩多少）与是否即将集齐一城是主要变量。
+ * 三档电脑的置地策略：现金余量（买后还剩多少）与是否即将集齐一坊是主要变量。
  * 所有判断都从 GameState 推导，不读取外部时钟或随机数，便于重复模拟。
  */
 export function aiShouldBuy(state: GameState): boolean {
   if (!canBuyTile(state) || state.pendingTile === null) return false;
   const tile = TILE_BY_INDEX[state.pendingTile];
-  if (!tile?.cityId || !tile.price) return false;
+  if (!tile?.wardId || !tile.price) return false;
   const player = state.players[state.current];
   const cushion = player.cash - tile.price;
-  const ownedInCity = ownedCountInCity(state.ownership, tile.cityId, player.seat);
-  const completesCity = ownedInCity === 2;
-  const groupOwned = cityOwnedGroup(state.ownership, tile.cityId, player.seat);
+  const ownedInWard = ownedCountInWard(state.ownership, tile.wardId, player.seat);
+  const completesWard = ownedInWard === 3;
+  const groupOwned = wardOwnedGroup(state.ownership, tile.wardId, player.seat);
   const lateGame = state.round >= MAX_ROUNDS - 5;
 
   if (state.difficulty === "easy") {
-    if (completesCity) return cushion >= 1_800;
+    if (completesWard) return cushion >= 1_800;
     if (lateGame) return cushion >= 15_000;
     return cushion >= 5_500;
   }
   if (state.difficulty === "normal") {
-    if (completesCity) return cushion >= 1_000;
+    if (completesWard) return cushion >= 1_000;
     if (lateGame) return cushion >= 8_000;
     return cushion >= 3_000;
   }
-  // 困难：优先补齐城市，仍保留一部分过路费与升级现金。
-  if (completesCity) return cushion >= 400;
+  // 困难：优先补齐街坊，仍保留一部分过路费与升级现金。
+  if (completesWard) return cushion >= 400;
   if (groupOwned) return cushion >= 2_000;
   if (lateGame) return cushion >= 4_000;
   return cushion >= 1_600;
@@ -54,12 +54,12 @@ export function aiShouldUpgrade(state: GameState): boolean {
   if (!canUpgradeTile(state) || state.pendingTile === null) return false;
   const tile = TILE_BY_INDEX[state.pendingTile];
   const property = state.ownership[String(state.pendingTile)];
-  if (!tile?.cityId || !property) return false;
+  if (!tile?.wardId || !property) return false;
   const player = state.players[state.current];
   const cost = upgradeCostFor(state.pendingTile, property.level);
   const cushion = player.cash - cost;
-  const groupOwned = cityOwnedGroup(state.ownership, tile.cityId, player.seat);
-  const cityCount = ownedCountInCity(state.ownership, tile.cityId, player.seat);
+  const groupOwned = wardOwnedGroup(state.ownership, tile.wardId, player.seat);
+  const wardCount = ownedCountInWard(state.ownership, tile.wardId, player.seat);
   const totalOwned = ownedCount(state.ownership, player.seat);
   const lateGame = state.round >= MAX_ROUNDS - 3;
 
@@ -69,12 +69,12 @@ export function aiShouldUpgrade(state: GameState): boolean {
   }
   if (state.difficulty === "normal") {
     if (groupOwned) return cushion >= 3_000;
-    if (cityCount >= 2 && cushion >= 4_200) return true;
+    if (wardCount >= 2 && cushion >= 4_200) return true;
     if (lateGame && cushion >= 2_000) return true;
     return cushion >= 5_500;
   }
   if (groupOwned) return cushion >= 1_800;
-  if (cityCount >= 2) return cushion >= 2_200;
+  if (wardCount >= 2) return cushion >= 2_200;
   if (lateGame) return cushion >= 1_000;
   return cushion >= 3_000 && totalOwned > 0;
 }

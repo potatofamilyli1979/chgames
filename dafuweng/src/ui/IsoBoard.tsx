@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { CITIES, TILE_BY_INDEX } from "../core/board";
+import { PLAYABLE_CITIES, TILE_BY_INDEX, WARD_BY_ID } from "../core/board";
 import type { Direction, GameState, Seat } from "../core/types";
 import { activeFocusPoint, clampZoom, defaultLocalZoom, drawIsoScene, fitCamera, tileAtScreen, type IsoCamera, type TokenVisual } from "./isoRenderer";
 import { Dice } from "./Dice";
@@ -99,7 +99,7 @@ export function IsoBoard({
         loadImage(spriteCache, `${id}-${direction}`, spriteUrl(id, direction), onLoad);
       }
     }
-    for (const city of CITIES) {
+    for (const city of PLAYABLE_CITIES) {
       loadImage(buildingCache, city.id, assetUrl(`buildings/${city.id}.webp`), onLoad);
     }
     return () => {
@@ -236,7 +236,7 @@ export function IsoBoard({
         ref={canvasRef}
         className={`dw-iso__canvas dw-iso__canvas--${mode}`}
         role="application"
-        aria-label="45 度等距名城棋盘，拖动可查看，点击方格查看城市信息"
+        aria-label="45 度等距长安棋盘，拖动可查看，点击方格查看街坊信息"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -247,7 +247,11 @@ export function IsoBoard({
           {inspected ? (
             <>
               <strong>{inspected.name}</strong>
-              <span>{inspected.kind === "property" && inspected.cityId ? CITIES.find((city) => city.id === inspected.cityId)?.name : "四角节点"}</span>
+              <span>
+                {inspected.kind === "property" && inspected.wardId
+                  ? (WARD_BY_ID[inspected.wardId]?.name ?? "长安")
+                  : "四角节点"}
+              </span>
             </>
           ) : (
             <span>第 {state.round} 轮</span>
@@ -304,7 +308,7 @@ export function IsoBoard({
           </button>
         </div>
       </div>
-      <p className="dw-iso__hint">拖动查看 · 点击方格查看城市</p>
+      <p className="dw-iso__hint">拖动查看 · 点击方格查看街坊</p>
     </div>
   );
 }

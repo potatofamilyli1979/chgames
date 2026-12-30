@@ -1,6 +1,7 @@
 import {
-  CITY_BY_ID,
   TILE_BY_INDEX,
+  WARD_BY_ID,
+  type BuildingType,
   type TileDef,
 } from "../core/board";
 import {
@@ -80,28 +81,35 @@ const TOKEN_CLUSTER: Array<Array<{ x: number; y: number }>> = [
 
 // 不规则的岛岸，按格子坐标给出；渲染时投影成等距多边形。
 const ISLAND_GRID: readonly [number, number][] = [
-  [0, -4],
-  [8, -4],
-  [12, -1],
-  [12, 5],
-  [9, 8],
-  [1, 8],
-  [-4, 5],
-  [-4, 1],
+  [-4, -5],
+  [13, -5],
+  [17, 0],
+  [17, 9],
+  [13, 13],
+  [-1, 13],
+  [-6, 8],
+  [-6, 1],
 ];
 
 const ISLAND_WORLD = ISLAND_GRID.map(([x, y]) => worldFromGrid(x, y));
 const ISLAND_BORDER: readonly [number, number][] = [
-  [1.4, 1.4],
-  [5.6, -2.6],
-  [9.4, -2.6],
-  [10.8, -0.6],
-  [10.8, 3.8],
-  [8.8, 6.2],
-  [2.1, 6.2],
-  [-2.2, 4.1],
-  [-2.2, 2.1],
+  [-1, -3],
+  [11, -3],
+  [14, 0],
+  [14, 7],
+  [11, 10],
+  [1, 10],
+  [-3, 7],
+  [-3, 2],
 ];
+
+const BUILDING_TYPE_ORDER: Record<BuildingType, number> = {
+  house: 0,
+  shop: 1,
+  tower: 2,
+  temple: 3,
+  major: 4,
+};
 const BORDER_WORLD = ISLAND_BORDER.map(([x, y]) => worldFromGrid(x, y));
 
 export function worldFromGrid(x: number, y: number): { x: number; y: number } {
@@ -273,14 +281,14 @@ function drawTileGround(
   ctx.lineWidth = isCurrent ? 2.6 : 1.2;
   ctx.stroke();
 
-  // 城市色带
-  if (tile.cityId) {
-    const city = CITY_BY_ID[tile.cityId];
+  // 街坊色带
+  if (tile.wardId) {
+    const ward = WARD_BY_ID[tile.wardId];
     ctx.beginPath();
     ctx.moveTo(world.x - HALF_W * 0.78, world.y + HALF_H * 0.91);
     ctx.lineTo(world.x, world.y + HALF_H + ISO_TILE_DEPTH - 2);
     ctx.lineTo(world.x + HALF_W * 0.78, world.y + HALF_H * 0.91);
-    ctx.strokeStyle = alpha(city.color, 0.9);
+    ctx.strokeStyle = alpha(ward?.color ?? "#c64b39", 0.9);
     ctx.lineWidth = 3;
     ctx.stroke();
   }
@@ -466,11 +474,12 @@ function drawSign(
     drawPlaque(ctx, center.x, center.y + 18, 42, 38, style.bg, style.edge, tile.glyph, "#fff2cf", 22);
     return;
   }
-  const city = CITY_BY_ID[tile.cityId];
+  const ward = tile.wardId ? WARD_BY_ID[tile.wardId] : null;
+  const edgeColor = ward?.color ?? "#c64b39";
   const center = tileWorld(tile.index);
   const fill = property ? seatColor(property.owner) : "#f0dfbb";
-  const edge = property ? "#f2d798" : city.color;
-  const glyphColor = property ? "#fff7e2" : mix(city.color, "#2a1610", 0.35);
+  const edge = property ? "#f2d798" : edgeColor;
+  const glyphColor = property ? "#fff7e2" : mix(edgeColor, "#2a1610", 0.35);
   drawPlaque(
     ctx,
     center.x,
@@ -553,9 +562,7 @@ function drawBuilding(
 ): void {
   if (!image || !image.complete || level <= 0 || !tile.cityId) return;
   const center = tileWorld(tile.index);
-  const city = CITY_BY_ID[tile.cityId];
-  const index = city.landmarks.findIndex((landmark) => landmark.id === tile.landmarkId);
-  const frame = index * 4 + (level - 1);
+  const frame = (BUILDING_TYPE_ORDER[tile.buildingType ?? "house"] ?? 0) * 4 + (level - 1);
   const scale = major ? 1.12 : 1;
   const width = ISO_BUILDING_FRAME_W * scale;
   const height = ISO_BUILDING_FRAME_H * scale;
@@ -666,8 +673,8 @@ export function drawIsoScene(
     let fill = "#b28c55";
     if (tile.kind === "property" && tile.cityId) {
       const property = state.ownership[String(tile.index)];
-      const city = CITY_BY_ID[tile.cityId];
-      const base = mix(city.color, "#efdfba", property ? 0.7 : 0.78);
+      const ward = tile.wardId ? WARD_BY_ID[tile.wardId] : null;
+      const base = mix(ward?.color ?? "#c64b39", "#efdfba", property ? 0.7 : 0.78);
       fill = property ? mix(base, seatColor(property.owner), 0.16) : base;
     } else if (tile.kind === "jail") {
       fill = "#59615d";
@@ -738,9 +745,7 @@ export function drawIsoScene(
     if (!tile) continue;
     const center = tileWorld(tile.index);
     const property = state.ownership[String(tile.index)];
-    const isMajor =
-      tile.kind === "property" &&
-      Boolean(CITY_BY_ID[tile.cityId!]?.landmarks.find((item) => item.id === tile.landmarkId)?.major);
+    const isMajor = tile.kind === "property" && Boolean(tile.major);
     if (tile.kind === "property" && (property || isMajor)) {
       const cityId = tile.cityId!;
       objects.push({

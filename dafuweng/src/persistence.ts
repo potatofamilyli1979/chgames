@@ -22,7 +22,7 @@ import type {
 } from "./core/types";
 import { isDifficulty } from "./settings";
 
-export const SAVED_GAME_KEY = "dafuweng:saved-game:v1";
+export const SAVED_GAME_KEY = "dafuweng:saved-game:v2";
 
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -201,7 +201,7 @@ function sameEventSet(deck: string[], discard: string[]): boolean {
 
 export function isGameState(value: unknown): value is GameState {
   if (!isRecord(value)) return false;
-  if (value.version !== 1) return false;
+  if (value.version !== 2) return false;
   if (!isInteger(value.seed) || value.seed < 1) return false;
   if (!isFiniteNumber(value.rngState)) return false;
   if (!isDifficulty(value.difficulty)) return false;

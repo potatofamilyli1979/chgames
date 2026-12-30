@@ -90,11 +90,12 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).not.toContain("scaleX(-1)");
   });
 
-  it("地图是固定不规则设计：有转折、有 8 处 2×2 名胜大盘", () => {
+  it("长安 48 格地图是固定不规则设计：有转折、有 8 处 2×2 名胜大盘", () => {
     expect(map).toContain("MAP_CELLS");
     expect(map).toContain("MAJOR_ZONES");
-    expect(map).toContain("固定的一张不规则名城地图");
+    expect(map).toContain("长安城的固定 48 格棋盘");
     expect(map).toContain("2×2");
+    expect(map).toContain("14×10 外廓");
     expect((map.match(/^\s+\d+: \[/gm) ?? []).length).toBe(8);
     expect(isoBoard).toContain("activeFocusPoint");
     expect(isoBoard).toContain('data-action="fit"');
@@ -123,7 +124,7 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(ai).toContain("aiStep");
     expect(app).toContain("aiStep");
     expect(app).toContain("useLayoutEffect");
-    expect(persistence).toContain("dafuweng:saved-game:v1");
+    expect(persistence).toContain("dafuweng:saved-game:v2");
     expect(events).toContain("EVENT_CARDS");
     expect(events).toContain("god");
     expect(events).toContain("disaster");
@@ -215,6 +216,13 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(readdirSync(resolve(process.cwd(), "public/avatars/characters"))).toHaveLength(15);
     expect(readdirSync(resolve(process.cwd(), "public/sprites"))).toHaveLength(120);
     expect(readdirSync(resolve(process.cwd(), "public/buildings"))).toHaveLength(8);
+    for (const file of readdirSync(resolve(process.cwd(), "public/buildings"))) {
+      expect(file.endsWith(".webp")).toBe(true);
+      const buffer = readFileSync(resolve(process.cwd(), "public/buildings", file));
+      // 5 类 × 4 级 = 20 帧，单帧 192×224。
+      expect(buffer.readUIntLE(24, 3) + 1).toBe(192 * 20);
+      expect(buffer.readUIntLE(27, 3) + 1).toBe(224);
+    }
     expect(readdirSync(resolve(process.cwd(), "public/voice/intro"))).toHaveLength(15);
     expect(readdirSync(resolve(process.cwd(), "public/sprites")).every((file) => file.endsWith(".webp"))).toBe(true);
   });

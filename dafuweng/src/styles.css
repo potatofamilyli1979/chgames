@@ -2116,6 +2116,18 @@ img {
   color: var(--ink-soft);
 }
 
+.dw-landmark-row__major {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px solid rgba(240, 208, 138, 0.34);
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: 8px;
+  font-style: normal;
+  vertical-align: 1px;
+}
+
 .dw-landmark-row__owner {
   color: var(--muted);
   font-size: 9px;

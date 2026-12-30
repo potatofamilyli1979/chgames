@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""生成 8 座名城 × 3 处地标 × 4 个建筑等级 的等距建筑精灵表。
+"""生成 8 座名城 × 5 类建筑 × 4 个建筑等级 的等距建筑精灵表。
 
 每座城市输出 public/buildings/<cityId>.webp：
-  横向 12 帧 = 3 处地标 × 4 级（初置/修缮/楼阁/名楼），单帧 192×224，透明背景。
-地标按建筑类型（塔、殿、关、市、园、水、崖）生成不同形态，等级越高体量越大、
-屋宇层数越多、装饰越完整；未售出（0 级）由棋盘运行时画木牌，不走本图。
+  横向 20 帧 = 5 类建筑（民居/商铺/楼阁/寺观/名胜）× 4 级
+  （初置/修缮/楼阁/名楼），单帧 192×224，透明背景。
+同一座城市的全部 44 处地标复用这 5 类外观；等级越高体量越大、屋宇层数越多、
+装饰越完整；未售出（0 级）由棋盘运行时画木牌，不走本图。
 
 用法：python3 scripts/generate-buildings.py
 依赖：rsvg-convert、Pillow。
@@ -20,7 +21,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "public" / "buildings"
 FRAME_W, FRAME_H = 192, 224
-FRAMES_PER_CITY = 12
+FRAMES_PER_CITY = 20
 INK = "#2b1912"
 
 CITY_STYLES = {
@@ -34,17 +35,14 @@ CITY_STYLES = {
     "luoxie": dict(city="逻些", roof="#76609b", roof2="#594678", wall="#e7d6b5", trim="#d9b46a", tree="#557253", water="#3d6f7f", stone="#ac9f90", accent="#624e87"),
 }
 
-# 三处地标各自的建筑类型。
-LANDMARK_STYLES = {
-    "changan": ["tower", "gate", "market"],
-    "luoyang": ["cliff", "gate", "garden"],
-    "yanjing": ["hall", "gate", "garden"],
-    "bianliang": ["water", "hall", "gate"],
-    "linan": ["water", "tower", "market"],
-    "jinguan": ["water", "cliff", "market"],
-    "dali": ["water", "tower", "market"],
-    "luoxie": ["hall", "hall", "market"],
-}
+# 每城 5 类建筑的占位形态；最终美术可按同一顺序替换这 20 帧。
+BUILDING_TYPES = [
+    ("house", "hall"),
+    ("shop", "market"),
+    ("tower", "tower"),
+    ("temple", "gate"),
+    ("major", "garden"),
+]
 
 
 def lighten(color: str, amount: float) -> str:
@@ -452,9 +450,9 @@ def frame_svg(archetype: str, level: int, palette: dict) -> str:
 def city_sheet_svg(city_id: str) -> str:
     palette = CITY_STYLES[city_id]
     frames: list[str] = []
-    for landmark_index, archetype in enumerate(LANDMARK_STYLES[city_id]):
+    for type_index, (_building_type, archetype) in enumerate(BUILDING_TYPES):
         for level in range(1, 5):
-            frame_index = landmark_index * 4 + (level - 1)
+            frame_index = type_index * 4 + (level - 1)
             frames.append(
                 f'<g transform="translate({frame_index * FRAME_W} 0)">'
                 f"{frame_svg(archetype, level, palette)}</g>"
