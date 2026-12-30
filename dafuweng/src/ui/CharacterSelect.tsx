@@ -70,7 +70,7 @@ export function CharacterSelect({
           <h1>富甲天下</h1>
           <p className="dw-pick__lead">
             选一位水浒人物上场，与三位电脑对手沿长安城四十八格掷骰行棋。买地、升级、收租、抽事件卡，
-            在破产与结算之间成为最后的富翁。
+            直到对手全部破产，成为最后的富翁。
           </p>
           {savedGame && (
             <button

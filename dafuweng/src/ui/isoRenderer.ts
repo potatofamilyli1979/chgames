@@ -7,8 +7,10 @@ import {
 import {
   MAP_CELLS,
   MAJOR_ZONES,
+  SITE_CELLS,
   majorZone,
   mapGridBounds,
+  siteMapPosition,
   tileMapPosition,
 } from "../core/map";
 import { GOD_GLYPHS, GOD_COLORS, activeGods } from "../core/gods";
@@ -121,6 +123,11 @@ export function tileWorld(tile: number): { x: number; y: number } {
   return worldFromGrid(x, y);
 }
 
+export function siteWorld(tile: number): { x: number; y: number } {
+  const { x, y } = siteMapPosition(tile);
+  return worldFromGrid(x, y);
+}
+
 export function gridWorldTile(x: number, y: number): { x: number; y: number } {
   return worldFromGrid(x, y);
 }
@@ -152,6 +159,11 @@ export function worldToScreen(
 }
 
 export function tileAtWorld(wx: number, wy: number): number | null {
+  for (const cell of SITE_CELLS) {
+    const center = worldFromGrid(cell.x, cell.y);
+    const manhattan = Math.abs(wx - center.x) / HALF_W + Math.abs(wy - center.y) / HALF_H;
+    if (manhattan <= 1) return cell.tile;
+  }
   for (const cell of MAP_CELLS) {
     const center = worldFromGrid(cell.x, cell.y);
     const manhattan = Math.abs(wx - center.x) / HALF_W + Math.abs(wy - center.y) / HALF_H;
@@ -241,13 +253,74 @@ function tileDiamond(ctx: CanvasRenderingContext2D, x: number, y: number): void 
   diamondPath(ctx, x, y, ISO_TILE_W, ISO_TILE_H);
 }
 
-function drawTileGround(
+function drawRoad(ctx: CanvasRenderingContext2D): void {
+  const centers = MAP_CELLS.map((cell) => tileWorld(cell.tile));
+  const trace = (): void => {
+    ctx.beginPath();
+    centers.forEach((point, index) => {
+      if (index === 0) ctx.moveTo(point.x, point.y);
+      else ctx.lineTo(point.x, point.y);
+    });
+    ctx.closePath();
+  };
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.save();
+  ctx.translate(0, 13);
+  trace();
+  ctx.strokeStyle = "rgba(3, 8, 8, 0.34)";
+  ctx.lineWidth = 110;
+  ctx.stroke();
+  ctx.restore();
+  trace();
+  ctx.strokeStyle = "#392b20";
+  ctx.lineWidth = 96;
+  ctx.stroke();
+  trace();
+  ctx.strokeStyle = "#8b7b61";
+  ctx.lineWidth = 78;
+  ctx.stroke();
+  trace();
+  ctx.strokeStyle = "rgba(54, 43, 31, 0.28)";
+  ctx.lineWidth = 62;
+  ctx.stroke();
+  ctx.setLineDash([15, 19]);
+  trace();
+  ctx.strokeStyle = "rgba(246, 229, 189, 0.34)";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // 道路节点：给每个行走格一个石质驿站标记，方便对应到路边地块。
+  for (const cell of MAP_CELLS) {
+    const tile = TILE_BY_INDEX[cell.tile];
+    if (!tile) continue;
+    const center = tileWorld(cell.tile);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, 19, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(86, 73, 54, 0.92)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(238, 213, 158, 0.42)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = "#dfcda2";
+    ctx.font = '600 13px "Noto Serif CJK SC", "Songti SC", "STSong", serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(tile.glyph, center.x, center.y + 1);
+    ctx.restore();
+  }
+}
+
+function drawSiteGround(
   ctx: CanvasRenderingContext2D,
   tile: TileDef,
   fill: string,
-  isCurrent: boolean,
 ): void {
-  const world = tileWorld(tile.index);
+  const world = siteWorld(tile.index);
   const top = fill;
   const left = mix(fill, "#14110c", 0.48);
   const right = mix(fill, "#14110c", 0.32);
@@ -277,8 +350,8 @@ function drawTileGround(
   tileDiamond(ctx, world.x, world.y);
   ctx.fillStyle = top;
   ctx.fill();
-  ctx.strokeStyle = isCurrent ? "rgba(247, 218, 151, 0.95)" : "rgba(81, 51, 29, 0.68)";
-  ctx.lineWidth = isCurrent ? 2.6 : 1.2;
+  ctx.strokeStyle = "rgba(81, 51, 29, 0.68)";
+  ctx.lineWidth = 1.2;
   ctx.stroke();
 
   // 街坊色带
@@ -409,17 +482,6 @@ function drawZone(ctx: CanvasRenderingContext2D, tile: number): void {
   ctx.fill();
   ctx.restore();
 
-  // 一条通向地标的小石径
-  ctx.save();
-  ctx.strokeStyle = "rgba(229, 207, 164, 0.38)";
-  ctx.lineWidth = 9;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  const pathCenter = tileWorld(tile);
-  ctx.moveTo(center.x, center.y + 26);
-  ctx.quadraticCurveTo(pathCenter.x, pathCenter.y + 10, pathCenter.x, pathCenter.y + 10);
-  ctx.stroke();
-  ctx.restore();
 }
 
 function drawTree(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
@@ -462,7 +524,7 @@ function drawSign(
 ): void {
   if (!tile.cityId) {
     // 四角：深色牌 + 金边
-    const center = tileWorld(tile.index);
+    const center = siteWorld(tile.index);
     const style =
       tile.kind === "jail"
         ? { bg: "#29343b", edge: "#a7b7c1" }
@@ -476,7 +538,7 @@ function drawSign(
   }
   const ward = tile.wardId ? WARD_BY_ID[tile.wardId] : null;
   const edgeColor = ward?.color ?? "#c64b39";
-  const center = tileWorld(tile.index);
+  const center = siteWorld(tile.index);
   const fill = property ? seatColor(property.owner) : "#f0dfbb";
   const edge = property ? "#f2d798" : edgeColor;
   const glyphColor = property ? "#fff7e2" : mix(edgeColor, "#2a1610", 0.35);
@@ -561,7 +623,7 @@ function drawBuilding(
   major: boolean,
 ): void {
   if (!image || !image.complete || level <= 0 || !tile.cityId) return;
-  const center = tileWorld(tile.index);
+  const center = siteWorld(tile.index);
   const frame = (BUILDING_TYPE_ORDER[tile.buildingType ?? "house"] ?? 0) * 4 + (level - 1);
   const scale = major ? 1.12 : 1;
   const width = ISO_BUILDING_FRAME_W * scale;
@@ -666,8 +728,11 @@ export function drawIsoScene(
     drawZone(ctx, Number(tileKey));
   }
 
-  // 道路格
-  for (const cell of MAP_CELLS) {
+  // 道路：只走棋子的单独石路
+  drawRoad(ctx);
+
+  // 路边地块：建筑、招牌和落脚点都在这里
+  for (const cell of SITE_CELLS) {
     const tile = TILE_BY_INDEX[cell.tile];
     if (!tile) continue;
     let fill = "#b28c55";
@@ -683,13 +748,19 @@ export function drawIsoScene(
     } else if (tile.kind === "event") {
       fill = "#a97a45";
     }
-    drawTileGround(ctx, tile, fill, tile.index === currentPosition);
+    drawSiteGround(ctx, tile, fill);
   }
 
-  // 选中/待决策高亮
-  for (const tile of MAP_CELLS) {
-    const world = tileWorld(tile.tile);
-    if (tile.tile === inspectTile) {
+  // 选中/待决策高亮：落在地块上，道路只保留棋子。
+  for (const cell of SITE_CELLS) {
+    const world = siteWorld(cell.tile);
+    if (cell.tile === currentPosition) {
+      tileDiamond(ctx, world.x, world.y);
+      ctx.strokeStyle = "rgba(247, 218, 151, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    if (cell.tile === inspectTile) {
       tileDiamond(ctx, world.x, world.y);
       ctx.fillStyle = "rgba(255, 222, 145, 0.17)";
       ctx.fill();
@@ -697,7 +768,7 @@ export function drawIsoScene(
       ctx.lineWidth = 3;
       ctx.stroke();
     }
-    if (tile.tile === state.pendingTile) {
+    if (cell.tile === state.pendingTile) {
       tileDiamond(ctx, world.x, world.y);
       ctx.strokeStyle = "rgba(255, 231, 174, 0.95)";
       ctx.lineWidth = 2.6;
@@ -740,10 +811,10 @@ export function drawIsoScene(
     occupants.set(position, seats);
   }
 
-  for (const cell of MAP_CELLS) {
+  for (const cell of SITE_CELLS) {
     const tile = TILE_BY_INDEX[cell.tile];
     if (!tile) continue;
-    const center = tileWorld(tile.index);
+    const center = siteWorld(tile.index);
     const property = state.ownership[String(tile.index)];
     const isMajor = tile.kind === "property" && Boolean(tile.major);
     if (tile.kind === "property" && (property || isMajor)) {

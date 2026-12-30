@@ -1,5 +1,4 @@
 import {
-  MAX_ROUNDS,
   ownedCount,
   ownedCountInWard,
   upgradeCostFor,
@@ -31,22 +30,18 @@ export function aiShouldBuy(state: GameState): boolean {
   const ownedInWard = ownedCountInWard(state.ownership, tile.wardId, player.seat);
   const completesWard = ownedInWard === 3;
   const groupOwned = wardOwnedGroup(state.ownership, tile.wardId, player.seat);
-  const lateGame = state.round >= MAX_ROUNDS - 5;
 
   if (state.difficulty === "easy") {
     if (completesWard) return cushion >= 1_800;
-    if (lateGame) return cushion >= 15_000;
     return cushion >= 5_500;
   }
   if (state.difficulty === "normal") {
     if (completesWard) return cushion >= 1_000;
-    if (lateGame) return cushion >= 8_000;
     return cushion >= 3_000;
   }
   // 困难：优先补齐街坊，仍保留一部分过路费与升级现金。
   if (completesWard) return cushion >= 400;
   if (groupOwned) return cushion >= 2_000;
-  if (lateGame) return cushion >= 4_000;
   return cushion >= 1_600;
 }
 
@@ -61,21 +56,18 @@ export function aiShouldUpgrade(state: GameState): boolean {
   const groupOwned = wardOwnedGroup(state.ownership, tile.wardId, player.seat);
   const wardCount = ownedCountInWard(state.ownership, tile.wardId, player.seat);
   const totalOwned = ownedCount(state.ownership, player.seat);
-  const lateGame = state.round >= MAX_ROUNDS - 3;
 
   if (state.difficulty === "easy") {
     if (groupOwned) return cushion >= 6_000;
-    return cushion >= 9_000 && property.level < 2;
+    return cushion >= 9_000;
   }
   if (state.difficulty === "normal") {
     if (groupOwned) return cushion >= 3_000;
     if (wardCount >= 2 && cushion >= 4_200) return true;
-    if (lateGame && cushion >= 2_000) return true;
     return cushion >= 5_500;
   }
   if (groupOwned) return cushion >= 1_800;
   if (wardCount >= 2) return cushion >= 2_200;
-  if (lateGame) return cushion >= 1_000;
   return cushion >= 3_000 && totalOwned > 0;
 }
 

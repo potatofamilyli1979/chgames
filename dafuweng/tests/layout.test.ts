@@ -93,7 +93,11 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
   it("长安 48 格地图是固定不规则设计：有转折、有 8 处 2×2 名胜大盘", () => {
     expect(map).toContain("MAP_CELLS");
     expect(map).toContain("MAJOR_ZONES");
-    expect(map).toContain("长安城的固定 48 格棋盘");
+    expect(map).toContain("长安城的固定 48 格道路");
+    expect(map).toContain("SITE_CELLS");
+    expect(isoRenderer).toContain("drawRoad");
+    expect(isoRenderer).toContain("drawSiteGround");
+    expect(isoRenderer).toContain("siteWorld");
     expect(map).toContain("2×2");
     expect(map).toContain("14×10 外廓");
     expect((map.match(/^\s+\d+: \[/gm) ?? []).length).toBe(8);

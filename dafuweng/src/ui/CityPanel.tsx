@@ -194,7 +194,7 @@ export function CityPanel({
             </button>
           ))}
         </div>
-        <p className="dw-citypanel__tip">点击棋盘任意一格，查看地标与所属街坊。</p>
+        <p className="dw-citypanel__tip">点击道路或路边地块，查看地标与所属街坊。</p>
       </aside>
     );
   }
@@ -237,7 +237,7 @@ export function CityPanel({
       <div className="dw-citypanel__full">
         <CityFullDetails state={state} tileIndex={tile.index} />
       </div>
-      <p className="dw-citypanel__tip">点击棋盘任意一格，查看地标与所属街坊。</p>
+      <p className="dw-citypanel__tip">点击道路或路边地块，查看地标与所属街坊。</p>
     </aside>
   );
 }

@@ -6,7 +6,8 @@
  * - 大厅六张卡与「大富翁 → /dafuweng/」入口，围棋/五子棋仍为占位；
  * - 角色选择 15 人、选择角色、开始对局；
  * - 长安 48 格、十一坊、45° 等距棋盘（Canvas + 镜头全图/跟随）、四家信息、街坊卡片与操作栏；
- * - 掷骰走子、买地、升级、收租、事件卡、按街坊结算的随机天灾、结束一局；
+ * - 掷骰走子、买地、再次走到后升级、一次停留只能做一个动作、收租、事件卡、
+ *   按街坊结算的随机天灾、结束一局；
  * - 未完成对局刷新后「继续上一局」恢复；
  * - 9 个目标视口的布局检查：无横向溢出、无主要区域重叠、按钮可见；
  * - 每局只请求上场 4 位角色的 32 张 8 方向精灵表，不加载其余 11 人；
@@ -553,27 +554,53 @@ async function main() {
     `精灵只来自上场角色：${[...spriteIds].join("、")}`,
   );
 
-  // 掷骰 + 买地 + 升级
+  // 掷骰 + 买地：刚买下的本回合只能结束，不能立刻升级
   await injectAndResume(client, "state.rngState = 11;");
   await click(client, '[data-action="roll-dice"]');
   await waitForEnabled(client, '[data-action="buy"]');
   const boughtState = await readSavedGame(client);
   assert(boughtState.phase === "await-buy" && boughtState.pendingTile === 3, "掷出 1+2 后停在可购买的曲江池");
   await click(client, '[data-action="buy"]');
-  await waitForEnabled(client, '[data-action="upgrade"]');
+  await waitForEnabled(client, '[data-action="end-turn"]');
   const afterBuy = await readSavedGame(client);
   assert(
-    afterBuy.ownership["3"]?.owner === 0 && afterBuy.ownership["3"]?.level === 1 && afterBuy.players[0].cash === 28910,
-    "买地扣 1,090 两并取得曲江池",
+    afterBuy.ownership["3"]?.owner === 0 &&
+      afterBuy.ownership["3"]?.level === 1 &&
+      afterBuy.players[0].cash === 28910 &&
+      afterBuy.phase === "await-end",
+    "买地扣 1,090 两并取得曲江池，本回合只能结束",
+  );
+  const upgradeAfterBuy = await client.eval(
+    `document.querySelectorAll('[data-action="upgrade"]').length`,
+  );
+  assert(upgradeAfterBuy === 0, "刚买下的地块本次停留不再出现升级按钮");
+
+  // 再次走到自己的地块：可以升一级，升完必须结束，不能连续升级
+  await injectAndResume(
+    client,
+    'state.rngState = 11; state.ownership["3"] = { owner: 0, level: 1 };',
+  );
+  await click(client, '[data-action="roll-dice"]');
+  await waitForEnabled(client, '[data-action="upgrade"]');
+  const beforeUpgrade = await readSavedGame(client);
+  assert(
+    beforeUpgrade.phase === "await-upgrade" && beforeUpgrade.pendingTile === 3,
+    "再次走到自己的曲江池，可以选择升级",
   );
   await click(client, '[data-action="upgrade"]');
   await waitForEnabled(client, '[data-action="end-turn"]');
   const afterUpgrade = await readSavedGame(client);
   assert(
-    afterUpgrade.ownership["3"]?.level === 2 && afterUpgrade.players[0].cash === 28260,
-    "升级扣 650 两并将曲江池升至 2 级",
+    afterUpgrade.ownership["3"]?.level === 2 &&
+      afterUpgrade.players[0].cash === 29350 &&
+      afterUpgrade.phase === "await-end",
+    "本次停留只升一级：曲江池升至 2 级并扣 650 两",
   );
-  if (SCREENSHOT_DIR) await screenshot(client, "bought-upgraded");
+  const upgradeAfterUpgrade = await client.eval(
+    `document.querySelectorAll('[data-action="upgrade"]').length`,
+  );
+  assert(upgradeAfterUpgrade === 0, "升级后本次停留不能再升第二级");
+  if (SCREENSHOT_DIR) await screenshot(client, "upgraded-once");
 
   // 收租
   await injectAndResume(

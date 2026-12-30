@@ -10,10 +10,8 @@ export const STARTING_CASH = 30_000;
 export const START_SALARY = 3_000;
 export const START_LANDING_BONUS = 1_500;
 export const TAX_MIN = 500;
-export const TAX_MAX = 5_000;
 export const JAIL_SKIP_TURNS = 1;
 export const MAX_LEVEL = 4;
-export const MAX_ROUNDS = 24;
 export const RENT_MULTIPLIERS = [1, 3, 7, 14] as const;
 export const LEVEL_NAMES = ["初置", "修缮", "楼阁", "名楼"] as const;
 export const MAJOR_PRICE_MULTIPLIER = 1.45;
@@ -705,7 +703,7 @@ const CORNER_TILES: Record<number, Omit<TileDef, "index">> = {
     kind: "tax",
     name: "税关",
     glyph: "税",
-    description: "按现银一成缴纳商税，最低 500 两，最高 5,000 两。",
+    description: "按现银两成缴纳商税，最低 500 两，不设上限。",
   },
   26: {
     kind: "jail",
@@ -852,7 +850,7 @@ export function rentForTile(
 }
 
 export function taxForCash(cash: number): number {
-  return Math.max(TAX_MIN, Math.min(TAX_MAX, Math.round(cash * 0.1)));
+  return Math.max(TAX_MIN, Math.round(cash * 0.2));
 }
 
 export function netWorth(state: GameState, seat: Seat): number {

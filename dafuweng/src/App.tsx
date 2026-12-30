@@ -8,7 +8,6 @@ import {
 } from "./audio/settings";
 import { dafuwengAudio } from "./audio/audio";
 import {
-  MAX_ROUNDS,
 } from "./core/board";
 import {
   buyProperty,
@@ -395,7 +394,7 @@ export default function App() {
               </span>
             </div>
             <div className="dw-topbar__meta">
-              <span className="dw-chip">第 {game.round} / {MAX_ROUNDS} 轮</span>
+              <span className="dw-chip">第 {game.round} 轮</span>
               <span className="dw-chip dw-chip--difficulty">{currentDifficulty}</span>
               <span
                 className="dw-chip dw-chip--turn"

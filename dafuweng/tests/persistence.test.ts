@@ -123,7 +123,7 @@ describe("未完成对局保存", () => {
 
     const resultWithoutEnd = JSON.parse(JSON.stringify(state));
     resultWithoutEnd.result = {
-      kind: "rounds",
+      kind: "bankruptcy",
       winner: 0,
       reason: "test",
       ranking: [

@@ -4,7 +4,6 @@ import {
   CITY_BY_ID,
   JAIL_SKIP_TURNS,
   MAX_LEVEL,
-  MAX_ROUNDS,
   TILE_BY_INDEX,
   TILE_COUNT,
 } from "./core/board";
@@ -165,7 +164,7 @@ function isLogEntry(value: unknown): value is LogEntry {
 function isResult(value: unknown): value is GameResult {
   if (!isRecord(value)) return false;
   return (
-    (value.kind === "bankruptcy" || value.kind === "rounds") &&
+    value.kind === "bankruptcy" &&
     isSeat(value.winner) &&
     typeof value.reason === "string" &&
     Array.isArray(value.ranking) &&
@@ -209,7 +208,7 @@ export function isGameState(value: unknown): value is GameState {
   if (!Array.isArray(value.players) || value.players.length !== 4) return false;
   if (!value.players.every((player, index) => isPlayer(player, index))) return false;
   if (!isSeat(value.current) || !isPhase(value.phase)) return false;
-  if (!isInteger(value.round) || value.round < 1 || value.round > MAX_ROUNDS) return false;
+  if (!isInteger(value.round) || value.round < 1) return false;
   if (!isInteger(value.turn) || value.turn < 1) return false;
   if (!isInteger(value.nextLogId) || value.nextLogId < 1) return false;
   if (!isInteger(value.nextRollId) || value.nextRollId < 1) return false;

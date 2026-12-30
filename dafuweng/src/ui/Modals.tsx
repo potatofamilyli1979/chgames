@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { DIFFICULTY_OPTIONS } from "../settings";
-import { CITY_BY_ID, MAX_ROUNDS } from "../core/board";
+import { CITY_BY_ID } from "../core/board";
 import { formatMoney } from "../core/game";
 import type { GameState, PendingCard } from "../core/types";
 import type { Difficulty } from "../core/types";
@@ -72,7 +72,7 @@ export function ResumeModal({
       <p className="dw-eyebrow">棋盘还在等你</p>
       <h2 id="dw-resume-title">发现未完成的对局</h2>
       <p className="dw-modal__lead">
-        {human.isHuman ? "你" : human.name} · {human.name} · 第 {state.round} / {MAX_ROUNDS} 轮 · 现银{" "}
+        {human.isHuman ? "你" : human.name} · {human.name} · 第 {state.round} 轮 · 现银{" "}
         {formatMoney(human.cash)} 两
       </p>
       <div className="dw-resume-preview">
@@ -231,9 +231,11 @@ export function SettingsModal({
         <h3 id="dw-rules-title">玩法速览</h3>
         <ul className="dw-rule-list">
           <li>四人开局，各持现银 30,000 两。经过驿站领俸禄 3,000 两，停在驿站再得落脚赏银 1,500 两。</li>
-          <li>沿长安城不规则地图的 48 格掷骰前进：44 处长安地标、税关、监牢与庙会。8 处「名胜大盘」地价更高，买地后可连续升级，最高为 4 级「名楼」。</li>
+          <li>沿长安城 48 格道路掷骰前进；每格道路旁是一块独立地块：44 处长安地标与驿站、税关、监牢、庙会四个角点各一块。建筑与招牌都在路边地块上，不占道路。8 处「名胜大盘」地价更高，最高可升至 4 级「名楼」。</li>
+          <li>每次走到地块只能做一个动作：买地后本回合不能再升级，要下次再走到这块地才能升一级；落到自己的地产时每次也只升一级，不能在同一回合连续升级。</li>
           <li>过路费 = 基础租金 × 等级倍率（1 / 3 / 7 / 14）；同一街坊集齐四处地标，该坊租金翻倍。</li>
-          <li>现银不足时自动按五成估值变卖地产；仍不足则破产。最后一位未破产者获胜；第 {MAX_ROUNDS} 轮结束按现银与地产估值结算。</li>
+          <li>经过税关按现银两成缴纳商税，最低 500 两、不设上限。</li>
+          <li>现银不足时自动按五成估值变卖地产；仍不足则破产。对局没有轮数上限，一直进行到只剩一位未破产者为止。</li>
           <li>庙会抽 23 张事件卡：长安城赏银、随喜、捐输、免费升级、回到驿站，另有财神、衰神、幸运星三种携带状态，以及会毁坏随机街坊建筑的随机天灾。人物可自由选择，玩家 1 位 + 电脑 3 位。</li>
         </ul>
       </section>

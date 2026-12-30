@@ -9,6 +9,7 @@ import { CityScene } from "../src/ui/CityScene";
 import { IsoBoard } from "../src/ui/IsoBoard";
 import { CardDialog } from "../src/ui/Modals";
 import { initialDirections } from "../src/ui/sprites";
+import { siteWorld, tileAtWorld, tileWorld } from "../src/ui/isoRenderer";
 
 const noop = () => {};
 
@@ -137,6 +138,15 @@ describe("界面组件服务端渲染", () => {
       expect(markup).toContain(city.name);
       expect(markup).not.toContain("NaN");
       expect(markup).not.toMatch(/d="[^"]*-width[^"]*"/);
+    }
+  });
+
+  it("道路与路边地块都能点选回对应的格号", () => {
+    for (let tile = 0; tile < 48; tile += 1) {
+      const road = tileWorld(tile);
+      const site = siteWorld(tile);
+      expect(tileAtWorld(road.x, road.y)).toBe(tile);
+      expect(tileAtWorld(site.x, site.y)).toBe(tile);
     }
   });
 });

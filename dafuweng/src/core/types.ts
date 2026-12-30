@@ -74,7 +74,7 @@ export interface DiceRoll {
 }
 
 export interface GameResult {
-  kind: "bankruptcy" | "rounds";
+  kind: "bankruptcy";
   winner: Seat;
   reason: string;
   ranking: Array<{
@@ -98,7 +98,7 @@ export interface GameState {
   /** 已经获得掷骰机会的回合数（含跳过监狱的回合情况外的有效回合）。 */
   turn: number;
   phase: Phase;
-  /** 等待玩家决定购买/升级的地产格。 */
+  /** 等待玩家决定购买或本次升级的地产格；每次停留只处理一个动作。 */
   pendingTile: number | null;
   pendingCard: PendingCard | null;
   /** 城坊事件牌堆（顶部在数组末尾）。 */

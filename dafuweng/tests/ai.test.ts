@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aiIntent, aiStep } from "../src/ai/ai";
-import { MAX_LEVEL, MAX_ROUNDS, PROPERTY_TILES, solventSeats } from "../src/core/board";
+import { MAX_LEVEL, PROPERTY_TILES, solventSeats } from "../src/core/board";
 import { createGame } from "../src/core/game";
 import { isEventCardId } from "../src/core/events";
 import type { Difficulty, GameState } from "../src/core/types";
@@ -13,7 +13,6 @@ function simulate(seed: number, difficulty: Difficulty): { state: GameState; ste
     expect(next).not.toBe(state);
     state = next;
     steps += 1;
-    expect(state.round).toBeLessThanOrEqual(MAX_ROUNDS);
     expect(state.log.length).toBeLessThanOrEqual(200);
     expect(state.players.every((player) => player.cash >= 0)).toBe(true);
     const deck = [...state.eventDeck, ...state.eventDiscard];
@@ -40,10 +39,10 @@ function simulate(seed: number, difficulty: Difficulty): { state: GameState; ste
 }
 
 describe("三档电脑整局模拟", () => {
-  const outcomes: Record<Difficulty, { bankruptcy: number; rounds: number }> = {
-    easy: { bankruptcy: 0, rounds: 0 },
-    normal: { bankruptcy: 0, rounds: 0 },
-    hard: { bankruptcy: 0, rounds: 0 },
+  const outcomes: Record<Difficulty, number> = {
+    easy: 0,
+    normal: 0,
+    hard: 0,
   };
 
   for (const difficulty of ["easy", "normal", "hard"] as const) {
@@ -57,27 +56,17 @@ describe("三档电脑整局模拟", () => {
         expect(state.result?.ranking).toHaveLength(4);
         expect(state.result?.ranking.reduce((sum, row) => sum + row.seat, 0)).toBe(0 + 1 + 2 + 3);
         expect(state.result?.ranking.map((row) => row.seat).sort()).toEqual([0, 1, 2, 3]);
-        outcomes[difficulty][state.result!.kind] += 1;
-        if (state.result!.kind === "bankruptcy") {
-          expect(solventSeats(state)).toHaveLength(1);
-          expect(state.result!.winner).toBe(solventSeats(state)[0]);
-        } else {
-          expect(state.result!.winner).toBe(
-            state.result!.ranking.slice().sort((a, b) => b.netWorth - a.netWorth)[0].seat,
-          );
-        }
+        expect(state.result!.kind).toBe("bankruptcy");
+        expect(solventSeats(state)).toHaveLength(1);
+        expect(state.result!.winner).toBe(solventSeats(state)[0]);
+        outcomes[difficulty] += 1;
         expect(state.players.every((player) => !player.isHuman)).toBe(true);
       }
     }, 120_000);
   }
 
-  it("三种难度合计覆盖破产与轮次结算两种结局", () => {
-    const kinds = new Set<string>();
-    for (const difficulty of ["easy", "normal", "hard"] as const) {
-      if (outcomes[difficulty].bankruptcy > 0) kinds.add("bankruptcy");
-      if (outcomes[difficulty].rounds > 0) kinds.add("rounds");
-    }
-    expect([...kinds].sort()).toEqual(["bankruptcy", "rounds"]);
+  it("三档难度所有种子都打到只剩一位未破产者，没有轮数终局", () => {
+    expect(outcomes).toEqual({ easy: 12, normal: 12, hard: 12 });
   });
 
   it("同一 seed、难度与角色下整局完全可复现", () => {

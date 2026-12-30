@@ -5,7 +5,6 @@ import {
   CORNER_TILE_INDICES,
   MAJOR_LANDMARK_IDS,
   MAX_LEVEL,
-  MAX_ROUNDS,
   PLAYABLE_CITIES,
   PROPERTY_TILE_COUNT,
   PROPERTY_TILES,
@@ -18,7 +17,6 @@ import {
   WARD_BY_ID,
   WARD_COUNT,
   WARD_SIZE,
-  netWorth,
   ownedCountInWard,
   rentForTile,
   taxForCash,
@@ -29,12 +27,15 @@ import {
 import {
   MAJOR_ZONES,
   MAP_CELLS,
+  SITE_CELLS,
   mapGridBounds,
+  siteMapPosition,
   tileMapPosition,
 } from "../src/core/map";
 import {
   buyProperty,
   canBuyTile,
+  canUpgradeTile,
   createGame,
   dismissCard,
   endTurn,
@@ -167,9 +168,10 @@ describe("长安 48 格棋盘与十一街坊", () => {
     expect(Math.max(...ys)).toBe(9);
 
     const bounds = mapGridBounds();
-    expect(bounds.minX).toBeLessThanOrEqual(-2);
-    expect(bounds.maxX).toBeGreaterThanOrEqual(14);
-    expect(bounds.maxY).toBeGreaterThanOrEqual(9);
+    expect(bounds.minX).toBeLessThanOrEqual(-1);
+    expect(bounds.maxX).toBeGreaterThanOrEqual(15);
+    expect(bounds.minY).toBeLessThanOrEqual(-1);
+    expect(bounds.maxY).toBeGreaterThanOrEqual(10);
 
     const path = new Set(MAP_CELLS.map((cell) => `${cell.x},${cell.y}`));
     const claimed = new Set<string>();
@@ -196,6 +198,29 @@ describe("长安 48 格棋盘与十一街坊", () => {
       expect(adjacent).toBe(true);
     }
     expect(new Set(zoneKeys.map(Number))).toEqual(new Set(ACTIVE_CITY.landmarks.filter((item) => item.major).map((item) => item.tile)));
+  });
+
+  it("48 块路边地块：每格都紧邻道路，建筑、招牌和景区都不压在道路上", () => {
+    expect(SITE_CELLS).toHaveLength(48);
+    expect(new Set(SITE_CELLS.map((cell) => cell.tile)).size).toBe(48);
+    expect(new Set(SITE_CELLS.map((cell) => `${cell.x},${cell.y}`)).size).toBe(48);
+    expect(SITE_CELLS.map((cell) => cell.tile)).toEqual(
+      Array.from({ length: 48 }, (_, index) => index),
+    );
+    const road = new Set(MAP_CELLS.map((cell) => `${cell.x},${cell.y}`));
+    const zoneCells = new Set<string>();
+    for (const [bx, by] of Object.values(MAJOR_ZONES)) {
+      for (const dx of [0, 1]) {
+        for (const dy of [0, 1]) zoneCells.add(`${bx + dx},${by + dy}`);
+      }
+    }
+    for (const site of SITE_CELLS) {
+      const roadPosition = tileMapPosition(site.tile);
+      expect(Math.abs(site.x - roadPosition.x) + Math.abs(site.y - roadPosition.y)).toBe(1);
+      expect(road.has(`${site.x},${site.y}`)).toBe(false);
+      expect(zoneCells.has(`${site.x},${site.y}`)).toBe(false);
+      expect(siteMapPosition(site.tile)).toEqual({ x: site.x, y: site.y });
+    }
   });
 });
 
@@ -271,7 +296,7 @@ describe("开局与骰子移动", () => {
 });
 
 describe("置地、升级与过路费", () => {
-  it("买地扣款并进入升级选择，可连续升级到名楼", () => {
+  it("一次停留只能做一个动作：买地后本回合不能再升级，再来才升一级", () => {
     let state = rollDice(placeCurrent(fresh(), 0), [1, 2]);
     expect(state.phase).toBe("await-buy");
     expect(state.pendingTile).toBe(3);
@@ -279,20 +304,32 @@ describe("置地、升级与过路费", () => {
     state = buyProperty(state);
     expect(state.ownership["3"]).toEqual({ owner: 0, level: 1 });
     expect(state.players[0].cash).toBe(STARTING_CASH - price);
-    expect(state.phase).toBe("await-upgrade");
+    // 刚买下：本次停留只能结束，不能立刻升级，也不能连续升级。
+    expect(state.phase).toBe("await-end");
+    expect(state.pendingTile).toBeNull();
+    expect(canUpgradeTile(state)).toBe(false);
+    expect(upgradeProperty(state)).toBe(state);
 
-    let guard = 0;
-    while (state.phase === "await-upgrade" && guard < 6) {
+    // 每次重新走到自己的地产，最多升一级，升完必须结束。
+    let landings = 0;
+    while (state.ownership["3"].level < MAX_LEVEL) {
+      state = rollDice(placeCurrent(state, 0), [1, 2]);
+      expect(state.phase).toBe("await-upgrade");
+      expect(state.pendingTile).toBe(3);
       const level = state.ownership["3"].level;
       const cost = upgradeCostFor(3, level);
       const before = state.players[0].cash;
       state = upgradeProperty(state);
       expect(state.ownership["3"].level).toBe(level + 1);
       expect(state.players[0].cash).toBe(before - cost);
-      guard += 1;
+      expect(state.phase).toBe("await-end");
+      expect(state.pendingTile).toBeNull();
+      expect(canUpgradeTile(state)).toBe(false);
+      expect(upgradeProperty(state)).toBe(state);
+      landings += 1;
     }
+    expect(landings).toBe(MAX_LEVEL - 1);
     expect(state.ownership["3"].level).toBe(MAX_LEVEL);
-    expect(state.phase).toBe("await-end");
     expect(state.players[0].cash).toBeGreaterThan(0);
   });
 
@@ -389,10 +426,10 @@ describe("置地、升级与过路费", () => {
     expect(stacked.players[1].cash).toBe(STARTING_CASH + 990);
   });
 
-  it("税关按现银一成纳税，监牢路过不罚", () => {
+  it("税关按现银两成纳税、不设上限，监牢路过不罚", () => {
     const tax = rollDice(placeCurrent(fresh(), 11), [1, 1]);
     expect(tax.players[0].position).toBe(13);
-    expect(tax.players[0].cash).toBe(STARTING_CASH - 3000);
+    expect(tax.players[0].cash).toBe(STARTING_CASH - 6000);
     expect(tax.phase).toBe("await-end");
 
     const jail = rollDice(placeCurrent(fresh(), 24), [1, 1]);
@@ -400,13 +437,14 @@ describe("置地、升级与过路费", () => {
     expect(jail.players[0].jailTurns).toBe(0);
     expect(jail.players[0].cash).toBe(STARTING_CASH);
     expect(jail.phase).toBe("await-end");
-    expect(taxForCash(30000)).toBe(3000);
+    expect(taxForCash(30000)).toBe(6000);
     expect(taxForCash(100)).toBe(500);
-    expect(taxForCash(999999)).toBe(5000);
+    expect(taxForCash(100000)).toBe(20000);
+    expect(taxForCash(999999)).toBe(200000);
   });
 });
 
-describe("轮次、净资产与结算", () => {
+describe("轮次、破产与终局", () => {
   it("结束回合后轮到下一位，回到人类席位时轮次加一", () => {
     let state = fresh();
     state = endTurn({ ...state, phase: "await-end" });
@@ -449,19 +487,16 @@ describe("轮次、净资产与结算", () => {
     expect(next.ownership["3"]).toEqual({ owner: 1, level: 1 });
   });
 
-  it("达到最大轮数后按净资产选出胜者", () => {
+  it("没有轮数上限：过了第 24 轮仍继续，不会按轮数结算", () => {
     const state = fresh();
-    state.round = MAX_ROUNDS;
+    state.round = 24;
     state.current = 3;
     state.phase = "await-end";
-    state.ownership["1"] = { owner: 1, level: 4 };
-    const ended = endTurn(state);
-    expect(ended.result?.kind).toBe("rounds");
-    expect(ended.phase).toBe("ended");
-    expect(ended.result?.winner).toBe(
-      ended.result?.ranking.slice().sort((a, b) => b.netWorth - a.netWorth)[0].seat,
-    );
-    expect(netWorth(ended, 1)).toBeGreaterThan(STARTING_CASH);
+    const next = endTurn(state);
+    expect(next.result).toBeNull();
+    expect(next.phase).toBe("await-roll");
+    expect(next.current).toBe(0);
+    expect(next.round).toBe(25);
   });
 
   it("事件卡未处理完时不能结束回合；终局后动作不再生效", () => {

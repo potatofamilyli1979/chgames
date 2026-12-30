@@ -13,7 +13,6 @@ import {
   WARD_BY_ID,
   type CityId,
   MAX_LEVEL,
-  MAX_ROUNDS,
   PROPERTY_TILES,
   STARTING_CASH,
   START_LANDING_BONUS,
@@ -201,17 +200,6 @@ function finishByOneSolvent(state: GameState): void {
       reason: "其余三家先后破产，成为唯一仍在场上的富翁。",
     });
   }
-}
-
-function finishByRounds(state: GameState): void {
-  if (state.result) return;
-  const ranking = rankingOf(state);
-  const winner = ranking[0].seat;
-  finish(state, {
-    kind: "rounds",
-    winner,
-    reason: `第 ${MAX_ROUNDS} 轮结束，按现银与地产估值结算，${state.players[winner].name}居首。`,
-  });
 }
 
 function findNextSolvent(state: GameState, start: Seat): Seat | null {
@@ -455,7 +443,7 @@ function resolveLanding(state: GameState): void {
       state.phase = "await-upgrade";
       appendLog(
         state,
-        `${player.name}回到自己的${tile.name}，可花 ${formatMoney(cost)} 两升级。`,
+        `${player.name}回到自己的${tile.name}，可花 ${formatMoney(cost)} 两升级（本次只能升一级）。`,
       );
     } else {
       state.phase = "await-end";
@@ -688,7 +676,7 @@ export function buyProperty(state: GameState): GameState {
   next.ownership[String(tile.index)] = { owner: next.current, level: 1 };
   appendLog(
     next,
-    `${player.name}花 ${formatMoney(tile.price)} 两购得${tile.name}。`,
+    `${player.name}花 ${formatMoney(tile.price)} 两购得${tile.name}。本次停留不能再升级，需下次再来。`,
     "money",
     "buy",
   );
@@ -696,14 +684,9 @@ export function buyProperty(state: GameState): GameState {
   if (ward && wardOwnedGroup(next.ownership, ward.id, next.current)) {
     appendLog(next, `${player.name}集齐${ward.name}四处地标，该坊租金翻倍！`, "good");
   }
-  const upgradeCost = upgradeCostFor(tile.index, 1);
-  if (player.cash >= upgradeCost && MAX_LEVEL > 1) {
-    next.phase = "await-upgrade";
-    next.pendingTile = tile.index;
-  } else {
-    next.phase = "await-end";
-    next.pendingTile = null;
-  }
+  // 每次停留只能做一个动作：本回合刚买下，需下次再走到才能升级。
+  next.phase = "await-end";
+  next.pendingTile = null;
   return next;
 }
 
@@ -731,17 +714,13 @@ export function upgradeProperty(state: GameState): GameState {
     next,
     `${player.name}花 ${formatMoney(cost)} 两，将${tile.name}升至 ${property.level} 级（${
       ["初置", "修缮", "楼阁", "名楼"][property.level - 1]
-    }）。`,
+    }）。本次停留只升一级，需下次再来。`,
     "money",
     "buy",
   );
-  if (property.level < MAX_LEVEL && player.cash >= upgradeCostFor(tile.index, property.level)) {
-    next.phase = "await-upgrade";
-    next.pendingTile = tile.index;
-  } else {
-    next.phase = "await-end";
-    next.pendingTile = null;
-  }
+  // 一次停留只升一级；想继续升级，需下次再走到这块地。
+  next.phase = "await-end";
+  next.pendingTile = null;
   return next;
 }
 
@@ -773,18 +752,13 @@ function advanceTurn(state: GameState): void {
     const previous = state.current;
     const nextSeat = findNextSolvent(state, previous);
     if (nextSeat === null) {
-      finishByRounds(state);
+      finishByOneSolvent(state);
       return;
     }
     if (nextSeat <= previous) state.round += 1;
     state.current = nextSeat;
     state.pendingTile = null;
     state.pendingCard = null;
-    if (state.round > MAX_ROUNDS) {
-      state.round = MAX_ROUNDS;
-      finishByRounds(state);
-      return;
-    }
     if (nextSeat <= previous) {
       appendLog(state, `第 ${state.round} 轮开始。`);
     }
@@ -803,7 +777,7 @@ function advanceTurn(state: GameState): void {
     state.phase = "await-roll";
     return;
   }
-  finishByRounds(state);
+  finishByOneSolvent(state);
 }
 
 function tickGods(state: GameState, seat: Seat): void {

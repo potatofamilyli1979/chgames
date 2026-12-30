@@ -236,7 +236,7 @@ export function IsoBoard({
         ref={canvasRef}
         className={`dw-iso__canvas dw-iso__canvas--${mode}`}
         role="application"
-        aria-label="45 度等距长安棋盘，拖动可查看，点击方格查看街坊信息"
+        aria-label="45 度等距长安棋盘，拖动可查看，点击道路或路边地块查看街坊信息"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -308,7 +308,7 @@ export function IsoBoard({
           </button>
         </div>
       </div>
-      <p className="dw-iso__hint">拖动查看 · 点击方格查看街坊</p>
+      <p className="dw-iso__hint">拖动查看 · 点击道路或地块</p>
     </div>
   );
 }
