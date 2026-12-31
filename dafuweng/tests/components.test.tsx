@@ -9,7 +9,7 @@ import { CityScene } from "../src/ui/CityScene";
 import { IsoBoard } from "../src/ui/IsoBoard";
 import { CardDialog } from "../src/ui/Modals";
 import { initialDirections } from "../src/ui/sprites";
-import { siteWorld, tileAtWorld, tileWorld } from "../src/ui/isoRenderer";
+import { activeFocusPoint, siteWorld, tileAtWorld, tileWorld } from "../src/ui/isoRenderer";
 
 const noop = () => {};
 
@@ -148,5 +148,32 @@ describe("界面组件服务端渲染", () => {
       expect(tileAtWorld(road.x, road.y)).toBe(tile);
       expect(tileAtWorld(site.x, site.y)).toBe(tile);
     }
+  });
+
+  it("角色行走与跟随镜头按步内进度插值", () => {
+    const state = createGame({ seed: 7, humanSeat: 0 });
+    state.current = 0;
+    const from = tileWorld(1);
+    const to = tileWorld(2);
+    const visual = {
+      seat: 0,
+      position: 2,
+      from: 1,
+      direction: "down-right",
+      walking: true,
+      progress: 0.5,
+    } as const;
+
+    const middle = activeFocusPoint(state, visual);
+    expect(middle.x).toBeCloseTo((from.x + to.x) / 2);
+    expect(middle.y).toBeCloseTo((from.y + to.y) / 2 - 28);
+
+    const start = activeFocusPoint(state, { ...visual, progress: 0 });
+    expect(start.x).toBeCloseTo(from.x);
+    expect(start.y).toBeCloseTo(from.y - 28);
+
+    const end = activeFocusPoint(state, { ...visual, progress: 1 });
+    expect(end.x).toBeCloseTo(to.x);
+    expect(end.y).toBeCloseTo(to.y - 28);
   });
 });

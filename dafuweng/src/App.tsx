@@ -170,7 +170,15 @@ export default function App() {
       const target = roll.path[step];
       const from = step === 0 ? roll.from : roll.path[step - 1];
       const direction = directionForStep(from, target);
-      setVisual({ seat, position: target, direction, walking: true });
+      setVisual({
+        seat,
+        position: target,
+        from,
+        direction,
+        walking: true,
+        startedAt: performance.now(),
+        durationMs: STEP_DELAY_MS,
+      });
       setDirections((previous) => {
         const next = { ...previous, [seat]: direction };
         directionsRef.current = next;

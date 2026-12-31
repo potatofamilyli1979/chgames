@@ -92,8 +92,12 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(css).not.toContain("scaleX(-1)");
   });
 
-  it("角色每走一格 500ms（每秒 2 格）", () => {
+  it("角色每走一格 500ms（每秒 2 格），行走按帧插值，跟随镜头同步移动", () => {
     expect(app).toMatch(/const STEP_DELAY_MS = 500;/);
+    expect(app).toContain("startedAt: performance.now()");
+    expect(isoBoard).toContain("requestAnimationFrame");
+    expect(isoBoard).toContain("motionProgress");
+    expect(isoRenderer).toContain("tokenProgress");
   });
 
   it("长安 48 格地图是固定不规则设计：有转折、有 8 处 2×2 名胜大盘", () => {

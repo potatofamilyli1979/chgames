@@ -33,8 +33,16 @@ export interface IsoCamera {
 export interface TokenVisual {
   seat: Seat;
   position: number;
+  /** 当前一步的起点格；为空表示静止在 position。 */
+  from?: number | null;
   direction: Direction;
   walking: boolean;
+  /** 本步开始时间（performance.now），由 App 提供。 */
+  startedAt?: number;
+  /** 本步时长（毫秒），默认 500。 */
+  durationMs?: number;
+  /** 0–1 的步内进度，由 IsoBoard 在渲染时注入。 */
+  progress?: number;
 }
 
 export interface IsoRenderImages {
@@ -227,8 +235,28 @@ export function clampZoom(zoom: number): number {
   return Math.max(0.42, Math.min(1.25, zoom));
 }
 
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
 export function activeFocusPoint(state: GameState, visual: TokenVisual | null): { x: number; y: number } {
   const current = state.players[state.current];
+  if (
+    visual &&
+    visual.seat === state.current &&
+    visual.from !== undefined &&
+    visual.from !== null &&
+    visual.from !== visual.position
+  ) {
+    const from = tileWorld(visual.from);
+    const to = tileWorld(visual.position);
+    const progress = clamp01(visual.progress ?? 1);
+    // 镜头与人物同步插值，避免每格瞬移。
+    return {
+      x: from.x + (to.x - from.x) * progress,
+      y: from.y + (to.y - from.y) * progress - 28,
+    };
+  }
   const position = visual && visual.seat === state.current ? visual.position : current.position;
   const world = tileWorld(position);
   // 镜头略向下看，让当前角色落在骰子下方的画面中心。
@@ -780,6 +808,51 @@ function drawToken(
   }
 }
 
+interface TokenLayoutPoint {
+  /** 格中心（不含同格多人错位）。 */
+  centerX: number;
+  centerY: number;
+  /** 实际绘制中心（含同格多人错位）。 */
+  x: number;
+  y: number;
+}
+
+/** 按每个座位所在格计算同格错位后的棋子绘制位置。 */
+function buildTokenLayout(
+  state: GameState,
+  positions: Map<Seat, number>,
+): Map<Seat, TokenLayoutPoint> {
+  const occupants = new Map<number, Seat[]>();
+  for (const player of state.players) {
+    if (player.bankrupt) continue;
+    const position = positions.get(player.seat);
+    if (position === undefined) continue;
+    const seats = occupants.get(position) ?? [];
+    seats.push(player.seat);
+    occupants.set(position, seats);
+  }
+
+  const layout = new Map<Seat, TokenLayoutPoint>();
+  for (const player of state.players) {
+    if (player.bankrupt) continue;
+    const position = positions.get(player.seat);
+    if (position === undefined) continue;
+    const seats = occupants.get(position) ?? [player.seat];
+    const clusterIndex = seats.indexOf(player.seat);
+    const count = Math.min(4, seats.length);
+    const cluster = TOKEN_CLUSTER[Math.max(0, count - 1)] ?? TOKEN_CLUSTER[0];
+    const offset = cluster[clusterIndex % cluster.length] ?? { x: 0, y: 0 };
+    const center = tileWorld(position);
+    layout.set(player.seat, {
+      centerX: center.x,
+      centerY: center.y,
+      x: center.x + offset.x,
+      y: center.y + offset.y,
+    });
+  }
+  return layout;
+}
+
 /**
  * 把整个场景画到 canvas。坐标为 2:1 等距投影；建筑与角色保持直立立牌，
  * 镜头平移/缩放由外部传入。
@@ -879,15 +952,44 @@ export function drawIsoScene(
   }
 
   // 建筑、地名牌与棋子
-  const occupants = new Map<number, Seat[]>();
-  const effective = new Map<Seat, number>();
+  const effectivePositions = new Map<Seat, number>();
   for (const player of state.players) {
     if (player.bankrupt) continue;
-    const position = visual && visual.seat === player.seat ? visual.position : player.position;
-    effective.set(player.seat, position);
-    const seats = occupants.get(position) ?? [];
-    seats.push(player.seat);
-    occupants.set(position, seats);
+    effectivePositions.set(
+      player.seat,
+      visual && visual.seat === player.seat ? visual.position : player.position,
+    );
+  }
+  const movingVisual =
+    visual &&
+    visual.walking &&
+    visual.from !== undefined &&
+    visual.from !== null &&
+    visual.from !== visual.position
+      ? visual
+      : null;
+  const tokenProgress = movingVisual ? clamp01(movingVisual.progress ?? 1) : 1;
+  const afterLayout = buildTokenLayout(state, effectivePositions);
+  let beforeLayout: Map<Seat, TokenLayoutPoint> | null = null;
+  if (movingVisual && tokenProgress < 1) {
+    const from = movingVisual.from;
+    if (from !== undefined && from !== null) {
+      const beforePositions = new Map(effectivePositions);
+      beforePositions.set(movingVisual.seat, from);
+      beforeLayout = buildTokenLayout(state, beforePositions);
+    }
+  }
+  const layoutFor = (seat: Seat): TokenLayoutPoint | undefined => {
+    const after = afterLayout.get(seat);
+    if (!after || !beforeLayout) return after;
+    const before = beforeLayout.get(seat);
+    if (!before) return after;
+    return {
+      centerX: before.centerX + (after.centerX - before.centerX) * tokenProgress,
+      centerY: before.centerY + (after.centerY - before.centerY) * tokenProgress,
+      x: before.x + (after.x - before.x) * tokenProgress,
+      y: before.y + (after.y - before.y) * tokenProgress,
+    };
   }
 
   for (const cell of SITE_CELLS) {
@@ -915,25 +1017,20 @@ export function drawIsoScene(
 
   for (const player of state.players) {
     if (player.bankrupt) continue;
-    const position = effective.get(player.seat) ?? player.position;
-    const seats = occupants.get(position) ?? [player.seat];
-    const clusterIndex = seats.indexOf(player.seat);
-    const count = Math.min(4, seats.length);
-    const cluster = TOKEN_CLUSTER[Math.max(0, count - 1)] ?? TOKEN_CLUSTER[0];
-    const offset = cluster[clusterIndex % cluster.length] ?? { x: 0, y: 0 };
-    const center = tileWorld(position);
+    const layout = layoutFor(player.seat);
+    if (!layout) continue;
     const visualForPlayer = visual && visual.seat === player.seat ? visual : null;
     const direction = visualForPlayer?.direction ?? directions[player.seat];
     const walking = Boolean(visualForPlayer?.walking);
     const frame = walking ? 1 + (walkFrame % 4) : 0;
     objects.push({
-      sortY: center.y + 28 + offset.y,
+      sortY: layout.y + 28,
       draw: () =>
         drawToken(
           ctx,
           images.sprites.get(`${player.characterId}-${direction}`),
-          center.x + offset.x,
-          center.y + offset.y,
+          layout.x,
+          layout.y,
           player.seat,
           frame,
         ),
@@ -948,8 +1045,9 @@ export function drawIsoScene(
     if (player.bankrupt) continue;
     const gods = activeGods(player.gods);
     if (gods.length === 0) continue;
-    const position = effective.get(player.seat) ?? player.position;
-    const center = tileWorld(position);
+    const layout = layoutFor(player.seat);
+    if (!layout) continue;
+    const center = { x: layout.centerX, y: layout.centerY };
     ctx.save();
     ctx.font = '700 13px "Noto Serif CJK SC", "Songti SC", serif';
     ctx.textAlign = "center";

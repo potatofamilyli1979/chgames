@@ -74,6 +74,7 @@ export function IsoBoard({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [assetTick, setAssetTick] = useState(0);
   const [walkTick, setWalkTick] = useState(0);
+  const [motionTick, setMotionTick] = useState(0);
   const activeKey = state.players.map((player) => player.characterId).join("|");
   const activeCharacters = useMemo(
     () => new Set(state.players.map((player) => player.characterId)),
@@ -128,11 +129,34 @@ export function IsoBoard({
   }, [visual?.walking]);
 
   useEffect(() => {
+    if (!visual?.walking) return;
+    let frame = 0;
+    const tick = (): void => {
+      setMotionTick((value) => (value + 1) % 1_000_000);
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [visual?.walking]);
+
+  useEffect(() => {
     if (mode !== "follow") return;
     setZoom(defaultLocalZoom(size.width || 1, size.height || 1));
   }, [mode, size.width, size.height]);
 
-  const focus = activeFocusPoint(state, visual);
+  const motionProgress =
+    visual?.walking &&
+    visual.from !== undefined &&
+    visual.from !== null &&
+    visual.from !== visual.position &&
+    typeof visual.startedAt === "number"
+      ? Math.min(
+          1,
+          Math.max(0, (performance.now() - visual.startedAt) / (visual.durationMs ?? 500)),
+        )
+      : 1;
+  const renderVisual = visual ? { ...visual, progress: motionProgress } : null;
+  const focus = activeFocusPoint(state, renderVisual);
   const camera: IsoCamera = useMemo(() => {
     if (mode === "fit") return fitCamera(size.width || 1, size.height || 1);
     if (mode === "follow") return { x: focus.x, y: focus.y, zoom };
@@ -155,7 +179,7 @@ export function IsoBoard({
     context.clearRect(0, 0, size.width, size.height);
     drawIsoScene(context, {
       state,
-      visual,
+      visual: renderVisual,
       directions,
       inspectTile,
       camera,
@@ -171,7 +195,18 @@ export function IsoBoard({
       },
       walkFrame: walkTick % 4,
     });
-  }, [assetTick, camera, directions, inspectTile, size.height, size.width, state, visual, walkTick]);
+  }, [
+    assetTick,
+    camera,
+    directions,
+    inspectTile,
+    motionTick,
+    size.height,
+    size.width,
+    state,
+    visual,
+    walkTick,
+  ]);
 
   const stopDrag = (): void => {
     dragRef.current = null;
