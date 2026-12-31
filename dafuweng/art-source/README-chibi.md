@@ -8,7 +8,7 @@
 > `public/art/incoming/sprites/`。运行时**行走精灵**已替换为 Q 版：
 > `public/sprites/{id}-{direction}.webp`；旧六套 48 张备份在
 > `art-source/runtime-backup/2026-12-31/`。六人的游戏头像已按用户要求替换为 Q 版
-> 正面头肩裁切（见下文“游戏头像”）。
+> 正面头肩裁切；同一套头像后来扩展到全部 15 位角色（见下文“游戏头像”）。
 >
 > 游戏角色池现已**只保留这 6 人**，其余 9 人从角色数据和选择页移除（旧素材保留在
 > 磁盘但不使用）；棋子行走速度为**每秒 2 格**（每格 500ms）。当前对局显示 Q 版
@@ -64,19 +64,21 @@
 扈三娘因披风和头翼较宽，受击动作的躯干/头/手臂幅度由 `pose_scales` 收到约 0.65，
 避免侧向甩拳顶出 128 宽画面；其余五人使用共享动作的原始幅度。
 
-## 游戏头像（Q版正面）
+## 游戏头像（Q版正面，15人）
 
-宋江、李逵、武松、孙二娘、扈三娘、潘金莲 6 人的游戏内头像已按用户要求，
-从 `人物设计图/<角色名>-正面.png` 截取头肩部分，覆盖到
-`public/avatars/characters/{id}.webp`：
+15 位水浒角色的游戏内头像已按用户要求，从 `人物设计图/<角色名>-正面.png` 截取头肩部分，
+覆盖到 `public/avatars/characters/{id}.webp`。大富翁当前只使用其中 6 位；全部 15 张同时
+用于斗地主和麻将：
 
 - **规格**：512×512、RGB、WebP（质量 92）；沿用与旧头像相近的深绿径向渐变底。
 - **构图**：按皮肤像素定位脸中心，头部宽度约占画幅 67%，顶部留 10%，
   头饰/发髻完整保留，底部带到肩部与衣领。
-- 其余 9 个角色头像保持原样。
-- 旧头像备份：`art-source/avatars/original/`；新头像 512 PNG 源：
+- 15 人旧头像备份：`art-source/avatars/original/`；新头像 512 PNG 源：
   `art-source/avatars/q/`；裁切记录：`art-source/avatars/q-avatar-crops.txt`。
-- 生成命令：`python3 art-source/build_q_avatars.py`（需要 Pillow、numpy）。
+- 生成命令：`python3 art-source/build_q_avatars.py`（需要 Pillow、numpy）。脚本还会把
+  15 张运行时 WebP 同步到 `doudizhu/public/avatars/characters/` 和
+  `mahjong/public/avatars/characters/`，并把 1024×1024 Q 版源图写入
+  `doudizhu/sources/avatars/`。
 - 预览：`artifacts/avatars/q-avatars-square.png`、`q-avatars-hero.png`、
   `q-avatars-circle.png`、`q-avatars-old-vs-new.png`；真实游戏页面截图：
   `artifacts/avatars/in-game-character-select.png`。
@@ -194,7 +196,8 @@ python3 art-source/make_roster_preview.py
 `CHIBI_PARTS` 可填 `walk,attack,hit,happy,sad` 的任意逗号子集。驱动结束时会把
 `changan-chibi-{id}.blend` 保存到待机姿态；宋江还会保留原样板文件名
 `changan-chibi-v3.blend`。当前已实现 `songjiang`、`likui`、`wusong`、
-`sunerniang`、`husanniang`、`panjinlian` 六个构建器；其余 9 人待参考图/用户确认后继续。
+`sunerniang`、`husanniang`、`panjinlian` 六个构建器；其余 9 人已补齐正面参考图用于
+Q 版头像，3D 精灵还需要侧面/背面参考图与建模，后续再补。
 
 ## 后续可选
 
@@ -205,7 +208,8 @@ python3 art-source/make_roster_preview.py
    扈三娘双刀等各自兵器/招式？如需武器，要额外建模并重渲染动作。
 4. 特效与表情：是否需要把高兴的星星、沮丧的乌云、攻击的掌风做进精灵，还是
    由游戏代码叠加；是否需要高兴闭眼笑、沮丧垂眉等表情变化。
-5. 参考图：本次 6 人已经完成；按用户指示先做这 6 人，其余 9 人后续再补。
+5. 参考图：6 人的 3D 精灵已完成；其余 9 人的正面参考图已用于生成 Q 版头像，3D 精灵
+   待后续补齐侧面/背面参考图与建模。
 
 行走精灵已按上述方式接入；四动作若后续要接入，需要：
 

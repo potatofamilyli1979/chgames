@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Build the six in-game Q-version avatars from the front references.
+"""Build the fifteen in-game Q-version avatars from the front references.
 
-For each of the six characters the face is located from the skin mask, the
+For each of the fifteen characters the face is located from the skin mask, the
 square crop is sized from the head width (head occupies ~67% of the square)
 and given 10% headroom.  A dark-green radial background matching the original
 avatar set is composited in, then the 512x512 result is written to
-``public/avatars/characters/{id}.webp``.
+``public/avatars/characters/{id}.webp``.  The same crops are also written as
+15 1024x1024 source PNGs for 斗地主 (``doudizhu/sources/avatars``) and the
+512x512 WebPs are copied to 斗地主 and 麻将's runtime avatar directories.
 
 The original avatar files are kept in ``art-source/avatars/original/`` so the
 change can be reviewed or reverted.  The generated PNG sources and preview
@@ -27,20 +29,33 @@ INGAME_DIR = ROOT / "public" / "avatars" / "characters"
 SOURCE_DIR = ROOT / "art-source" / "avatars" / "q"
 BACKUP_DIR = ROOT / "art-source" / "avatars" / "original"
 PREVIEW_DIR = ROOT / "artifacts" / "avatars"
+DOUDIZHU_AVATAR_DIR = ROOT.parent / "doudizhu" / "public" / "avatars" / "characters"
+MAHJONG_AVATAR_DIR = ROOT.parent / "mahjong" / "public" / "avatars" / "characters"
+DOUDIZHU_SOURCE_DIR = ROOT.parent / "doudizhu" / "sources" / "avatars"
 FONT = "/usr/share/fonts/opentype/SourceHanSansCN/Source Han Sans CN Bold.otf"
 
 CHARACTERS = [
     ("songjiang", "宋江"),
     ("likui", "李逵"),
     ("wusong", "武松"),
+    ("linchong", "林冲"),
+    ("luzhishen", "鲁智深"),
+    ("shiqian", "时迁"),
+    ("wuyong", "吴用"),
+    ("wudalang", "武大郎"),
     ("sunerniang", "孙二娘"),
     ("husanniang", "扈三娘"),
     ("panjinlian", "潘金莲"),
+    ("wangpo", "王婆"),
+    ("gudasao", "顾大嫂"),
+    ("yanpoxi", "阎婆惜"),
+    ("lishishi", "李师师"),
 ]
 
 HEAD_FRACTION = 0.67
 TOP_MARGIN = 0.10
 OUTPUT_SIZE = 512
+HIGH_RES_SIZE = 1024
 WEBP_QUALITY = 92
 
 FOREST_BG = (22, 42, 36)
@@ -121,13 +136,14 @@ def make_avatar(cid: str, name: str) -> dict:
         )
     background = make_background(side_px)
     background.alpha_composite(canvas)
-    avatar = background.convert("RGB").resize(
-        (OUTPUT_SIZE, OUTPUT_SIZE), Image.LANCZOS
-    )
+    composite = background.convert("RGB")
+    avatar = composite.resize((OUTPUT_SIZE, OUTPUT_SIZE), Image.LANCZOS)
+    source_avatar = composite.resize((HIGH_RES_SIZE, HIGH_RES_SIZE), Image.LANCZOS)
     return {
         "id": cid,
         "name": name,
         "avatar": avatar,
+        "source_avatar": source_avatar,
         "bbox": bbox,
         "head_width": head_width,
         "side": side_px,
@@ -139,7 +155,8 @@ def make_avatar(cid: str, name: str) -> dict:
 
 def preview_squares(avatars) -> Image.Image:
     cell, gap, margin, top = 256, 16, 18, 52
-    cols, rows = 3, 2
+    cols = 5
+    rows = (len(avatars) + cols - 1) // cols
     sheet = Image.new(
         "RGBA",
         (margin * 2 + cols * cell + (cols - 1) * gap,
@@ -147,7 +164,7 @@ def preview_squares(avatars) -> Image.Image:
         FOREST_BG + (255,),
     )
     d = ImageDraw.Draw(sheet)
-    d.text((margin, 20), "水浒六人 · Q版头像 · 方形角色卡",
+    d.text((margin, 20), "水浒十五人 · Q版头像 · 方形角色卡",
            font=font(24), fill=GOLD, anchor="lm")
     for i, a in enumerate(avatars):
         r, c = divmod(i, cols)
@@ -164,33 +181,39 @@ def preview_squares(avatars) -> Image.Image:
 
 def preview_hero(avatars) -> Image.Image:
     cw, ch = 150, 200
-    gap, margin, top = 12, 18, 52
+    gap, row_gap, margin, top = 12, 12, 18, 52
+    cols = 5
+    rows = (len(avatars) + cols - 1) // cols
     sheet = Image.new(
         "RGBA",
-        (margin * 2 + len(avatars) * cw + (len(avatars) - 1) * gap,
-         top + ch + 38),
+        (margin * 2 + cols * cw + (cols - 1) * gap,
+         top + rows * (ch + 38) + (rows - 1) * row_gap + margin),
         FOREST_BG + (255,),
     )
     d = ImageDraw.Draw(sheet)
     d.text((margin, 20), "3:4 肖像卡中实际显示的中央 75%",
            font=font(24), fill=GOLD, anchor="lm")
     for i, a in enumerate(avatars):
-        x = margin + i * (cw + gap)
+        r, c = divmod(i, cols)
+        x = margin + c * (cw + gap)
+        y = top + r * (ch + 38 + row_gap)
         central = a["avatar"].crop((64, 0, 448, 512)).resize(
             (cw, ch), Image.LANCZOS
         ).convert("RGBA")
-        sheet.alpha_composite(central, (x, top))
-        d.text((x + cw // 2, top + ch + 16), a["name"],
+        sheet.alpha_composite(central, (x, y))
+        d.text((x + cw // 2, y + ch + 16), a["name"],
                font=font(18), fill=GOLD, anchor="mm")
     return sheet
 
 
 def preview_circles(avatars) -> Image.Image:
     cell, gap, margin, top = 96, 16, 18, 52
+    cols = 5
+    rows = (len(avatars) + cols - 1) // cols
     sheet = Image.new(
         "RGBA",
-        (margin * 2 + len(avatars) * cell + (len(avatars) - 1) * gap,
-         top + cell + 34),
+        (margin * 2 + cols * cell + (cols - 1) * gap,
+         top + rows * (cell + 34) + (rows - 1) * gap + margin),
         FOREST_BG + (255,),
     )
     d = ImageDraw.Draw(sheet)
@@ -199,42 +222,51 @@ def preview_circles(avatars) -> Image.Image:
     mask = Image.new("L", (cell, cell), 0)
     ImageDraw.Draw(mask).ellipse((0, 0, cell - 1, cell - 1), fill=255)
     for i, a in enumerate(avatars):
-        x = margin + i * (cell + gap)
+        r, c = divmod(i, cols)
+        x = margin + c * (cell + gap)
+        y = top + r * (cell + 34 + gap)
         thumb = a["avatar"].resize((cell, cell), Image.LANCZOS).convert("RGBA")
-        sheet.paste(thumb, (x, top), mask)
-        d.text((x + cell // 2, top + cell + 16), a["name"],
+        sheet.paste(thumb, (x, y), mask)
+        d.text((x + cell // 2, y + cell + 16), a["name"],
                font=font(18), fill=GOLD, anchor="mm")
     return sheet
 
 
 def old_vs_new(avatars) -> Image.Image:
-    cell, gap, margin, top = 200, 12, 18, 48
+    cell, pair_gap, col_gap, row_gap = 132, 8, 18, 12
+    cols = 5
+    rows = (len(avatars) + cols - 1) // cols
+    pair_w = cell * 2 + pair_gap
+    row_h = 16 + cell + 26
+    margin, top = 18, 52
     sheet = Image.new(
         "RGBA",
-        (margin * 2 + len(avatars) * cell + (len(avatars) - 1) * gap,
-         top + 2 * (cell + 28) + 20),
+        (margin * 2 + cols * pair_w + (cols - 1) * col_gap,
+         top + rows * row_h + (rows - 1) * row_gap + margin),
         FOREST_BG + (255,),
     )
     d = ImageDraw.Draw(sheet)
     d.text((margin, 18), "旧头像与新 Q 版头像对照",
            font=font(24), fill=GOLD, anchor="lm")
     for i, a in enumerate(avatars):
-        x = margin + i * (cell + gap)
+        r, c = divmod(i, cols)
+        x = margin + c * (pair_w + col_gap)
+        y = top + r * (row_h + row_gap)
+        d.text((x + cell // 2, y + 8), "旧", font=font(14),
+               fill=GOLD, anchor="mm")
+        d.text((x + cell + pair_gap + cell // 2, y + 8), "新 Q版", font=font(14),
+               fill=GOLD, anchor="mm")
         old_path = BACKUP_DIR / f"{a['id']}.webp"
         if old_path.exists():
             old = Image.open(old_path).convert("RGBA").resize(
                 (cell, cell), Image.LANCZOS
             )
-            sheet.alpha_composite(old, (x, top))
-        d.text((x + cell // 2, top - 8), "旧", font=font(14),
-               fill=GOLD, anchor="mm")
+            sheet.alpha_composite(old, (x, y + 16))
         sheet.alpha_composite(
             a["avatar"].resize((cell, cell), Image.LANCZOS).convert("RGBA"),
-            (x, top + cell + 28),
+            (x + cell + pair_gap, y + 16),
         )
-        d.text((x + cell // 2, top + cell + 20), "新 Q 版",
-               font=font(14), fill=GOLD, anchor="mm")
-        d.text((x + cell // 2, top + 2 * cell + 36), a["name"],
+        d.text((x + pair_w // 2, y + 16 + cell + 15), a["name"],
                font=font(18), fill=GOLD, anchor="mm")
     return sheet
 
@@ -270,6 +302,8 @@ def main() -> None:
         avatar.save(source_path)
         out_path = INGAME_DIR / f"{a['id']}.webp"
         avatar.save(out_path, "WEBP", quality=WEBP_QUALITY, method=6)
+        if DOUDIZHU_SOURCE_DIR.is_dir():
+            a["source_avatar"].save(DOUDIZHU_SOURCE_DIR / f"{a['id']}.png")
         if out_path.stat().st_size <= 1000:
             raise RuntimeError(f"{a['id']}: avatar file too small")
         lines.append(
@@ -279,6 +313,22 @@ def main() -> None:
             f"bytes={out_path.stat().st_size}"
         )
         print(lines[-1])
+
+    for label, target in (
+        ("doudizhu", DOUDIZHU_AVATAR_DIR),
+        ("mahjong", MAHJONG_AVATAR_DIR),
+    ):
+        if not target.is_dir():
+            print(f"skip {label}: missing {target}")
+            continue
+        for a in avatars:
+            shutil.copy2(
+                INGAME_DIR / f"{a['id']}.webp",
+                target / f"{a['id']}.webp",
+            )
+        print(f"synced {len(avatars)} avatars to {target}")
+    if DOUDIZHU_SOURCE_DIR.is_dir():
+        print(f"updated {len(avatars)} 1024-source PNGs in {DOUDIZHU_SOURCE_DIR}")
 
     sheets = {
         "q-avatars-square.png": preview_squares(avatars),

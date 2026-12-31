@@ -74,11 +74,13 @@ Tauri 2 + React 19 + TypeScript + Vite 的四人单机大富翁。玩家从水�
 
 游戏当前**只保留宋江、李逵、武松、孙二娘、扈三娘、潘金莲 6 位角色**（`src/characters.ts`）：
 玩家选 1 位，电脑从其余 5 位中抽 3 位上场。原先的另外 9 人已从角色数据、选择页与对局中
-移除；他们的头像/开场白/旧精灵文件仍留在 `public/` 下作为备用素材，但不会出现在游戏里。
+移除；15 位角色的头像现已全部换成 Q 版头肩头像（其余 9 位供斗地主和麻将复用），
+他们的开场白/旧精灵文件仍留在 `public/` 下作为备用素材，但不会出现在游戏里。
 
-- 6 人的头像已按 Q 版正面参考图截取头肩，覆盖到 `public/avatars/characters/*.webp`
-  （512×512 RGB WebP、深绿底）；生成脚本 `art-source/build_q_avatars.py`。6 条开场白复用
-  `public/voice/intro/*.wav`，在角色选择页可试听，开局也会播放玩家角色开场白。
+- 15 位角色的头像已全部按 Q 版正面参考图截取头肩，覆盖到 `public/avatars/characters/*.webp`
+  （512×512 RGB WebP、深绿底）；生成脚本 `art-source/build_q_avatars.py` 会把同一套头像
+  同步到斗地主和麻将，并输出斗地主的 1024 PNG 源图。大富翁当前使用其中 6 人；6 条在用
+  开场白复用 `public/voice/intro/*.wav`，在角色选择页可试听，开局也会播放玩家角色开场白。
 - **行走精灵已换成 Q 版 3D 描边**：`public/sprites/{角色id}-{方向}.webp`，6 人 × 8 方向共
   48 张；每张 5 帧横向排列（128×192/帧，640×192 总尺寸），第 1 帧 idle、后 4 帧 walk。
   旧 6 套 48 张精灵备份在 `art-source/runtime-backup/2026-12-31/`。
@@ -160,7 +162,7 @@ dafuweng/
 │   ├── buildings/         8 张城市建筑表（每张 20 帧；长安已换 v3）
 │   ├── maps/changan-base.webp  长安 v3 空棋盘底图（6000×4000）
 │   ├── art/changan/       八景独立名楼 32 帧、四角 4 帧、透明高件 10 帧
-│   ├── avatars/characters/ 6 位在用头像（Q 版，另保留 9 位旧头像）
+│   ├── avatars/characters/ 15 位 Q 版头像（本游戏在用 6 位）
 │   ├── voice/intro/       6 位在用开场白（另保留 9 位旧语音）
 │   ├── audio/             bgm.mp3 与 5 个短音效
 │   └── art/cover.webp     大厅同源的大富翁插画
@@ -302,8 +304,9 @@ exec /home/david/.local/opt/dafuweng/bin/dafuweng "$@"
 
 ## 美术与音频来源
 
-- 角色头像、角色姓名与身份、15 条开场白：复用同仓库 `mahjong/public/` 的既有资源；
-  没有重新生成或覆盖原文件。
+- 15 位角色头像：由 `art-source/build_q_avatars.py` 从 `人物设计图/*-正面.png` 生成
+  Q 版头肩头像（512×512 WebP、深绿底），同一套头像也会同步到斗地主和麻将；角色姓名与
+  15 条开场白继续复用同仓库既有资源，未重新生成。
 - 行走精灵、建筑、城市画面、棋盘、骰子、界面装饰：本项目内程序化 SVG/CSS/Canvas 实现。
 - 地图网格模板与美术交付清单：见 [docs/art-spec.md](docs/art-spec.md)。
 - 背景音乐源为工作区根目录的 `长安市声.wav`（60 秒，未入库）；压缩后的
