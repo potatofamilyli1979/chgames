@@ -22,7 +22,12 @@ describe("角色头像资源", () => {
     for (const name of WATER_MARGIN_NAMES) {
       const url = characterAvatarUrl(name);
       expect(url, name).toBeTruthy();
-      const file = resolve(process.cwd(), "public", url!.replace(/^\/+/, ""));
+      expect(url!, name).toMatch(/\?v=[^&]+$/);
+      const file = resolve(
+        process.cwd(),
+        "public",
+        url!.replace(/^\/+/, "").split("?")[0]!,
+      );
       expect(existsSync(file), `${name} 缺少头像 ${url}`).toBe(true);
       expect(readFileSync(file).subarray(8, 12).toString("ascii")).toBe("WEBP");
     }

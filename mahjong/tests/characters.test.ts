@@ -19,6 +19,9 @@ describe("水浒角色与头像", () => {
     expect(CHARACTER_IDS).toHaveLength(15);
     expect(new Set(CHARACTER_IDS).size).toBe(15);
     expect(CHARACTER_AVATAR_URLS).toHaveLength(15);
+    for (const url of CHARACTER_AVATAR_URLS) {
+      expect(url).toMatch(/\?v=[^&]+$/);
+    }
     expect(MALE_CHARACTER_IDS.length + FEMALE_CHARACTER_IDS.length).toBe(15);
     const directory = resolve(process.cwd(), "public/avatars/characters");
     const files = readdirSync(directory).filter((file) => file.endsWith(".webp"));
