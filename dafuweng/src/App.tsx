@@ -53,7 +53,8 @@ import { seatColor } from "./ui/theme";
 const AI_ROLL_DELAY_MS = 650;
 const AI_ACTION_DELAY_MS = 470;
 const AI_CARD_DELAY_MS = 1700;
-const STEP_DELAY_MS = 175;
+// 每走一格 500ms，即每秒 2 格。
+const STEP_DELAY_MS = 500;
 const MOVE_START_DELAY_MS = 280;
 const EMPTY_DIRECTIONS: Record<Seat, Direction> = {
   0: "down",

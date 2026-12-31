@@ -489,7 +489,7 @@ img {
 
 .dw-roster-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   margin-top: 12px;
 }
@@ -3448,6 +3448,7 @@ img {
   }
 
   .dw-roster-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
   }
 
@@ -3512,7 +3513,7 @@ img {
 
 @media (max-width: 380px) and (orientation: portrait) {
   .dw-roster-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
   }
 

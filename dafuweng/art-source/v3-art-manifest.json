@@ -1,0 +1,3140 @@
+{
+  "schema": "changan-v3-art-manifest/1",
+  "generatedAt": "2026-12-31T17:22:06+08:00",
+  "validator": "art-source/validate_v3_assets.py",
+  "status": "ok",
+  "frame": {
+    "width": 192,
+    "height": 224,
+    "renderWidth": 768,
+    "renderHeight": 896,
+    "format": "RGBA",
+    "background": "transparent"
+  },
+  "anchor": {
+    "x": 96,
+    "y": 206,
+    "renderX": 384,
+    "renderY": 824
+  },
+  "camera": {
+    "name": "CamBldg",
+    "type": "ORTHO",
+    "orthoScale": 1.6970562934875488,
+    "location": [
+      -6.123723983764648,
+      -6.123723983764648,
+      5.0
+    ],
+    "rotationEulerDegrees": [
+      60.0,
+      0.0,
+      -45.0
+    ],
+    "shiftX": 0.0,
+    "shiftY": 0.4895828068256378,
+    "sensorFit": "HORIZONTAL",
+    "renderEngine": "Eevee",
+    "renderResolution": [
+      768,
+      896
+    ],
+    "downscale": "Pillow LANCZOS 768x896 -> 192x224"
+  },
+  "sourceFiles": [
+    "art-source/buildings_v3.py",
+    "art-source/landmarks_v3.py",
+    "art-source/generic_v3.py",
+    "art-source/props_lib_v3.py",
+    "art-source/props_v3.py",
+    "art-source/corners_v3.py"
+  ],
+  "groups": [
+    {
+      "id": "generic-buildings",
+      "count": 20,
+      "folder": "public/art/incoming/buildings-v3",
+      "typeOrder": [
+        "house",
+        "shop",
+        "tower",
+        "temple",
+        "major"
+      ],
+      "frameIndexFormula": "typeOrderIndex * 4 + (level - 1)",
+      "strip": "public/art/incoming/buildings-v3/changan-buildings-strip.png",
+      "note": "Matches the 20-frame order used by public/buildings/changan.webp in the current runtime."
+    },
+    {
+      "id": "landmarks",
+      "count": 32,
+      "folder": "public/art/incoming/buildings-v3",
+      "landmarkIds": [
+        "dayanta",
+        "xiaoyanta",
+        "daminggong",
+        "xingqinggong",
+        "daxishi",
+        "dongshi",
+        "qujiangchi",
+        "qinglongsi"
+      ],
+      "note": "Eight unique major landmarks x L1-L4; also shown in buildings-v3 folder."
+    },
+    {
+      "id": "corners",
+      "count": 4,
+      "folder": "public/art/incoming/corners-v3",
+      "cornerIds": [
+        "start",
+        "tax",
+        "jail",
+        "event"
+      ],
+      "runtimeTileIndices": {
+        "start": 0,
+        "tax": 13,
+        "jail": 26,
+        "event": 39
+      },
+      "strip": "public/art/incoming/corners-v3/changan-corners-strip.png"
+    },
+    {
+      "id": "props",
+      "count": 10,
+      "folder": "public/art/incoming/props-v3",
+      "propIds": [
+        "tree-pine",
+        "tree-huai",
+        "tree-willow",
+        "rock-group",
+        "reeds",
+        "pavilion-small",
+        "waterside-pavilion",
+        "bridge-small",
+        "stone-lantern",
+        "incense-burner"
+      ],
+      "strip": "public/art/incoming/props-v3/changan-props-strip.png"
+    }
+  ],
+  "strips": [
+    {
+      "file": "public/art/incoming/buildings-v3/changan-buildings-strip.png",
+      "size": [
+        3840,
+        224
+      ],
+      "frames": [
+        "public/art/incoming/buildings-v3/changan-house-L1.png",
+        "public/art/incoming/buildings-v3/changan-house-L2.png",
+        "public/art/incoming/buildings-v3/changan-house-L3.png",
+        "public/art/incoming/buildings-v3/changan-house-L4.png",
+        "public/art/incoming/buildings-v3/changan-shop-L1.png",
+        "public/art/incoming/buildings-v3/changan-shop-L2.png",
+        "public/art/incoming/buildings-v3/changan-shop-L3.png",
+        "public/art/incoming/buildings-v3/changan-shop-L4.png",
+        "public/art/incoming/buildings-v3/changan-tower-L1.png",
+        "public/art/incoming/buildings-v3/changan-tower-L2.png",
+        "public/art/incoming/buildings-v3/changan-tower-L3.png",
+        "public/art/incoming/buildings-v3/changan-tower-L4.png",
+        "public/art/incoming/buildings-v3/changan-temple-L1.png",
+        "public/art/incoming/buildings-v3/changan-temple-L2.png",
+        "public/art/incoming/buildings-v3/changan-temple-L3.png",
+        "public/art/incoming/buildings-v3/changan-temple-L4.png",
+        "public/art/incoming/buildings-v3/changan-major-L1.png",
+        "public/art/incoming/buildings-v3/changan-major-L2.png",
+        "public/art/incoming/buildings-v3/changan-major-L3.png",
+        "public/art/incoming/buildings-v3/changan-major-L4.png"
+      ],
+      "matchesSingles": true,
+      "status": "ok"
+    },
+    {
+      "file": "public/art/incoming/corners-v3/changan-corners-strip.png",
+      "size": [
+        768,
+        224
+      ],
+      "frames": [
+        "public/art/incoming/corners-v3/changan-start.png",
+        "public/art/incoming/corners-v3/changan-tax.png",
+        "public/art/incoming/corners-v3/changan-jail.png",
+        "public/art/incoming/corners-v3/changan-event.png"
+      ],
+      "matchesSingles": true,
+      "status": "ok"
+    },
+    {
+      "file": "public/art/incoming/props-v3/changan-props-strip.png",
+      "size": [
+        1920,
+        224
+      ],
+      "frames": [
+        "public/art/incoming/props-v3/tree-pine.png",
+        "public/art/incoming/props-v3/tree-huai.png",
+        "public/art/incoming/props-v3/tree-willow.png",
+        "public/art/incoming/props-v3/rock-group.png",
+        "public/art/incoming/props-v3/reeds.png",
+        "public/art/incoming/props-v3/pavilion-small.png",
+        "public/art/incoming/props-v3/waterside-pavilion.png",
+        "public/art/incoming/props-v3/bridge-small.png",
+        "public/art/incoming/props-v3/stone-lantern.png",
+        "public/art/incoming/props-v3/incense-burner.png"
+      ],
+      "matchesSingles": true,
+      "status": "ok"
+    }
+  ],
+  "frames": [
+    {
+      "id": "generic.house.L1",
+      "group": "generic-buildings",
+      "type": "house",
+      "level": 1,
+      "label": "民居 L1",
+      "proposedFinalPath": "buildings/changan-house-L1.png",
+      "frameIndex": 0,
+      "v3File": "public/art/incoming/buildings-v3/changan-house-L1.png",
+      "source4x": "artifacts/renders-v3/house-L1@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-house-L1.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        44,
+        112,
+        148,
+        224
+      ],
+      "bbox4x": [
+        184,
+        456,
+        584,
+        893
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1532,
+      "sha256": "95ae47bc7b668cefc1bcdfa5b29b9d5b1d9830a5134766ee1b83f2517f4c48de",
+      "sha256Source4x": "8f69d39e373498505f5a1900d9a2fb5820d38b21ea9e861d750218425e3f6a3c",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.house.L2",
+      "group": "generic-buildings",
+      "type": "house",
+      "level": 2,
+      "label": "民居 L2",
+      "proposedFinalPath": "buildings/changan-house-L2.png",
+      "frameIndex": 1,
+      "v3File": "public/art/incoming/buildings-v3/changan-house-L2.png",
+      "source4x": "artifacts/renders-v3/house-L2@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-house-L2.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        40,
+        106,
+        152,
+        224
+      ],
+      "bbox4x": [
+        170,
+        433,
+        598,
+        891
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1614,
+      "sha256": "38090fb28690e099235ba6835a95bf22c5c49c27e958e63dc9d8dbeaf8aa6d05",
+      "sha256Source4x": "258955575ea2772b6eaa5c01c2f0596e9a250d8b71c5548a4a791c35af9deeb7",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.house.L3",
+      "group": "generic-buildings",
+      "type": "house",
+      "level": 3,
+      "label": "民居 L3",
+      "proposedFinalPath": "buildings/changan-house-L3.png",
+      "frameIndex": 2,
+      "v3File": "public/art/incoming/buildings-v3/changan-house-L3.png",
+      "source4x": "artifacts/renders-v3/house-L3@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-house-L3.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        40,
+        81,
+        152,
+        224
+      ],
+      "bbox4x": [
+        170,
+        333,
+        598,
+        893
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.2056,
+      "sha256": "fffae03115cf873bec4461d902a2ddd6f5e3f7fa2a519a6c16f96eadcce87a8c",
+      "sha256Source4x": "b2b1f4464d5d9c1f9f09d95ca7431a254d4b8f9e8382769384cfce7668336dd7",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.house.L4",
+      "group": "generic-buildings",
+      "type": "house",
+      "level": 4,
+      "label": "民居 L4",
+      "proposedFinalPath": "buildings/changan-house-L4.png",
+      "frameIndex": 3,
+      "v3File": "public/art/incoming/buildings-v3/changan-house-L4.png",
+      "source4x": "artifacts/renders-v3/house-L4@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-house-L4.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        39,
+        44,
+        153,
+        224
+      ],
+      "bbox4x": [
+        165,
+        183,
+        603,
+        894
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.2647,
+      "sha256": "0cf6c34c62b7f5c6892023e66cf4ccd0f718bec734ec783a0536407eaad1f687",
+      "sha256Source4x": "2b3374b872cab4fc4596e52d7e470d86dedbf5eb877153b6b2849b8e0b056008",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.shop.L1",
+      "group": "generic-buildings",
+      "type": "shop",
+      "level": 1,
+      "label": "商铺 L1",
+      "proposedFinalPath": "buildings/changan-shop-L1.png",
+      "frameIndex": 4,
+      "v3File": "public/art/incoming/buildings-v3/changan-shop-L1.png",
+      "source4x": "artifacts/renders-v3/generic-shop-L1@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-shop-L1.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        50,
+        141,
+        138,
+        224
+      ],
+      "bbox4x": [
+        208,
+        572,
+        541,
+        894
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0917,
+      "sha256": "ecae87a3c38b1d6c3536f4965d1a88fdc1660b6321f66619e95acae45b1c7e34",
+      "sha256Source4x": "f3dd790e592487103f7e256b056b90ed47db40285601dcb1a039d7d23d86b8a3",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.shop.L2",
+      "group": "generic-buildings",
+      "type": "shop",
+      "level": 2,
+      "label": "商铺 L2",
+      "proposedFinalPath": "buildings/changan-shop-L2.png",
+      "frameIndex": 5,
+      "v3File": "public/art/incoming/buildings-v3/changan-shop-L2.png",
+      "source4x": "artifacts/renders-v3/generic-shop-L2@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-shop-L2.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        43,
+        133,
+        139,
+        224
+      ],
+      "bbox4x": [
+        182,
+        543,
+        547,
+        894
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1077,
+      "sha256": "54c17fcffe762c8fb03f8dc480e5d890e449752b36af64d5c86a650be436ccb5",
+      "sha256Source4x": "641dbebea1c9303f4e44dbdd698832e15ca0bd118a0bb9dd51a0342da5eb33bf",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.shop.L3",
+      "group": "generic-buildings",
+      "type": "shop",
+      "level": 3,
+      "label": "商铺 L3",
+      "proposedFinalPath": "buildings/changan-shop-L3.png",
+      "frameIndex": 6,
+      "v3File": "public/art/incoming/buildings-v3/changan-shop-L3.png",
+      "source4x": "artifacts/renders-v3/generic-shop-L3@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-shop-L3.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        51,
+        109,
+        134,
+        224
+      ],
+      "bbox4x": [
+        214,
+        443,
+        528,
+        891
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1282,
+      "sha256": "9030cd42b08fd7ab67cfb9b7a57efa933d8c87ef8264f5d3209e610422bb17d9",
+      "sha256Source4x": "914df481d0d1a0972f4067f1ec5f7f92f353246d8dcab418b0c0a6c6495e74be",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.shop.L4",
+      "group": "generic-buildings",
+      "type": "shop",
+      "level": 4,
+      "label": "商铺 L4",
+      "proposedFinalPath": "buildings/changan-shop-L4.png",
+      "frameIndex": 7,
+      "v3File": "public/art/incoming/buildings-v3/changan-shop-L4.png",
+      "source4x": "artifacts/renders-v3/generic-shop-L4@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-shop-L4.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        46,
+        101,
+        137,
+        224
+      ],
+      "bbox4x": [
+        192,
+        412,
+        538,
+        892
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1475,
+      "sha256": "cc3b6231b9066258ed7be5552ffda02b168b28add32dbfd36128587a1a987da4",
+      "sha256Source4x": "6edf6ef0c8bb4a513065e18f4db49fe969d67a1753e264ff554546363ade33e9",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.tower.L1",
+      "group": "generic-buildings",
+      "type": "tower",
+      "level": 1,
+      "label": "楼阁 L1",
+      "proposedFinalPath": "buildings/changan-tower-L1.png",
+      "frameIndex": 8,
+      "v3File": "public/art/incoming/buildings-v3/changan-tower-L1.png",
+      "source4x": "artifacts/renders-v3/generic-tower-L1@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-tower-L1.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        60,
+        124,
+        132,
+        224
+      ],
+      "bbox4x": [
+        250,
+        495,
+        518,
+        889
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0945,
+      "sha256": "9c901fdb50861b8987f736ee93583c94feb0b9632ff3a9e2342ededc193d01ac",
+      "sha256Source4x": "89baf911eed5c7500f97f848a49371dc3e39e4c250f69cc5e60b64fe8409ed15",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.tower.L2",
+      "group": "generic-buildings",
+      "type": "tower",
+      "level": 2,
+      "label": "楼阁 L2",
+      "proposedFinalPath": "buildings/changan-tower-L2.png",
+      "frameIndex": 9,
+      "v3File": "public/art/incoming/buildings-v3/changan-tower-L2.png",
+      "source4x": "artifacts/renders-v3/generic-tower-L2@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-tower-L2.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        56,
+        110,
+        136,
+        224
+      ],
+      "bbox4x": [
+        234,
+        441,
+        534,
+        890
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1171,
+      "sha256": "e42b65914246f4842884e8ee0bde954f3d8baf818df3815f4bee944906164d20",
+      "sha256Source4x": "9397aa56e7d5c20162d2df9d5a44966c9f9aafe8e035175104d2a1f9e45cae88",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.tower.L3",
+      "group": "generic-buildings",
+      "type": "tower",
+      "level": 3,
+      "label": "楼阁 L3",
+      "proposedFinalPath": "buildings/changan-tower-L3.png",
+      "frameIndex": 10,
+      "v3File": "public/art/incoming/buildings-v3/changan-tower-L3.png",
+      "source4x": "artifacts/renders-v3/generic-tower-L3@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-tower-L3.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        52,
+        86,
+        140,
+        224
+      ],
+      "bbox4x": [
+        218,
+        346,
+        550,
+        892
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1544,
+      "sha256": "1a4a34d3ac9f39c6972f5b386a0768cb30684fb8c4b639ea6ffcad2795a7cbc5",
+      "sha256Source4x": "af1cb10088388297c7e098308578218f95fa0403c47c983b178efcae7151da62",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.tower.L4",
+      "group": "generic-buildings",
+      "type": "tower",
+      "level": 4,
+      "label": "楼阁 L4",
+      "proposedFinalPath": "buildings/changan-tower-L4.png",
+      "frameIndex": 11,
+      "v3File": "public/art/incoming/buildings-v3/changan-tower-L4.png",
+      "source4x": "artifacts/renders-v3/generic-tower-L4@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-tower-L4.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        48,
+        75,
+        144,
+        224
+      ],
+      "bbox4x": [
+        202,
+        301,
+        566,
+        893
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1793,
+      "sha256": "eab8ef53065079ad25754027f7964bec840a4c7f1470c77aad1966f30f3a58e0",
+      "sha256Source4x": "8128b2fe45127b6ff08cf8ae002611ee0f5594287f4ac60e60f18be9c0347581",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.temple.L1",
+      "group": "generic-buildings",
+      "type": "temple",
+      "level": 1,
+      "label": "寺观 L1",
+      "proposedFinalPath": "buildings/changan-temple-L1.png",
+      "frameIndex": 12,
+      "v3File": "public/art/incoming/buildings-v3/changan-temple-L1.png",
+      "source4x": "artifacts/renders-v3/generic-temple-L1@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-temple-L1.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        44,
+        127,
+        129,
+        221
+      ],
+      "bbox4x": [
+        184,
+        516,
+        508,
+        875
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1149,
+      "sha256": "b74e1ddd6f38e197ea822c06b59698afe151e32e834ee9f775019f545abb54e8",
+      "sha256Source4x": "82234f4d7c73aefdf6a6d3fbc81f1134752685b143f2eaee55446715ef0bd705",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.temple.L2",
+      "group": "generic-buildings",
+      "type": "temple",
+      "level": 2,
+      "label": "寺观 L2",
+      "proposedFinalPath": "buildings/changan-temple-L2.png",
+      "frameIndex": 13,
+      "v3File": "public/art/incoming/buildings-v3/changan-temple-L2.png",
+      "source4x": "artifacts/renders-v3/generic-temple-L2@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-temple-L2.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        39,
+        111,
+        130,
+        222
+      ],
+      "bbox4x": [
+        165,
+        453,
+        510,
+        879
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1504,
+      "sha256": "542579a5848efaeaab97686b29f1a6f14500f560e89f7c424f79d85bbf584ebf",
+      "sha256Source4x": "4d4b98bf119a508f3c864f25e7b323bf5b93d7f1609cd4ca423ecb5f590f33cb",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.temple.L3",
+      "group": "generic-buildings",
+      "type": "temple",
+      "level": 3,
+      "label": "寺观 L3",
+      "proposedFinalPath": "buildings/changan-temple-L3.png",
+      "frameIndex": 14,
+      "v3File": "public/art/incoming/buildings-v3/changan-temple-L3.png",
+      "source4x": "artifacts/renders-v3/generic-temple-L3@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-temple-L3.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        34,
+        99,
+        131,
+        223
+      ],
+      "bbox4x": [
+        144,
+        404,
+        513,
+        883
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1883,
+      "sha256": "f9935f03e29956b0374e25b02fe76f0b0b3b938f602af4fc73217b2103aa5beb",
+      "sha256Source4x": "400db5d9709408a3f163278829574344ebe9580e171947937f10d360e35fd7ce",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.temple.L4",
+      "group": "generic-buildings",
+      "type": "temple",
+      "level": 4,
+      "label": "寺观 L4",
+      "proposedFinalPath": "buildings/changan-temple-L4.png",
+      "frameIndex": 15,
+      "v3File": "public/art/incoming/buildings-v3/changan-temple-L4.png",
+      "source4x": "artifacts/renders-v3/generic-temple-L4@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-temple-L4.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        29,
+        96,
+        132,
+        224
+      ],
+      "bbox4x": [
+        125,
+        391,
+        517,
+        887
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.2062,
+      "sha256": "97a1a536e648eff3e714d226450f9a0110cb093ecb6fc02a1d92b44d7b99f111",
+      "sha256Source4x": "8e394a055ad4703f29468d018e4550c433287b2ea0868391cc6e3f74be99c79b",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.major.L1",
+      "group": "generic-buildings",
+      "type": "major",
+      "level": 1,
+      "label": "名胜大盘 L1",
+      "proposedFinalPath": "buildings/changan-major-L1.png",
+      "frameIndex": 16,
+      "v3File": "public/art/incoming/buildings-v3/changan-major-L1.png",
+      "source4x": "artifacts/renders-v3/generic-major-L1@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-L1.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        47,
+        133,
+        135,
+        222
+      ],
+      "bbox4x": [
+        198,
+        539,
+        531,
+        879
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.098,
+      "sha256": "db5e9af7481a4c2334bc5e8344df8a5ff1fad38b44163745765caa858328a266",
+      "sha256Source4x": "25d3c1acba3cd6d5bc7fe83252553760b51dea38042d381ddba196170be4a8a8",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.major.L2",
+      "group": "generic-buildings",
+      "type": "major",
+      "level": 2,
+      "label": "名胜大盘 L2",
+      "proposedFinalPath": "buildings/changan-major-L2.png",
+      "frameIndex": 17,
+      "v3File": "public/art/incoming/buildings-v3/changan-major-L2.png",
+      "source4x": "artifacts/renders-v3/generic-major-L2@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-L2.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        45,
+        100,
+        136,
+        223
+      ],
+      "bbox4x": [
+        190,
+        411,
+        533,
+        884
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1479,
+      "sha256": "c5111c62f47a111d28ad39d188c3bf3ca0bf0a149974095e819d4616b9603e28",
+      "sha256Source4x": "51c7b0aa3d148eefed711b342822eca2d59cf87ce3bf16cd39df5c2bd1e6aed8",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.major.L3",
+      "group": "generic-buildings",
+      "type": "major",
+      "level": 3,
+      "label": "名胜大盘 L3",
+      "proposedFinalPath": "buildings/changan-major-L3.png",
+      "frameIndex": 18,
+      "v3File": "public/art/incoming/buildings-v3/changan-major-L3.png",
+      "source4x": "artifacts/renders-v3/generic-major-L3@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-L3.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        42,
+        91,
+        138,
+        224
+      ],
+      "bbox4x": [
+        176,
+        374,
+        541,
+        889
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1705,
+      "sha256": "d3bdb3cce89f7c5932d0af0ef96a168e7f013ee3f3f930bcd8d598c1608a223c",
+      "sha256Source4x": "c28c365d623ad6af07a48cc1915ce483b4da20ce76e7356af584c5d02c525ef3",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "generic.major.L4",
+      "group": "generic-buildings",
+      "type": "major",
+      "level": 4,
+      "label": "名胜大盘 L4",
+      "proposedFinalPath": "buildings/changan-major-L4.png",
+      "frameIndex": 19,
+      "v3File": "public/art/incoming/buildings-v3/changan-major-L4.png",
+      "source4x": "artifacts/renders-v3/generic-major-L4@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-L4.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        37,
+        79,
+        140,
+        224
+      ],
+      "bbox4x": [
+        158,
+        325,
+        552,
+        894
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1999,
+      "sha256": "af5f7b5c7df83267a2aa76fe580fdda8b45e967639725f11439d123a96432490",
+      "sha256Source4x": "e70e29f01d11f423348442d5efcff63c3d9b3ade3c9ddc81fe34be40ab697ad7",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.dayanta.L1",
+      "group": "landmarks",
+      "landmarkId": "dayanta",
+      "level": 1,
+      "label": "大雁塔 L1",
+      "proposedFinalPath": "buildings/changan-major-dayanta-L1.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-dayanta-L1.png",
+      "source4x": "artifacts/renders-v3/major-dayanta-L1@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-dayanta-L1.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        42,
+        98,
+        150,
+        224
+      ],
+      "bbox4x": [
+        176,
+        401,
+        592,
+        892
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.2093,
+      "sha256": "0221db1e988b3b253ac4138531d2a7cc1879118014eb6f0ba7966ec6654de5b6",
+      "sha256Source4x": "244db3f9a42ca0fc6d4d84244a01e841f86e6cfc94a9166bfb838925bcd35536",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.dayanta.L2",
+      "group": "landmarks",
+      "landmarkId": "dayanta",
+      "level": 2,
+      "label": "大雁塔 L2",
+      "proposedFinalPath": "buildings/changan-major-dayanta-L2.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-dayanta-L2.png",
+      "source4x": "artifacts/renders-v3/major-dayanta-L2@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-dayanta-L2.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        42,
+        53,
+        150,
+        224
+      ],
+      "bbox4x": [
+        176,
+        221,
+        592,
+        892
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.3022,
+      "sha256": "4f4c81d5d8c479ed9cb7ee987bbdd51541aee48001c779bf202792ed4aeb8ad0",
+      "sha256Source4x": "500090f34548a77981e1620427f367f17d4305fc1cbf8c5f69aec19eab2e1351",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.dayanta.L3",
+      "group": "landmarks",
+      "landmarkId": "dayanta",
+      "level": 3,
+      "label": "大雁塔 L3",
+      "proposedFinalPath": "buildings/changan-major-dayanta-L3.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-dayanta-L3.png",
+      "source4x": "artifacts/renders-v3/major-dayanta-L3@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-dayanta-L3.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        42,
+        31,
+        150,
+        224
+      ],
+      "bbox4x": [
+        176,
+        132,
+        592,
+        892
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.3456,
+      "sha256": "be1f777a8dda2ac100cdfaf26172b4ffe6369613e56d283d2e2868de043cb48f",
+      "sha256Source4x": "3ad283f67185921fb96a8ddd7407f00d7dd0c79fb8697cf1cb7d59ce6c9f7f09",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.dayanta.L4",
+      "group": "landmarks",
+      "landmarkId": "dayanta",
+      "level": 4,
+      "label": "大雁塔 L4",
+      "proposedFinalPath": "buildings/changan-major-dayanta-L4.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-dayanta-L4.png",
+      "source4x": "artifacts/renders-v3/major-dayanta-L4@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-dayanta-L4.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        42,
+        8,
+        150,
+        224
+      ],
+      "bbox4x": [
+        176,
+        41,
+        592,
+        892
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.3883,
+      "sha256": "d0b9ba2f2f4a39bb7f88e62a52224635c124e6a937390b39baea6cb0243923cc",
+      "sha256Source4x": "a73aa3a68c0a950c1362bdb97d784baba7849901bb7c8bedb66dca1b139307b8",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.xiaoyanta.L1",
+      "group": "landmarks",
+      "landmarkId": "xiaoyanta",
+      "level": 1,
+      "label": "小雁塔 L1",
+      "proposedFinalPath": "buildings/changan-major-xiaoyanta-L1.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-xiaoyanta-L1.png",
+      "source4x": "artifacts/renders-v3/major-xiaoyanta-L1@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-xiaoyanta-L1.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        47,
+        123,
+        145,
+        224
+      ],
+      "bbox4x": [
+        199,
+        495,
+        569,
+        893
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1548,
+      "sha256": "dcb3c144967213f5100ab9cb219bbdc3f8fad10e7c33b3ef8aef4b4d9186716b",
+      "sha256Source4x": "51e9a0fab65932f72f0b678b1757c3019ebe58447228e7a1d5ef145f7bff5cb0",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.xiaoyanta.L2",
+      "group": "landmarks",
+      "landmarkId": "xiaoyanta",
+      "level": 2,
+      "label": "小雁塔 L2",
+      "proposedFinalPath": "buildings/changan-major-xiaoyanta-L2.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-xiaoyanta-L2.png",
+      "source4x": "artifacts/renders-v3/major-xiaoyanta-L2@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-xiaoyanta-L2.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        47,
+        86,
+        145,
+        224
+      ],
+      "bbox4x": [
+        199,
+        345,
+        569,
+        893
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.2216,
+      "sha256": "625aafc7a2fce56ea88d901c2c76150072169d69f8957e72fb77517e3b22bbd9",
+      "sha256Source4x": "830efbe2d5fc5022ebbf49d8a54f57725bf0f4991f6ff8cec29639bb8d0627c1",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.xiaoyanta.L3",
+      "group": "landmarks",
+      "landmarkId": "xiaoyanta",
+      "level": 3,
+      "label": "小雁塔 L3",
+      "proposedFinalPath": "buildings/changan-major-xiaoyanta-L3.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-xiaoyanta-L3.png",
+      "source4x": "artifacts/renders-v3/major-xiaoyanta-L3@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-xiaoyanta-L3.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        47,
+        47,
+        145,
+        224
+      ],
+      "bbox4x": [
+        199,
+        196,
+        569,
+        893
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.2821,
+      "sha256": "bf7ecb75dcd206f5c33905629ff222e044393f3f2c9d831c99740974618502cd",
+      "sha256Source4x": "f730ede8df71c2dfe1c66faad67d9dc95f8d176acc98183826a496be1ea6b305",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.xiaoyanta.L4",
+      "group": "landmarks",
+      "landmarkId": "xiaoyanta",
+      "level": 4,
+      "label": "小雁塔 L4",
+      "proposedFinalPath": "buildings/changan-major-xiaoyanta-L4.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-xiaoyanta-L4.png",
+      "source4x": "artifacts/renders-v3/major-xiaoyanta-L4@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-xiaoyanta-L4.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        47,
+        12,
+        145,
+        224
+      ],
+      "bbox4x": [
+        199,
+        47,
+        569,
+        893
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.3369,
+      "sha256": "84dc6a631d6fd19161f538d2b41ea0c34a596c7a171b7ff95434cf4f1d3842f2",
+      "sha256Source4x": "d289f1ef3c102b87d373c1cd7fa3771fcc3c31e77a93c3ff97832c9d6d81b80d",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.daminggong.L1",
+      "group": "landmarks",
+      "landmarkId": "daminggong",
+      "level": 1,
+      "label": "大明宫 L1",
+      "proposedFinalPath": "buildings/changan-major-daminggong-L1.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-daminggong-L1.png",
+      "source4x": "artifacts/renders-v3/major-daminggong-L1@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-daminggong-L1.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        47,
+        127,
+        145,
+        224
+      ],
+      "bbox4x": [
+        198,
+        515,
+        570,
+        889
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1176,
+      "sha256": "9566f50edb3c984d350c5c4e5d2871c3bb70b6e7cb9cad6a6b2a7bff31d8ac7f",
+      "sha256Source4x": "0886467b5e0dbc465ef99646fcafd0cdd60a3981b3bdfcefd7867c2fce05ab8b",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.daminggong.L2",
+      "group": "landmarks",
+      "landmarkId": "daminggong",
+      "level": 2,
+      "label": "大明宫 L2",
+      "proposedFinalPath": "buildings/changan-major-daminggong-L2.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-daminggong-L2.png",
+      "source4x": "artifacts/renders-v3/major-daminggong-L2@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-daminggong-L2.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        45,
+        90,
+        147,
+        224
+      ],
+      "bbox4x": [
+        190,
+        368,
+        578,
+        890
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1762,
+      "sha256": "ec17d4fc63f4eeccf1f49f146e9b7adf1f560dd654546349d35da25b2e15393b",
+      "sha256Source4x": "cfb3be1fb8a219c05a4956a7dcf2856d3ec74e6e11f82a29f17f5b2aa60c8f91",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.daminggong.L3",
+      "group": "landmarks",
+      "landmarkId": "daminggong",
+      "level": 3,
+      "label": "大明宫 L3",
+      "proposedFinalPath": "buildings/changan-major-daminggong-L3.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-daminggong-L3.png",
+      "source4x": "artifacts/renders-v3/major-daminggong-L3@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-daminggong-L3.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        38,
+        81,
+        148,
+        224
+      ],
+      "bbox4x": [
+        161,
+        332,
+        582,
+        893
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.2245,
+      "sha256": "8a17dc389b06c9281aa0ca2f6100c6f9190e044bf89d03518fb546852b0e42b7",
+      "sha256Source4x": "c071412926e7282cc031aab9fa5aa94b2116287c5e48918db78cb856333cba81",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.daminggong.L4",
+      "group": "landmarks",
+      "landmarkId": "daminggong",
+      "level": 4,
+      "label": "大明宫 L4",
+      "proposedFinalPath": "buildings/changan-major-daminggong-L4.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-daminggong-L4.png",
+      "source4x": "artifacts/renders-v3/major-daminggong-L4@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-daminggong-L4.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        37,
+        71,
+        149,
+        224
+      ],
+      "bbox4x": [
+        159,
+        292,
+        587,
+        894
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.2571,
+      "sha256": "2d6b8f26e425be22ede2d8efa983f3c8848c5752c133cfd9de657d0282e4be05",
+      "sha256Source4x": "caff4444559ba05fb3502de2a653f84ba810d68f464400dda2f204883367d1b0",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.xingqinggong.L1",
+      "group": "landmarks",
+      "landmarkId": "xingqinggong",
+      "level": 1,
+      "label": "兴庆宫 L1",
+      "proposedFinalPath": "buildings/changan-major-xingqinggong-L1.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-xingqinggong-L1.png",
+      "source4x": "artifacts/renders-v3/major-xingqinggong-L1@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-xingqinggong-L1.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        59,
+        132,
+        132,
+        220
+      ],
+      "bbox4x": [
+        246,
+        537,
+        518,
+        873
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0711,
+      "sha256": "6a2b165a51bed18fb7bfdffa125c56fc95d780034d5384c762faa9161b0a7227",
+      "sha256Source4x": "bd9bd620f87dc65b35a26ca41e0574ef102d7e3284ce228931a73b4b30e4c75a",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.xingqinggong.L2",
+      "group": "landmarks",
+      "landmarkId": "xingqinggong",
+      "level": 2,
+      "label": "兴庆宫 L2",
+      "proposedFinalPath": "buildings/changan-major-xingqinggong-L2.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-xingqinggong-L2.png",
+      "source4x": "artifacts/renders-v3/major-xingqinggong-L2@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-xingqinggong-L2.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        51,
+        129,
+        134,
+        222
+      ],
+      "bbox4x": [
+        214,
+        523,
+        525,
+        878
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0847,
+      "sha256": "4879af6c58f0f88494b2f51b3cecf884ac97f001cbebf4fd225e9f91a2f4ca2a",
+      "sha256Source4x": "4efa33eb29458d19a9683f688ef428e559601c75ee5c4b2c242af066503eda2d",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.xingqinggong.L3",
+      "group": "landmarks",
+      "landmarkId": "xingqinggong",
+      "level": 3,
+      "label": "兴庆宫 L3",
+      "proposedFinalPath": "buildings/changan-major-xingqinggong-L3.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-xingqinggong-L3.png",
+      "source4x": "artifacts/renders-v3/major-xingqinggong-L3@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-xingqinggong-L3.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        36,
+        76,
+        134,
+        223
+      ],
+      "bbox4x": [
+        154,
+        315,
+        528,
+        884
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1717,
+      "sha256": "c8cba15055eac7d6e6fdbba9c6d487240c7a75bba3e0658c2d871aee5f76988b",
+      "sha256Source4x": "7c00069753cd1766a19378376077d06be9cd246461e87b9f2c80c6b42d91050d",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.xingqinggong.L4",
+      "group": "landmarks",
+      "landmarkId": "xingqinggong",
+      "level": 4,
+      "label": "兴庆宫 L4",
+      "proposedFinalPath": "buildings/changan-major-xingqinggong-L4.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-xingqinggong-L4.png",
+      "source4x": "artifacts/renders-v3/major-xingqinggong-L4@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-xingqinggong-L4.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        32,
+        61,
+        136,
+        224
+      ],
+      "bbox4x": [
+        138,
+        253,
+        534,
+        887
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1988,
+      "sha256": "1bebcee30466e8181d5523ac7ce54115186674a2d093ba052eb7d800e13c97df",
+      "sha256Source4x": "d3be3106b6c98977bb9bab98f7ebd4c6c158705225ff3664a380ff579e4ebde0",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.daxishi.L1",
+      "group": "landmarks",
+      "landmarkId": "daxishi",
+      "level": 1,
+      "label": "大唐西市 L1",
+      "proposedFinalPath": "buildings/changan-major-daxishi-L1.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-daxishi-L1.png",
+      "source4x": "artifacts/renders-v3/major-daxishi-L1@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-daxishi-L1.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        50,
+        141,
+        122,
+        220
+      ],
+      "bbox4x": [
+        211,
+        571,
+        480,
+        870
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0765,
+      "sha256": "cf66e2449235c64977a1f350dc73bbe5d70e459dbcf525fe197f7f184389fded",
+      "sha256Source4x": "a403bff26d8853d29a510d9656d0417b29920bb169b6095498952162788c8e43",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.daxishi.L2",
+      "group": "landmarks",
+      "landmarkId": "daxishi",
+      "level": 2,
+      "label": "大唐西市 L2",
+      "proposedFinalPath": "buildings/changan-major-daxishi-L2.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-daxishi-L2.png",
+      "source4x": "artifacts/renders-v3/major-daxishi-L2@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-daxishi-L2.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        44,
+        136,
+        124,
+        221
+      ],
+      "bbox4x": [
+        184,
+        554,
+        488,
+        876
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0914,
+      "sha256": "56ed0632a1f7db268b9c3f5f60b6c0f6ab4f22c883db0ec129e52c2daa9d2545",
+      "sha256Source4x": "43aacc1c70126ccd16c69dc8dbe3c2e24f8445eabb16b598241896a2b53d8c28",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.daxishi.L3",
+      "group": "landmarks",
+      "landmarkId": "daxishi",
+      "level": 3,
+      "label": "大唐西市 L3",
+      "proposedFinalPath": "buildings/changan-major-daxishi-L3.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-daxishi-L3.png",
+      "source4x": "artifacts/renders-v3/major-daxishi-L3@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-daxishi-L3.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        36,
+        99,
+        128,
+        223
+      ],
+      "bbox4x": [
+        155,
+        406,
+        504,
+        884
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1521,
+      "sha256": "88d11437b51181b13edb4efbc1833e251e25bb7872d4fac1b50a5791107d04e2",
+      "sha256Source4x": "cbccb2b8ec2f23cbc66587d413053667bed7ed455034c571b4514fa14f83b53d",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.daxishi.L4",
+      "group": "landmarks",
+      "landmarkId": "daxishi",
+      "level": 4,
+      "label": "大唐西市 L4",
+      "proposedFinalPath": "buildings/changan-major-daxishi-L4.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-daxishi-L4.png",
+      "source4x": "artifacts/renders-v3/major-daxishi-L4@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-daxishi-L4.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        33,
+        80,
+        131,
+        224
+      ],
+      "bbox4x": [
+        142,
+        330,
+        513,
+        889
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1851,
+      "sha256": "642f52a7c83950978a5a696d6bbef25df3458d33ad3f2b5d71ecb907b946a9df",
+      "sha256Source4x": "ce140bab69118f3cc0f3595060246c000af4ab60ee42ecae38d5fcacf7172749",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.dongshi.L1",
+      "group": "landmarks",
+      "landmarkId": "dongshi",
+      "level": 1,
+      "label": "东市 L1",
+      "proposedFinalPath": "buildings/changan-major-dongshi-L1.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-dongshi-L1.png",
+      "source4x": "artifacts/renders-v3/major-dongshi-L1@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-dongshi-L1.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        58,
+        141,
+        123,
+        220
+      ],
+      "bbox4x": [
+        242,
+        571,
+        483,
+        871
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0702,
+      "sha256": "36086fb2b7160ef246e7fe58f2fa1495c65a066d1c91adffc8ac1dab759f310c",
+      "sha256Source4x": "6ba71c711cf889fe2132dc0af2d3dc9fd5173a949b76ab766c85a0839dc1084f",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.dongshi.L2",
+      "group": "landmarks",
+      "landmarkId": "dongshi",
+      "level": 2,
+      "label": "东市 L2",
+      "proposedFinalPath": "buildings/changan-major-dongshi-L2.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-dongshi-L2.png",
+      "source4x": "artifacts/renders-v3/major-dongshi-L2@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-dongshi-L2.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        43,
+        103,
+        127,
+        222
+      ],
+      "bbox4x": [
+        180,
+        421,
+        498,
+        878
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1389,
+      "sha256": "2beba71b02b2cd7ae73b671ee3dafb7ad109b4e192c0c2a139c586b053b0e9c1",
+      "sha256Source4x": "9a11bb5f0f14a3cce1c37653ebf4ba343b0f479b00cca8de0bedf345725dec23",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.dongshi.L3",
+      "group": "landmarks",
+      "landmarkId": "dongshi",
+      "level": 3,
+      "label": "东市 L3",
+      "proposedFinalPath": "buildings/changan-major-dongshi-L3.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-dongshi-L3.png",
+      "source4x": "artifacts/renders-v3/major-dongshi-L3@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-dongshi-L3.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        36,
+        89,
+        128,
+        223
+      ],
+      "bbox4x": [
+        155,
+        363,
+        504,
+        884
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1698,
+      "sha256": "f20dcca96ed0d9d395d94e34bb8b567a5689aa9ba3a01dc6eb7a520c0c87a35e",
+      "sha256Source4x": "0ed3b33782a130ed6b857b1e56a7835e24db1cabc1e56078ec11634e425719ba",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.dongshi.L4",
+      "group": "landmarks",
+      "landmarkId": "dongshi",
+      "level": 4,
+      "label": "东市 L4",
+      "proposedFinalPath": "buildings/changan-major-dongshi-L4.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-dongshi-L4.png",
+      "source4x": "artifacts/renders-v3/major-dongshi-L4@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-dongshi-L4.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        30,
+        80,
+        131,
+        224
+      ],
+      "bbox4x": [
+        130,
+        328,
+        513,
+        889
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1999,
+      "sha256": "29e976c53b84d2dc62a0353d2ee3969c9c7190b1f4fb7c51640ddba1837d769c",
+      "sha256Source4x": "c73bc9451504441346b61b2e0030f574e9a10025fb8b849711b1ee17ce84b2fd",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.qujiangchi.L1",
+      "group": "landmarks",
+      "landmarkId": "qujiangchi",
+      "level": 1,
+      "label": "曲江池 L1",
+      "proposedFinalPath": "buildings/changan-major-qujiangchi-L1.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-qujiangchi-L1.png",
+      "source4x": "artifacts/renders-v3/major-qujiangchi-L1@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-qujiangchi-L1.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        58,
+        136,
+        133,
+        221
+      ],
+      "bbox4x": [
+        240,
+        552,
+        523,
+        875
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0774,
+      "sha256": "13fa3df5c5f3d760fce62d61b7b28360f6f1798ac1b2c57e9eef967386622321",
+      "sha256Source4x": "e109f83cd412456c8d7fdd3dbddfc5aaf86f79cf94baafd0d62077f899f5f3ec",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.qujiangchi.L2",
+      "group": "landmarks",
+      "landmarkId": "qujiangchi",
+      "level": 2,
+      "label": "曲江池 L2",
+      "proposedFinalPath": "buildings/changan-major-qujiangchi-L2.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-qujiangchi-L2.png",
+      "source4x": "artifacts/renders-v3/major-qujiangchi-L2@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-qujiangchi-L2.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        47,
+        132,
+        135,
+        223
+      ],
+      "bbox4x": [
+        198,
+        536,
+        531,
+        881
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0949,
+      "sha256": "9744837707ff714d5593ceaaf0ce190c06a7d793412534e879939028f52569f5",
+      "sha256Source4x": "239e4b22a7df5caed62e86c56474a7f24aad51828c75120266d88fcbc306dbfe",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.qujiangchi.L3",
+      "group": "landmarks",
+      "landmarkId": "qujiangchi",
+      "level": 3,
+      "label": "曲江池 L3",
+      "proposedFinalPath": "buildings/changan-major-qujiangchi-L3.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-qujiangchi-L3.png",
+      "source4x": "artifacts/renders-v3/major-qujiangchi-L3@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-qujiangchi-L3.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        38,
+        83,
+        135,
+        224
+      ],
+      "bbox4x": [
+        160,
+        340,
+        529,
+        887
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1515,
+      "sha256": "40efe02c1bea3f866942ff5cc601f696e096b28d6b9d11e9bbab64eff506ecaf",
+      "sha256Source4x": "7138e55454b23f24b48c14a299caa7e840b641d8e778fd0a02b4ac911ce3acac",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.qujiangchi.L4",
+      "group": "landmarks",
+      "landmarkId": "qujiangchi",
+      "level": 4,
+      "label": "曲江池 L4",
+      "proposedFinalPath": "buildings/changan-major-qujiangchi-L4.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-qujiangchi-L4.png",
+      "source4x": "artifacts/renders-v3/major-qujiangchi-L4@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-qujiangchi-L4.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        30,
+        72,
+        137,
+        224
+      ],
+      "bbox4x": [
+        131,
+        295,
+        537,
+        892
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1838,
+      "sha256": "28ffbd064182a67cce0ef021d82e17a54cb8f579710a226966ef58fd1ed36524",
+      "sha256Source4x": "4c359c0f28c94f788d75882a8bbac7a8038a16c32a359c760829e22c39d40f04",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.qinglongsi.L1",
+      "group": "landmarks",
+      "landmarkId": "qinglongsi",
+      "level": 1,
+      "label": "青龙寺 L1",
+      "proposedFinalPath": "buildings/changan-major-qinglongsi-L1.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-qinglongsi-L1.png",
+      "source4x": "artifacts/renders-v3/major-qinglongsi-L1@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-qinglongsi-L1.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        48,
+        136,
+        130,
+        223
+      ],
+      "bbox4x": [
+        203,
+        554,
+        512,
+        882
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1029,
+      "sha256": "a38c78063555103822c93702efbed0084844e8feccceb54e6eccf12e29ac4251",
+      "sha256Source4x": "3f3288bded61346c1a6548ac4d0beb9d156b57be3f12a4ce04c596bf539f10b3",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.qinglongsi.L2",
+      "group": "landmarks",
+      "landmarkId": "qinglongsi",
+      "level": 2,
+      "label": "青龙寺 L2",
+      "proposedFinalPath": "buildings/changan-major-qinglongsi-L2.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-qinglongsi-L2.png",
+      "source4x": "artifacts/renders-v3/major-qinglongsi-L2@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-qinglongsi-L2.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        34,
+        107,
+        131,
+        224
+      ],
+      "bbox4x": [
+        144,
+        437,
+        515,
+        886
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.167,
+      "sha256": "d50a07fda6818aaaf9874b847e9c5e8088c65f54d515ec845308a0e08a2d97eb",
+      "sha256Source4x": "c78a5283c4c441e00e1f8becabb547b2249ffd14f7561ef1c1b1f2448dfd8b54",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.qinglongsi.L3",
+      "group": "landmarks",
+      "landmarkId": "qinglongsi",
+      "level": 3,
+      "label": "青龙寺 L3",
+      "proposedFinalPath": "buildings/changan-major-qinglongsi-L3.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-qinglongsi-L3.png",
+      "source4x": "artifacts/renders-v3/major-qinglongsi-L3@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-qinglongsi-L3.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        29,
+        95,
+        132,
+        224
+      ],
+      "bbox4x": [
+        125,
+        387,
+        518,
+        890
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.2073,
+      "sha256": "b6b59250408cb11fa76026e60b15d29bcaa934544cacb2a1b35bdc369d2dcd4a",
+      "sha256Source4x": "bed45bd999221e809229763f19c25a033e99071cb6498decc6d7cd48da88bc31",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "landmark.qinglongsi.L4",
+      "group": "landmarks",
+      "landmarkId": "qinglongsi",
+      "level": 4,
+      "label": "青龙寺 L4",
+      "proposedFinalPath": "buildings/changan-major-qinglongsi-L4.png",
+      "v3File": "public/art/incoming/buildings-v3/changan-major-qinglongsi-L4.png",
+      "source4x": "artifacts/renders-v3/major-qinglongsi-L4@4x.png",
+      "file": "public/art/incoming/buildings-v3/changan-major-qinglongsi-L4.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        25,
+        67,
+        133,
+        224
+      ],
+      "bbox4x": [
+        109,
+        275,
+        522,
+        892
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.2547,
+      "sha256": "8e8ef6afe23bba29da3365b3ec7f71abec5cfee9a071d4a53d0500c724d327cf",
+      "sha256Source4x": "cbe7bd62df95edd44e1af1fa58d826684637e715b9275029de859ad64c6bce36",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "corner.start",
+      "group": "corners",
+      "cornerId": "start",
+      "level": null,
+      "label": "驿站",
+      "proposedFinalPath": "corners/changan-start.png",
+      "v3File": "public/art/incoming/corners-v3/changan-start.png",
+      "source4x": "artifacts/renders-v3/corner-start@4x.png",
+      "file": "public/art/incoming/corners-v3/changan-start.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        42,
+        111,
+        144,
+        224
+      ],
+      "bbox4x": [
+        179,
+        451,
+        568,
+        896
+      ],
+      "touchFrameBottom4x": true,
+      "coverageRatio1x": 0.1662,
+      "sha256": "db06b60e05a3cd8348fd5fafa5dbe84cca7d0ab955f56f20f0154ff3767f5783",
+      "sha256Source4x": "3cbcff1cf88d8a3956bc0a237a224dc901aa483cb10273852884667cc11999b8",
+      "warnings": [
+        "4x frame bottom reached; the platform front edge is trimmed slightly (old corner convention), anchor/body intact"
+      ],
+      "status": "ok"
+    },
+    {
+      "id": "corner.tax",
+      "group": "corners",
+      "cornerId": "tax",
+      "level": null,
+      "label": "税关",
+      "proposedFinalPath": "corners/changan-tax.png",
+      "v3File": "public/art/incoming/corners-v3/changan-tax.png",
+      "source4x": "artifacts/renders-v3/corner-tax@4x.png",
+      "file": "public/art/incoming/corners-v3/changan-tax.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        39,
+        110,
+        146,
+        224
+      ],
+      "bbox4x": [
+        165,
+        449,
+        574,
+        896
+      ],
+      "touchFrameBottom4x": true,
+      "coverageRatio1x": 0.176,
+      "sha256": "2f86e59dc154703dee3d3b3a4e8c7cc8ae2ffb2297405164df2f5fda86be6e55",
+      "sha256Source4x": "f209efbb74f21503548d7046a4647f44d1851619e604b4f12c37fd69c80e08a0",
+      "warnings": [
+        "4x frame bottom reached; the platform front edge is trimmed slightly (old corner convention), anchor/body intact"
+      ],
+      "status": "ok"
+    },
+    {
+      "id": "corner.jail",
+      "group": "corners",
+      "cornerId": "jail",
+      "level": null,
+      "label": "监牢",
+      "proposedFinalPath": "corners/changan-jail.png",
+      "v3File": "public/art/incoming/corners-v3/changan-jail.png",
+      "source4x": "artifacts/renders-v3/corner-jail@4x.png",
+      "file": "public/art/incoming/corners-v3/changan-jail.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        31,
+        103,
+        154,
+        224
+      ],
+      "bbox4x": [
+        134,
+        422,
+        608,
+        896
+      ],
+      "touchFrameBottom4x": true,
+      "coverageRatio1x": 0.1916,
+      "sha256": "2bf4aa8d3236b9e7fe9569194a7461ff2b8dfa073cfe3665430af604dd7d7647",
+      "sha256Source4x": "6228cc4ec82dd2a2b22544030ab8126c05fb13d78cc28d7411248fff67bddf6c",
+      "warnings": [
+        "4x frame bottom reached; the platform front edge is trimmed slightly (old corner convention), anchor/body intact"
+      ],
+      "status": "ok"
+    },
+    {
+      "id": "corner.event",
+      "group": "corners",
+      "cornerId": "event",
+      "level": null,
+      "label": "庙会",
+      "proposedFinalPath": "corners/changan-event.png",
+      "v3File": "public/art/incoming/corners-v3/changan-event.png",
+      "source4x": "artifacts/renders-v3/corner-event@4x.png",
+      "file": "public/art/incoming/corners-v3/changan-event.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        49,
+        114,
+        141,
+        224
+      ],
+      "bbox4x": [
+        204,
+        464,
+        553,
+        896
+      ],
+      "touchFrameBottom4x": true,
+      "coverageRatio1x": 0.1431,
+      "sha256": "68a64e99f4d39bee606c3b7b0a6df2239f1d76fd0afe75514a399f3e338d20fd",
+      "sha256Source4x": "b1951a19bffa5e09847f893fbe469d261a2cb90357c73e400d14c5bd722573fd",
+      "warnings": [
+        "4x frame bottom reached; the platform front edge is trimmed slightly (old corner convention), anchor/body intact"
+      ],
+      "status": "ok"
+    },
+    {
+      "id": "prop.tree-pine",
+      "group": "props",
+      "propId": "tree-pine",
+      "level": null,
+      "label": "松",
+      "proposedFinalPath": "props/tree-pine.png",
+      "v3File": "public/art/incoming/props-v3/tree-pine.png",
+      "source4x": "artifacts/renders-v3/prop-tree-pine@4x.png",
+      "file": "public/art/incoming/props-v3/tree-pine.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        43,
+        61,
+        139,
+        215
+      ],
+      "bbox4x": [
+        180,
+        247,
+        546,
+        852
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1304,
+      "sha256": "7a1b8238412d9bb57f1044a57a262bf9f35c9e64c0f14cc858ed6663522ca254",
+      "sha256Source4x": "7f1e72d9ff17af2967825fd1fb6c3b4670b6220c6163748b4ec002c51623d48f",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "prop.tree-huai",
+      "group": "props",
+      "propId": "tree-huai",
+      "level": null,
+      "label": "槐",
+      "proposedFinalPath": "props/tree-huai.png",
+      "v3File": "public/art/incoming/props-v3/tree-huai.png",
+      "source4x": "artifacts/renders-v3/prop-tree-huai@4x.png",
+      "file": "public/art/incoming/props-v3/tree-huai.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        28,
+        70,
+        164,
+        216
+      ],
+      "bbox4x": [
+        120,
+        290,
+        647,
+        856
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.2019,
+      "sha256": "510e699bf098b5182bc297c1a500475b91f4fd71b7cdde3c086e47610cc2935f",
+      "sha256Source4x": "ffc11aefa19b7e4edba7f6c6b5bfae83938c51fd2fa16f3e2bded3ed8ed14a86",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "prop.tree-willow",
+      "group": "props",
+      "propId": "tree-willow",
+      "level": null,
+      "label": "柳",
+      "proposedFinalPath": "props/tree-willow.png",
+      "v3File": "public/art/incoming/props-v3/tree-willow.png",
+      "source4x": "artifacts/renders-v3/prop-tree-willow@4x.png",
+      "file": "public/art/incoming/props-v3/tree-willow.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        40,
+        94,
+        152,
+        215
+      ],
+      "bbox4x": [
+        171,
+        384,
+        599,
+        852
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1872,
+      "sha256": "766a0ef7c764251030eb372c73dc62e756f0ec9adee94c8ab9cfa7a6e287c586",
+      "sha256Source4x": "46fe9677e0fafc2536ecea022fa998d380b3749b7ab0be0afe49099a26db23d6",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "prop.rock-group",
+      "group": "props",
+      "propId": "rock-group",
+      "level": null,
+      "label": "石组",
+      "proposedFinalPath": "props/rock-group.png",
+      "v3File": "public/art/incoming/props-v3/rock-group.png",
+      "source4x": "artifacts/renders-v3/prop-rock-group@4x.png",
+      "file": "public/art/incoming/props-v3/rock-group.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        55,
+        155,
+        133,
+        224
+      ],
+      "bbox4x": [
+        228,
+        628,
+        524,
+        886
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0779,
+      "sha256": "630684c0de39c3f5a5e92e33b557b75eca18e44e740cd5499aedde813b7dd869",
+      "sha256Source4x": "73487d039154e2f135ea161f47bbca36439f3d74835f60fa2c4927b11c5d153f",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "prop.reeds",
+      "group": "props",
+      "propId": "reeds",
+      "level": null,
+      "label": "芦苇",
+      "proposedFinalPath": "props/reeds.png",
+      "v3File": "public/art/incoming/props-v3/reeds.png",
+      "source4x": "artifacts/renders-v3/prop-reeds@4x.png",
+      "file": "public/art/incoming/props-v3/reeds.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        70,
+        112,
+        124,
+        215
+      ],
+      "bbox4x": [
+        289,
+        458,
+        488,
+        851
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0636,
+      "sha256": "ba9359c5f1690a95ca85f6b0d509cbe759cc687aaeaca132a4291e9bea42ec65",
+      "sha256Source4x": "c01b7ef45cc7ed92d9574415f5054011e5ffab5c531a9b6e484fa7b5b85daa27",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "prop.pavilion-small",
+      "group": "props",
+      "propId": "pavilion-small",
+      "level": null,
+      "label": "小亭",
+      "proposedFinalPath": "props/pavilion-small.png",
+      "v3File": "public/art/incoming/props-v3/pavilion-small.png",
+      "source4x": "artifacts/renders-v3/prop-pavilion-small@4x.png",
+      "file": "public/art/incoming/props-v3/pavilion-small.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        44,
+        118,
+        148,
+        221
+      ],
+      "bbox4x": [
+        187,
+        473,
+        581,
+        876
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1293,
+      "sha256": "e4407c717ee3035008eed2ba9dc08f55d5aa02bb3c2322e0c6908e9fdcaab1aa",
+      "sha256Source4x": "2f66d84760281419c953579cfc77a39a4bb8726dfebbeeaf07791eb9a6c07b87",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "prop.waterside-pavilion",
+      "group": "props",
+      "propId": "waterside-pavilion",
+      "level": null,
+      "label": "水榭",
+      "proposedFinalPath": "props/waterside-pavilion.png",
+      "v3File": "public/art/incoming/props-v3/waterside-pavilion.png",
+      "source4x": "artifacts/renders-v3/prop-waterside-pavilion@4x.png",
+      "file": "public/art/incoming/props-v3/waterside-pavilion.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        43,
+        94,
+        149,
+        223
+      ],
+      "bbox4x": [
+        181,
+        384,
+        587,
+        885
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.1752,
+      "sha256": "18346d952d577b01522ddad4ad40519d46cd26adbd47218489d9caa765025993",
+      "sha256Source4x": "79c9dddea4b343fbd39f11a42644c19ce58eda7af298519c025378d2fc506b2c",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "prop.bridge-small",
+      "group": "props",
+      "propId": "bridge-small",
+      "level": null,
+      "label": "小桥",
+      "proposedFinalPath": "props/bridge-small.png",
+      "v3File": "public/art/incoming/props-v3/bridge-small.png",
+      "source4x": "artifacts/renders-v3/prop-bridge-small@4x.png",
+      "file": "public/art/incoming/props-v3/bridge-small.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        54,
+        157,
+        138,
+        224
+      ],
+      "bbox4x": [
+        224,
+        639,
+        544,
+        894
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0705,
+      "sha256": "696a7172ef26c06d13691a2794065fedf20691cfa3b29433d35b4b9bcfeb61e4",
+      "sha256Source4x": "76ed67daea725c044d0fa2f5225a6711c2f80d0f339a56cebc1b21d9be6e6c6c",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "prop.stone-lantern",
+      "group": "props",
+      "propId": "stone-lantern",
+      "level": null,
+      "label": "石灯",
+      "proposedFinalPath": "props/stone-lantern.png",
+      "v3File": "public/art/incoming/props-v3/stone-lantern.png",
+      "source4x": "artifacts/renders-v3/prop-stone-lantern@4x.png",
+      "file": "public/art/incoming/props-v3/stone-lantern.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        68,
+        139,
+        124,
+        220
+      ],
+      "bbox4x": [
+        282,
+        557,
+        486,
+        870
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0541,
+      "sha256": "77b7afd1e5aeffe6a69244f8cb439024ee7334b9aac5f38cc19037a759eedf9e",
+      "sha256Source4x": "998789f8653eef3a56fc57dbeb88518bed20376b4a5e624ed67bbe5c516a4064",
+      "warnings": [],
+      "status": "ok"
+    },
+    {
+      "id": "prop.incense-burner",
+      "group": "props",
+      "propId": "incense-burner",
+      "level": null,
+      "label": "香炉",
+      "proposedFinalPath": "props/incense-burner.png",
+      "v3File": "public/art/incoming/props-v3/incense-burner.png",
+      "source4x": "artifacts/renders-v3/prop-incense-burner@4x.png",
+      "file": "public/art/incoming/props-v3/incense-burner.png",
+      "size": [
+        192,
+        224
+      ],
+      "renderSize": [
+        768,
+        896
+      ],
+      "mode": "RGBA",
+      "alphaExtrema": [
+        0,
+        255
+      ],
+      "anchorAlpha1x": 255,
+      "anchorAlpha4x": 255,
+      "bbox1x": [
+        69,
+        151,
+        123,
+        220
+      ],
+      "bbox4x": [
+        287,
+        613,
+        481,
+        873
+      ],
+      "touchFrameBottom4x": false,
+      "coverageRatio1x": 0.0382,
+      "sha256": "3bf374f61fadd73514335c9150bb1a8ff6e3a6da1618ecf71b6e9c61b6617caf",
+      "sha256Source4x": "29f1bacf4b10d426c6429f9d7bd115d73792efb5a60dd37e7dd008b80a1fa006",
+      "warnings": [],
+      "status": "ok"
+    }
+  ],
+  "checks": {
+    "frameCount": 66,
+    "framesPassed": 66,
+    "framesFailed": 0,
+    "stripsPassed": 3,
+    "stripCount": 3,
+    "totalErrors": 0,
+    "errors": [],
+    "notes": [
+      "All frames are 192x224 RGBA with transparent background.",
+      "Anchor (96,206) is opaque on every frame; 4x anchor is (384,824).",
+      "Every 1x frame is exactly the LANCZOS downscale of its 4x source.",
+      "Corners: the stone platform front edge may touch the 4x bottom (old corner convention); top and both sides are inside.",
+      "Proposed final paths keep the names from docs/art-spec.md; they are not written or wired into the runtime yet."
+    ]
+  }
+}

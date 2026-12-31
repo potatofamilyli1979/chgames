@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { CHARACTER_IDS } from "../src/characters";
+import { SPRITE_DIRECTIONS } from "../src/ui/sprites";
 
 function read(file: string): string {
   return readFileSync(resolve(process.cwd(), file), "utf8");
@@ -88,6 +90,10 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(sprites).not.toContain("CHARACTER_IDS");
     expect(sprites).not.toContain("scaleX");
     expect(css).not.toContain("scaleX(-1)");
+  });
+
+  it("角色每走一格 500ms（每秒 2 格）", () => {
+    expect(app).toMatch(/const STEP_DELAY_MS = 500;/);
   });
 
   it("长安 48 格地图是固定不规则设计：有转折、有 8 处 2×2 名胜大盘", () => {
@@ -211,14 +217,25 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
     expect(e2e).toContain("无 404");
   });
 
-  it("资源目录包含图标、音频、15 张头像、120 张精灵与 8 张建筑表", () => {
+  it("资源目录包含图标、音频、6 位可用角色的头像/精灵/开场白与 8 张建筑表", () => {
     expect(statSync(resolve(process.cwd(), "public/audio/bgm.mp3")).size).toBeGreaterThan(300000);
     for (const name of ["dice", "buy", "rent", "card", "win"]) {
       expect(statSync(resolve(process.cwd(), `public/audio/${name}.wav`)).size).toBeGreaterThan(20000);
     }
     expect(statSync(resolve(process.cwd(), "public/favicon.png")).size).toBeGreaterThan(1000);
-    expect(readdirSync(resolve(process.cwd(), "public/avatars/characters"))).toHaveLength(15);
-    expect(readdirSync(resolve(process.cwd(), "public/sprites"))).toHaveLength(120);
+    for (const id of CHARACTER_IDS) {
+      expect(
+        statSync(resolve(process.cwd(), `public/avatars/characters/${id}.webp`)).size,
+      ).toBeGreaterThan(1000);
+      expect(
+        statSync(resolve(process.cwd(), `public/voice/intro/${id}.wav`)).size,
+      ).toBeGreaterThan(20000);
+      for (const direction of SPRITE_DIRECTIONS) {
+        expect(
+          statSync(resolve(process.cwd(), `public/sprites/${id}-${direction}.webp`)).size,
+        ).toBeGreaterThan(3000);
+      }
+    }
     expect(readdirSync(resolve(process.cwd(), "public/buildings"))).toHaveLength(8);
     for (const file of readdirSync(resolve(process.cwd(), "public/buildings"))) {
       expect(file.endsWith(".webp")).toBe(true);
@@ -227,7 +244,6 @@ describe("移动端、桌面端与大厅集成静态回归", () => {
       expect(buffer.readUIntLE(24, 3) + 1).toBe(192 * 20);
       expect(buffer.readUIntLE(27, 3) + 1).toBe(224);
     }
-    expect(readdirSync(resolve(process.cwd(), "public/voice/intro"))).toHaveLength(15);
     expect(readdirSync(resolve(process.cwd(), "public/sprites")).every((file) => file.endsWith(".webp"))).toBe(true);
   });
 });

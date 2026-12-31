@@ -4,12 +4,19 @@ import type { Direction, GameState, Seat } from "../core/types";
 import { activeFocusPoint, clampZoom, defaultLocalZoom, drawIsoScene, fitCamera, tileAtScreen, type IsoCamera, type TokenVisual } from "./isoRenderer";
 import { Dice } from "./Dice";
 import { assetUrl } from "./assetUrl";
+import {
+  CHANGAN_BASE_MAP,
+  CHANGAN_CORNERS_PATH,
+  CHANGAN_MAJOR_LANDMARKS_PATH,
+  CHANGAN_PROPS_PATH,
+} from "./artAssets";
 import { SPRITE_DIRECTIONS, spriteUrl } from "./sprites";
 
 export type { TokenVisual } from "./isoRenderer";
 
 const spriteCache = new Map<string, HTMLImageElement>();
 const buildingCache = new Map<string, HTMLImageElement>();
+const changanArtCache = new Map<string, HTMLImageElement>();
 
 function loadImage(
   cache: Map<string, HTMLImageElement>,
@@ -102,6 +109,10 @@ export function IsoBoard({
     for (const city of PLAYABLE_CITIES) {
       loadImage(buildingCache, city.id, assetUrl(`buildings/${city.id}.webp`), onLoad);
     }
+    loadImage(changanArtCache, "base", assetUrl(CHANGAN_BASE_MAP.path), onLoad);
+    loadImage(changanArtCache, "majorLandmarks", assetUrl(CHANGAN_MAJOR_LANDMARKS_PATH), onLoad);
+    loadImage(changanArtCache, "corners", assetUrl(CHANGAN_CORNERS_PATH), onLoad);
+    loadImage(changanArtCache, "props", assetUrl(CHANGAN_PROPS_PATH), onLoad);
     return () => {
       cancelled = true;
     };
@@ -150,7 +161,14 @@ export function IsoBoard({
       camera,
       width: size.width,
       height: size.height,
-      images: { sprites: spriteCache, buildings: buildingCache },
+      images: {
+        sprites: spriteCache,
+        buildings: buildingCache,
+        baseMap: changanArtCache.get("base"),
+        majorLandmarks: changanArtCache.get("majorLandmarks"),
+        corners: changanArtCache.get("corners"),
+        props: changanArtCache.get("props"),
+      },
       walkFrame: walkTick % 4,
     });
   }, [assetTick, camera, directions, inspectTile, size.height, size.width, state, visual, walkTick]);

@@ -47,7 +47,7 @@ export function initialDirections(state: GameState): Record<Seat, Direction> {
   };
 }
 
-/** 只预加载上场 4 人的 8 个方向（32 张），不加载其余 11 人的精灵。 */
+/** 只预加载上场 4 人的 8 个方向（32 张），不加载其余 2 人的精灵。 */
 export function preloadActiveSprites(state: GameState): void {
   if (typeof Image === "undefined") return;
   for (const player of state.players) {

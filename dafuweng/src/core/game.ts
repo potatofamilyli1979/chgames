@@ -93,7 +93,9 @@ function assignCharacters(
   characters?: CharacterId[],
 ): CharacterId[] {
   if (characters) {
-    if (!validCharacterSet(characters)) throw new Error("四人角色必须互不重复且来自水浒 15 人池");
+    if (!validCharacterSet(characters)) {
+      throw new Error(`四人角色必须互不重复且来自水浒 ${CHARACTER_IDS.length} 人池`);
+    }
     return characters;
   }
   if (humanSeat !== null && humanCharacterId) {

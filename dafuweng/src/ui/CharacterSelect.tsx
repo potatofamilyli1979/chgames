@@ -117,13 +117,13 @@ export function CharacterSelect({
             </div>
           </section>
 
-          <section className="dw-pick__roster" aria-label="水浒十五角色">
+          <section className="dw-pick__roster" aria-label="水浒角色">
             <div className="dw-pick__roster-head">
               <div>
                 <p className="dw-eyebrow">本局上场四人</p>
                 <h2>选一位水浒人物</h2>
               </div>
-              <span className="dw-pick__count">15 选 1</span>
+              <span className="dw-pick__count">{CHARACTERS.length} 选 1</span>
             </div>
             <div className="dw-roster-grid">
               {CHARACTERS.map((character) => {

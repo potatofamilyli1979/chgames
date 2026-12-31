@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -14,12 +14,21 @@ import {
 import { createGame } from "../src/core/game";
 import { SPRITE_DIRECTIONS, initialDirections, preloadActiveSprites } from "../src/ui/sprites";
 
-describe("水浒十五角色与复用资源", () => {
-  it("15 位角色、头像与开场白一一对应", () => {
-    expect(WATER_MARGIN_NAMES).toHaveLength(15);
-    expect(CHARACTER_IDS).toHaveLength(15);
-    expect(CHARACTERS).toHaveLength(15);
-    expect(new Set(CHARACTER_IDS).size).toBe(15);
+describe("水浒六角色与复用资源", () => {
+  it("6 位角色、头像与开场白一一对应", () => {
+    expect(WATER_MARGIN_NAMES).toHaveLength(6);
+    expect(CHARACTER_IDS).toHaveLength(6);
+    expect(CHARACTERS).toHaveLength(6);
+    expect(new Set(CHARACTER_IDS).size).toBe(6);
+    expect([...CHARACTER_IDS]).toEqual([
+      "songjiang",
+      "likui",
+      "wusong",
+      "sunerniang",
+      "husanniang",
+      "panjinlian",
+    ]);
+    expect(isCharacterId("linchong")).toBe(false);
     for (const character of CHARACTERS) {
       expect(isCharacterId(character.id)).toBe(true);
       expect(character.name.length).toBeGreaterThan(1);
@@ -28,11 +37,7 @@ describe("水浒十五角色与复用资源", () => {
       expect(getCharacter(character.id)?.name).toBe(character.name);
     }
     const avatarDir = resolve(process.cwd(), "public/avatars/characters");
-    const avatars = readdirSync(avatarDir).filter((file) => file.endsWith(".webp"));
-    expect(avatars).toHaveLength(15);
     const introDir = resolve(process.cwd(), "public/voice/intro");
-    const intros = readdirSync(introDir).filter((file) => file.endsWith(".wav"));
-    expect(intros).toHaveLength(15);
     for (const id of CHARACTER_IDS) {
       expect(statSync(resolve(avatarDir, `${id}.webp`)).size).toBeGreaterThan(1000);
       expect(statSync(resolve(introDir, `${id}.wav`)).size).toBeGreaterThan(20000);
@@ -118,8 +123,6 @@ describe("角色精灵只加载上场四人", () => {
 
   it("每张精灵表都是 5 帧 640×192，八个方向互不复制", () => {
     const dir = resolve(process.cwd(), "public/sprites");
-    const files = readdirSync(dir).filter((file) => file.endsWith(".webp"));
-    expect(files).toHaveLength(120);
     for (const id of CHARACTER_IDS) {
       for (const direction of SPRITE_DIRECTIONS) {
         const file = resolve(dir, `${id}-${direction}.webp`);

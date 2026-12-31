@@ -1,6 +1,6 @@
 # 大富翁 · 富甲天下
 
-Tauri 2 + React 19 + TypeScript + Vite 的四人单机大富翁。玩家从水浒 15 人池中选 1 位，
+Tauri 2 + React 19 + TypeScript + Vite 的四人单机大富翁。玩家从水浒 6 人池中选 1 位，
 与 3 位电脑对手在一张 **45° 等距、固定不规则的长安城 48 格道路**上掷骰行棋：买地、升级、
 收租、抽事件卡，通过自动变卖与破产，一直进行到其他人全部破产、只剩最后一位富翁。
 
@@ -9,19 +9,22 @@ Tauri 2 + React 19 + TypeScript + Vite 的四人单机大富翁。玩家从水�
 逻些只保留风物资料和城市画面，等后续各自补齐 48 格道路后再开放。网页端与桌面端使用同一套
 本地规则、存档与资源，不依赖后端或外部网络。
 
+![长安 v3 游戏内画面：新底图、八景建筑、透明高件与 Q 版行走精灵](./docs/changan-v3-in-game.png)
+
 ![长安 48 格道路与路边地块俯视图](./docs/changan-48-grid.png)
 
-![水浒角色 8 方向行走精灵](./docs/sprite-preview-8dir.png)
+![水浒六人 Q 版行走精灵](./docs/chibi-roster-6.png)
 
-![长安 5 类 × 4 级建筑占位预览](./docs/building-preview.png)
+![长安 v3 名胜大盘 8 处 × L1–L4](./docs/changan-majors-v3-preview.png)
 
 ## 玩法与规则
 
-- **四人局**：玩家 1 位 + 电脑 3 位；每局从宋江、李逵、武松、林冲、鲁智深、时迁、吴用、
-  武大郎、孙二娘、扈三娘、潘金莲、王婆、顾大嫂、阎婆惜、李师师中选 4 人上场，互不重复。
+- **四人局**：玩家 1 位 + 电脑 3 位；每局从宋江、李逵、武松、孙二娘、扈三娘、潘金莲
+  6 人中选 4 人上场，互不重复。
 - **48 格道路 + 48 块路边地块**：14×10 外廓，四角切角、右侧一处内凹。`0` 驿站、`13` 税关、
   `26` 监牢、`39` 庙会，其余 44 格为长安地标。**棋子只沿道路格行走**；每格道路旁都有一块独立
   路边地块，建筑、招牌、等级点与角点标牌全部在地块上，不压在道路上。每局使用同一张设计图。
+  棋子行走速度为**每秒 2 格**（每格 500ms）。
 - **十一街坊**：44 处地标沿环线分成 11 坊，每坊 4 处——曲江坊、雁塔坊、皇城坊、西市坊、
   东市坊、朱雀坊、大明坊、兴庆坊、灞水坊、青龙坊、里仁坊。每处地标都有自己的地名、
   特色短句与说明（大雁塔、小雁塔、大唐西市、东市、大明宫、兴庆宫、曲江池、青龙寺、乐游原、
@@ -68,35 +71,60 @@ Tauri 2 + React 19 + TypeScript + Vite 的四人单机大富翁。玩家从水�
 
 ## 水浒角色与精灵
 
-- 15 人的头像复用斗地主/麻将项目的 `public/avatars/characters/*.webp`；
-  15 条开场白复用 `public/voice/intro/*.wav`，在角色选择页可试听，开局也会播放玩家角色开场白。
-- 行走精灵为 `scripts/generate-sprites.py` 生成的 **15 人 × 8 方向 = 120 张 WebP 精灵表**，
-  每张 5 帧横向排列（128×192/帧，640×192 总尺寸）：第 1 帧 idle，后 4 帧 walk；
-  方向为 down / down-right / right / up-right / up / up-left / left / down-left。
-  固定 3/4 视角、古风戏偶/工笔线条，人物道具与发饰按角色区分。
+游戏当前**只保留宋江、李逵、武松、孙二娘、扈三娘、潘金莲 6 位角色**（`src/characters.ts`）：
+玩家选 1 位，电脑从其余 5 位中抽 3 位上场。原先的另外 9 人已从角色数据、选择页与对局中
+移除；他们的头像/开场白/旧精灵文件仍留在 `public/` 下作为备用素材，但不会出现在游戏里。
+
+- 6 人的头像已按 Q 版正面参考图截取头肩，覆盖到 `public/avatars/characters/*.webp`
+  （512×512 RGB WebP、深绿底）；生成脚本 `art-source/build_q_avatars.py`。6 条开场白复用
+  `public/voice/intro/*.wav`，在角色选择页可试听，开局也会播放玩家角色开场白。
+- **行走精灵已换成 Q 版 3D 描边**：`public/sprites/{角色id}-{方向}.webp`，6 人 × 8 方向共
+  48 张；每张 5 帧横向排列（128×192/帧，640×192 总尺寸），第 1 帧 idle、后 4 帧 walk。
+  旧 6 套 48 张精灵备份在 `art-source/runtime-backup/2026-12-31/`。
+- 六人另有攻击、被攻击、高兴、沮丧四动作的 8 方向帧条 192 条（912 帧），与行走 48 条
+  （240 帧）合计 **240 条 / 1152 帧**，逐帧校验 0 错误；源条在
+  `public/art/incoming/sprites/`。这些动作条**尚未接入玩法触发**（当前对局没有对应的
+  攻击/受击/情绪事件）。详见 [art-source/README-chibi.md](./art-source/README-chibi.md)。
 - 八个方向分别生成，不通过运行时 `scaleX(-1)` 镜像；运行中只按当前方向切换精灵表。
+- 行走速度为**每秒 2 格**（`src/App.tsx` 的 `STEP_DELAY_MS = 500`）；行走动画帧仍以 110ms 切换。
 - **只加载上场 4 人**：`preloadActiveSprites()` 仅为 4 位玩家预加载 8 个方向，共 32 张；
-  其余 11 人的精灵不进入当前对局。端到端测试会核对网络请求。
+  其余人的精灵不进入当前对局。端到端测试会核对网络请求。
 
 ## 建筑与美术
 
-- 建筑为 `scripts/generate-buildings.py` 生成的 8 张城市表，每城 **5 类 × 4 级 = 20 帧**
-  （民居 / 商铺 / 楼阁 / 寺观 / 名胜），单帧 192×224，透明 WebP。
-  当前对局只加载长安的 `changan.webp`；其他城市表先作为未来城市占位。
-- 同一城市 44 处地标目前复用这 5 类外观；等级越高体量越大。8 处名胜大盘共用 `major` 一类，
-  已确认的 Blender 方案建议为 8 处名胜各做 4 级独立名楼；角色先沿用现有 120 张精灵。
-- 道路、48 块路边地块、44 处地标、4 个角点、价格、街坊、名称、等级点、景区水景、树木、
-  路牌与棋子仍由程序绘制；已确认改用 Blender 预渲染一张完整空棋盘底图，底图交付后替换
-  程序绘制的地形、道路、底座和景区地面。
-- Blender 底图模板与坐标清单：
+长安已接入 v3 Blender 预渲染美术。`art-source/build_runtime_assets.py` 把
+`public/art/incoming/` 的确认稿转成运行时 WebP，并备份被替换的旧素材：
+
+- **空棋盘底图**：`public/maps/changan-base.webp`（6000×4000；对应 1× 世界
+  `[-1250,1750] × [-650,1350]`）；包含岛岸、城墙、水面、石路、48 块台基和 8 处 2×2 景区
+  地面。运行时用底图替换旧版程序绘制的地形、道路、路边地块与景区地面；道路圆形字章、
+  地名牌、价格、等级点、选中/落脚高亮、归属与街坊色仍由代码叠加。
+- **通用建筑**：`public/buildings/changan.webp` 已换成 v3 的 20 帧（民居 / 商铺 / 楼阁 /
+  寺观 / 名胜 × L1–L4，单帧 192×224）。只替换长安，其余七城仍保留旧建筑表。
+- **八景独立名楼**：`public/art/changan/major-landmarks.webp`（8 处名胜 × L1–L4 = 32 帧）。
+  大雁塔、曲江池、小雁塔、大唐西市、东市、大明宫、兴庆宫、青龙寺按 `landmarkId` 取各自
+  的 4 级名楼，其余地标回退到通用 20 帧表。
+- **四角**：`public/art/changan/corners.webp`（驿站、税关、监牢、庙会 4 帧）画在四角地块；
+  地名牌、字章与操作逻辑未改。
+- **透明高件**：`public/art/changan/props.webp`（松、槐、柳、石组、芦苇、小亭、水榭、
+  小桥、石灯、香炉 10 帧）。`src/ui/scenery.ts` 为 8 处景区分别摆放，高件与建筑、地名牌、
+  棋子一起按 `sortY` 排序遮挡。
+- 美术规格、Blender 工程、重建命令与详细清单见
+  [docs/art-spec.md](docs/art-spec.md)、[art-source/README-v3.md](art-source/README-v3.md)、
+  [art-source/README-chibi.md](art-source/README-chibi.md)；接入记录见
+  [docs/v3-art-integration-notes.md](docs/v3-art-integration-notes.md)。Blender 底图模板与
+  坐标清单、预览：
   - [空棋盘底图模板（无文字，6000×4000）](./docs/changan-base-plate-template.png)、
     [编号参考图](./docs/changan-base-plate-labeled.png)、[透明叠图](./docs/changan-base-plate-overlay.png)
   - [48 处地点坐标清单](./docs/changan-art-sites.md) / [CSV](./docs/changan-art-sites.csv)
-- 美术规格与交付说明见 [docs/art-spec.md](docs/art-spec.md)：
   - [48 格道路 + 路边地块俯视图](./docs/changan-48-grid.png)、
     [48 格道路 + 路边地块等距图](./docs/changan-48-iso-grid.png)
-  - [5 类 × 4 级建筑预览](./docs/building-preview.png)
-  - [8 方向精灵预览](./docs/sprite-preview-8dir.png)
+  - [v3 名胜大盘 8 处 × L1–L4 预览](./docs/changan-majors-v3-preview.png)
+  - [六人 Q 版行走精灵合照](./docs/chibi-roster-6.png)
+  - [旧版 5 类 × 4 级建筑占位预览](./docs/building-preview.png)
+  - [旧版 8 方向精灵预览](./docs/sprite-preview-8dir.png)
+- 生产构建会剔除 `public/art/incoming/` 源稿目录（`vite.config.ts` 的
+  `exclude-incoming-art`）；开发服务器仍可访问这些 raw 素材，发布包只带转换后的运行时资源。
 
 ## 道具取舍
 
@@ -126,20 +154,23 @@ dafuweng/
 │   ├── App.tsx            对局编排、AI 节奏、逐格行走、存档恢复、音频与弹窗
 │   └── styles.css         桌面/平板/手机/横屏/安全区响应式样式
 ├── public/
-│   ├── sprites/           120 张水浒 8 方向行走精灵表（WebP，640×192）
-│   ├── buildings/         8 张城市建筑表（每张 20 帧：5 类 × 4 级）
-│   ├── avatars/characters/ 15 张角色头像（复用）
-│   ├── voice/intro/       15 条开场白（复用）
+│   ├── sprites/           6 位角色 × 8 方向 Q 版行走精灵表（另保留 9 位旧角色精灵）
+│   ├── buildings/         8 张城市建筑表（每张 20 帧；长安已换 v3）
+│   ├── maps/changan-base.webp  长安 v3 空棋盘底图（6000×4000）
+│   ├── art/changan/       八景独立名楼 32 帧、四角 4 帧、透明高件 10 帧
+│   ├── avatars/characters/ 6 位在用头像（Q 版，另保留 9 位旧头像）
+│   ├── voice/intro/       6 位在用开场白（另保留 9 位旧语音）
 │   ├── audio/             bgm.mp3 与 5 个短音效
 │   └── art/cover.webp     大厅同源的大富翁插画
+├── art-source/            Blender 工程、角色/建筑生成与运行时资源转换脚本、美术说明
 ├── scripts/
-│   ├── generate-sprites.py   8 方向精灵 SVG 生成 + rsvg-convert + Pillow
-│   ├── generate-buildings.py 每城 5 类 × 4 级建筑表
+│   ├── generate-sprites.py   旧版 8 方向精灵 SVG 生成 + rsvg-convert + Pillow
+│   ├── generate-buildings.py 旧版每城 5 类 × 4 级建筑表
 │   ├── generate-audio.py     本地音效合成
 │   ├── generate-icon.py      图标源图
 │   ├── e2e-cdp.mjs           Chrome CDP 端到端测试
 │   └── dev-viewport-shots.mjs 开发时多视口截图
-├── tests/                 74 项 Vitest：规则、地图、事件/神明/天灾、AI 整局、存档、角色、组件、布局
+├── tests/                 80 项 Vitest：规则、地图、事件/神明/天灾、AI 整局、存档、角色、组件、布局、v3 美术资源
 ├── docs/                  美术说明、网格模板、建筑/精灵预览、道具路线图
 └── src-tauri/             Tauri 2 配置、Rust 入口与桌面图标
 ```
@@ -150,7 +181,7 @@ dafuweng/
 cd dafuweng
 pnpm install
 pnpm dev              # http://localhost:1450，不与斗地主 1420、象棋 1430、麻将 1440 冲突
-pnpm test             # 74 项规则/AI/存档/角色/组件/布局测试
+pnpm test             # 80 项规则/AI/存档/角色/组件/布局/v3 美术资源测试
 ```
 
 网页与桌面构建分开：
@@ -166,7 +197,7 @@ pnpm tauri build --bundles deb
 
 ## 测试
 
-`pnpm test` 当前 **74 项**，分布在 8 个测试文件：
+`pnpm test` 当前 **80 项**，分布在 9 个测试文件：
 
 - 规则与地图：48 格道路（4 角点 + 11 坊 × 4 地标）、48 块路边地块与道路格一一相邻且不压路、
   固定不规则地图首尾相接与切角/内凹、8 处 2×2 名胜景区不压道路与地块、
@@ -181,10 +212,13 @@ pnpm tauri build --bundles deb
   牌堆守恒与可复现；
 - 存档：`dafuweng:saved-game:v2` 往返、购买/升级/抽卡/服刑中间阶段、损坏 JSON/未知版本/
   非法地产/错误阶段/重复事件牌拒绝、结束后不写档、骰子序列跨读档一致；
-- 角色与资源：15 角色/头像/开场白一一对应、每局不重复、3 位对手不抽玩家角色、
-  120 张精灵均 640×192 且八个方向独立、只预加载上场 4 人 × 8 方向（32 张）、
+- 角色与资源：6 角色/头像/开场白一一对应、每局不重复、3 位对手不抽玩家角色、每格行走 500ms、
+  6 套 Q 版行走精灵表均 640×192 且八个方向独立、只预加载上场 4 人 × 8 方向（32 张）、
   8 张建筑表均为 20 帧；
-- 组件服务端渲染：角色选择 15 人、等距棋盘 Canvas 与镜头控制、购买/放弃/升级/结束按钮、
+- 长安 v3 美术：底图 6000×4000、八景 32 帧、四角 4 帧、高件 10 帧的资产尺寸；
+  8 处名胜与四角 id 对应、帧号计算；8 处景区高件摆放覆盖全部 10 种高件；底图/八景/四角/
+  高件的加载与渲染入口已接线；
+- 组件服务端渲染：角色选择 6 人、等距棋盘 Canvas 与镜头控制、购买/放弃/升级/结束按钮、
   街坊卡片与事件卡弹窗、8 个未来城市画面的合法 SVG、道路与地块都能点选回同一格号；
 - 布局静态回归：100dvh、四向安全区、手机竖屏/平板竖屏/矮横屏/桌面断点、44px 主按钮、
   等距棋盘 4:3 与竖屏 1.1:1、无外部网络、无 Three.js、Tauri 标识/窗口/1450 端口、
@@ -216,6 +250,10 @@ BASE_URL=http://127.0.0.1:8095/ node scripts/e2e-cdp.mjs
 
 `pnpm build:web` 的 `dist/` 放到 `/var/www/chgames/dafuweng/`，大厅仍是
 `game_lobby/index.html` 与 `game_lobby/assets/`，大富翁卡片链接到 `dafuweng/`。
+网页构建会为 `public/` 资源 URL 追加构建版本查询参数（`?v=<构建版本>`），用来绕开
+Nginx 对 `.webp` 等静态资源的 7 天缓存；桌面版和开发模式不加该参数。原始
+`public/art/incoming/` 也不进入生产构建（由 `vite.config.ts` 的 `exclude-incoming-art`
+在构建结束时剔除）。
 
 服务器 Nginx 监听 9091，站点配置仍为 `/etc/nginx/sites-available/doudizhu`，
 root 保持 `/var/www/chgames`，不要改。除现有 `/doudizhu`、`/xiangqi`、`/mahjong`

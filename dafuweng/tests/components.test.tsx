@@ -14,11 +14,11 @@ import { siteWorld, tileAtWorld, tileWorld } from "../src/ui/isoRenderer";
 const noop = () => {};
 
 describe("界面组件服务端渲染", () => {
-  it("角色选择展示 15 位角色、3 位对手与开始按钮", () => {
+  it("角色选择展示 6 位角色、3 位对手与开始按钮", () => {
     const markup = renderToStaticMarkup(
       <CharacterSelect
         selected="songjiang"
-        opponents={["likui", "wusong", "linchong"]}
+        opponents={["likui", "wusong", "sunerniang"]}
         difficulty="normal"
         savedGame={null}
         onSelect={noop}
@@ -30,7 +30,7 @@ describe("界面组件服务端渲染", () => {
         onResumeSaved={noop}
       />,
     );
-    expect((markup.match(/data-character=/g) ?? []).length).toBe(15);
+    expect((markup.match(/data-character=/g) ?? []).length).toBe(6);
     expect((markup.match(/data-opponent=/g) ?? []).length).toBe(3);
     expect(markup).toContain('data-action="start-game"');
     expect(markup).toContain("开始对局");

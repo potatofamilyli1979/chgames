@@ -15,6 +15,13 @@ import {
 } from "../core/map";
 import { GOD_GLYPHS, GOD_COLORS, activeGods } from "../core/gods";
 import type { Direction, GameState, Seat } from "../core/types";
+import {
+  CHANGAN_BASE_MAP,
+  cornerFrameIndex,
+  majorLandmarkFrameIndex,
+  propFrameIndex,
+} from "./artAssets";
+import { CHANGAN_ZONE_PROPS } from "./scenery";
 import { seatColor } from "./theme";
 
 export interface IsoCamera {
@@ -33,6 +40,10 @@ export interface TokenVisual {
 export interface IsoRenderImages {
   sprites: Map<string, HTMLImageElement>;
   buildings: Map<string, HTMLImageElement>;
+  baseMap?: HTMLImageElement;
+  majorLandmarks?: HTMLImageElement;
+  corners?: HTMLImageElement;
+  props?: HTMLImageElement;
 }
 
 export interface IsoRenderInput {
@@ -226,6 +237,12 @@ export function activeFocusPoint(state: GameState, visual: TokenVisual | null): 
 
 function mix(a: string, b: string, amount: number): string {
   const parse = (color: string) => {
+    if (color.startsWith("rgb(")) {
+      return color
+        .slice(4, -1)
+        .split(",")
+        .map((part) => Number(part.trim()));
+    }
     const value = color.replace("#", "");
     return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];
   };
@@ -237,7 +254,15 @@ function mix(a: string, b: string, amount: number): string {
 }
 
 function alpha(color: string, opacity: number): string {
-  return color.startsWith("#") ? `${color}${Math.round(opacity * 255).toString(16).padStart(2, "0")}` : color;
+  if (color.startsWith("#")) {
+    return `${color}${Math.round(opacity * 255).toString(16).padStart(2, "0")}`;
+  }
+  const rgb = color.match(/^rgb\(([^)]+)\)$/);
+  return rgb ? `rgba(${rgb[1]}, ${opacity})` : color;
+}
+
+function isImageReady(image: HTMLImageElement | undefined): image is HTMLImageElement {
+  return Boolean(image && image.complete && image.naturalWidth > 0);
 }
 
 function diamondPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number): void {
@@ -293,6 +318,10 @@ function drawRoad(ctx: CanvasRenderingContext2D): void {
   ctx.setLineDash([]);
   ctx.restore();
 
+  drawRoadNodes(ctx);
+}
+
+function drawRoadNodes(ctx: CanvasRenderingContext2D): void {
   // 道路节点：给每个行走格一个石质驿站标记，方便对应到路边地块。
   for (const cell of MAP_CELLS) {
     const tile = TILE_BY_INDEX[cell.tile];
@@ -313,6 +342,21 @@ function drawRoad(ctx: CanvasRenderingContext2D): void {
     ctx.fillText(tile.glyph, center.x, center.y + 1);
     ctx.restore();
   }
+}
+
+function siteGroundFill(
+  tile: TileDef,
+  property: { owner: Seat; level: number } | undefined,
+): string {
+  if (tile.kind === "property" && tile.cityId) {
+    const ward = tile.wardId ? WARD_BY_ID[tile.wardId] : null;
+    const base = mix(ward?.color ?? "#c64b39", "#efdfba", property ? 0.7 : 0.78);
+    return property ? mix(base, seatColor(property.owner), 0.16) : base;
+  }
+  if (tile.kind === "jail") return "#59615d";
+  if (tile.kind === "tax") return "#9a5a48";
+  if (tile.kind === "event") return "#a97a45";
+  return "#b28c55";
 }
 
 function drawSiteGround(
@@ -365,6 +409,16 @@ function drawSiteGround(
     ctx.lineWidth = 3;
     ctx.stroke();
   }
+}
+
+/** 底图已有台基本体时，只在顶面叠一层半透明归属/街坊色，保留 v3 的砖石与台阶。 */
+function drawSiteTint(ctx: CanvasRenderingContext2D, tile: TileDef, fill: string): void {
+  const world = siteWorld(tile.index);
+  tileDiamond(ctx, world.x, world.y);
+  ctx.save();
+  ctx.fillStyle = alpha(fill, 0.32);
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawIsland(ctx: CanvasRenderingContext2D): void {
@@ -484,38 +538,6 @@ function drawZone(ctx: CanvasRenderingContext2D, tile: number): void {
 
 }
 
-function drawTree(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
-  ctx.save();
-  ctx.globalAlpha = 0.25;
-  ctx.fillStyle = "#050b0a";
-  ctx.beginPath();
-  ctx.ellipse(x + 3 * scale, y + 3 * scale, 12 * scale, 4.4 * scale, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = "#4b3323";
-  ctx.lineWidth = 4 * scale;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(x, y - 18 * scale);
-  ctx.stroke();
-  const colors = ["#345439", "#476a43", "#5e814f"];
-  const circles = [
-    [-7, -21, 11],
-    [7, -22, 12],
-    [0, -33, 12],
-  ];
-  circles.forEach(([dx, dy, radius], index) => {
-    ctx.fillStyle = colors[index];
-    ctx.beginPath();
-    ctx.arc(x + dx * scale, y + dy * scale, radius * scale, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(25, 37, 20, 0.35)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-  });
-}
-
 function drawSign(
   ctx: CanvasRenderingContext2D,
   tile: TileDef,
@@ -615,17 +637,14 @@ function drawPlaque(
   ctx.restore();
 }
 
-function drawBuilding(
+function drawBuildingFrame(
   ctx: CanvasRenderingContext2D,
-  tile: TileDef,
-  level: number,
   image: HTMLImageElement | undefined,
-  major: boolean,
+  frame: number,
+  center: { x: number; y: number },
+  scale: number,
 ): void {
-  if (!image || !image.complete || level <= 0 || !tile.cityId) return;
-  const center = siteWorld(tile.index);
-  const frame = (BUILDING_TYPE_ORDER[tile.buildingType ?? "house"] ?? 0) * 4 + (level - 1);
-  const scale = major ? 1.12 : 1;
+  if (!isImageReady(image)) return;
   const width = ISO_BUILDING_FRAME_W * scale;
   const height = ISO_BUILDING_FRAME_H * scale;
   ctx.save();
@@ -645,6 +664,66 @@ function drawBuilding(
     center.y - ISO_BUILDING_ANCHOR_Y * scale + 4,
     width,
     height,
+  );
+}
+
+function drawBuilding(
+  ctx: CanvasRenderingContext2D,
+  tile: TileDef,
+  level: number,
+  images: IsoRenderImages,
+  major: boolean,
+): void {
+  if (level <= 0 || !tile.cityId) return;
+  const center = siteWorld(tile.index);
+  const scale = major ? 1.12 : 1;
+  if (major) {
+    const landmarkFrame = majorLandmarkFrameIndex(tile.landmarkId, level);
+    if (landmarkFrame !== null && isImageReady(images.majorLandmarks)) {
+      drawBuildingFrame(ctx, images.majorLandmarks, landmarkFrame, center, scale);
+      return;
+    }
+  }
+  const frame = (BUILDING_TYPE_ORDER[tile.buildingType ?? "house"] ?? 0) * 4 + (level - 1);
+  drawBuildingFrame(ctx, images.buildings.get(tile.cityId), frame, center, scale);
+}
+
+function drawCorner(
+  ctx: CanvasRenderingContext2D,
+  tile: TileDef,
+  image: HTMLImageElement | undefined,
+): void {
+  const frame = cornerFrameIndex(tile.kind);
+  if (frame === null) return;
+  drawBuildingFrame(ctx, image, frame, siteWorld(tile.index), 1);
+}
+
+function drawProp(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement | undefined,
+  frame: number,
+  x: number,
+  y: number,
+  scale: number,
+): void {
+  if (!isImageReady(image)) return;
+  ctx.save();
+  ctx.globalAlpha = 0.2;
+  ctx.fillStyle = "#040908";
+  ctx.beginPath();
+  ctx.ellipse(x + 3 * scale, y + 12 * scale, 38 * scale, 12 * scale, -0.04, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.drawImage(
+    image,
+    frame * ISO_BUILDING_FRAME_W,
+    0,
+    ISO_BUILDING_FRAME_W,
+    ISO_BUILDING_FRAME_H,
+    x - ISO_BUILDING_ANCHOR_X * scale,
+    y - ISO_BUILDING_ANCHOR_Y * scale + 4,
+    ISO_BUILDING_FRAME_W * scale,
+    ISO_BUILDING_FRAME_H * scale,
   );
 }
 
@@ -718,37 +797,40 @@ export function drawIsoScene(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
-  drawIsland(ctx);
+  const baseMap = isImageReady(images.baseMap) ? images.baseMap : undefined;
+  if (baseMap) {
+    // v3 空棋盘底图已包含岛岸、水面、石路、48 块台基和 8 处景区地面。
+    ctx.drawImage(
+      baseMap,
+      CHANGAN_BASE_MAP.x,
+      CHANGAN_BASE_MAP.y,
+      CHANGAN_BASE_MAP.width,
+      CHANGAN_BASE_MAP.height,
+    );
+    drawRoadNodes(ctx);
+  } else {
+    drawIsland(ctx);
+
+    // 景区块
+    for (const [tileKey] of Object.entries(MAJOR_ZONES)) {
+      drawZone(ctx, Number(tileKey));
+    }
+
+    // 道路：只走棋子的单独石路
+    drawRoad(ctx);
+  }
 
   const current = state.players[state.current];
   const currentPosition = visual && visual.seat === state.current ? visual.position : current.position;
-
-  // 景区块
-  for (const [tileKey] of Object.entries(MAJOR_ZONES)) {
-    drawZone(ctx, Number(tileKey));
-  }
-
-  // 道路：只走棋子的单独石路
-  drawRoad(ctx);
 
   // 路边地块：建筑、招牌和落脚点都在这里
   for (const cell of SITE_CELLS) {
     const tile = TILE_BY_INDEX[cell.tile];
     if (!tile) continue;
-    let fill = "#b28c55";
-    if (tile.kind === "property" && tile.cityId) {
-      const property = state.ownership[String(tile.index)];
-      const ward = tile.wardId ? WARD_BY_ID[tile.wardId] : null;
-      const base = mix(ward?.color ?? "#c64b39", "#efdfba", property ? 0.7 : 0.78);
-      fill = property ? mix(base, seatColor(property.owner), 0.16) : base;
-    } else if (tile.kind === "jail") {
-      fill = "#59615d";
-    } else if (tile.kind === "tax") {
-      fill = "#9a5a48";
-    } else if (tile.kind === "event") {
-      fill = "#a97a45";
-    }
-    drawSiteGround(ctx, tile, fill);
+    const property = state.ownership[String(tile.index)];
+    const fill = siteGroundFill(tile, property);
+    if (baseMap) drawSiteTint(ctx, tile, fill);
+    else drawSiteGround(ctx, tile, fill);
   }
 
   // 选中/待决策高亮：落在地块上，道路只保留棋子。
@@ -781,22 +863,19 @@ export function drawIsoScene(
   type ObjectDraw = { sortY: number; draw: () => void };
   const objects: ObjectDraw[] = [];
 
-  // 景区里的树
+  // 景区透明高件（按 sortY 与建筑、地名牌、棋子一起排序遮挡）
   for (const [tileKey, zone] of Object.entries(MAJOR_ZONES)) {
     const [bx, by] = zone;
-    const positions: Array<[number, number, number]> = [
-      [bx + 0.25, by + 0.3, 0.72],
-      [bx + 1.72, by + 0.42, 0.78],
-      [bx + 0.35, by + 1.68, 0.64],
-    ];
-    for (const [gx, gy, scale] of positions) {
-      const point = worldFromGrid(gx, gy);
+    for (const placement of CHANGAN_ZONE_PROPS[Number(tileKey)] ?? []) {
+      const frame = propFrameIndex(placement.prop);
+      if (frame === null) continue;
+      const point = worldFromGrid(bx + placement.dx, by + placement.dy);
       objects.push({
         sortY: point.y + 4,
-        draw: () => drawTree(ctx, point.x, point.y, scale),
+        draw: () =>
+          drawProp(ctx, images.props, frame, point.x, point.y, placement.scale),
       });
     }
-    void tileKey;
   }
 
   // 建筑、地名牌与棋子
@@ -818,18 +897,14 @@ export function drawIsoScene(
     const property = state.ownership[String(tile.index)];
     const isMajor = tile.kind === "property" && Boolean(tile.major);
     if (tile.kind === "property" && (property || isMajor)) {
-      const cityId = tile.cityId!;
       objects.push({
         sortY: center.y + 1,
-        draw: () => {
-          drawBuilding(
-            ctx,
-            tile,
-            property?.level ?? 1,
-            images.buildings.get(cityId),
-            isMajor,
-          );
-        },
+        draw: () => drawBuilding(ctx, tile, property?.level ?? 1, images, isMajor),
+      });
+    } else if (tile.kind !== "property") {
+      objects.push({
+        sortY: center.y + 1,
+        draw: () => drawCorner(ctx, tile, images.corners),
       });
     }
     objects.push({

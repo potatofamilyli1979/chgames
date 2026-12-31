@@ -10,3 +10,9 @@ __pycache__/
 *.pyc
 
 .preview-site/
+
+# 本机工作备份与美术渲染中间产物；源稿、运行时资源、校验文本另行保留/提交。
+art-source/*.blend1
+art-source/*-gui-unsaved-*.blend
+art-source/*.bak
+artifacts/

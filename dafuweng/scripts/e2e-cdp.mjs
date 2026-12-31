@@ -4,13 +4,14 @@
  *
  * 覆盖：
  * - 大厅六张卡与「大富翁 → /dafuweng/」入口，围棋/五子棋仍为占位；
- * - 角色选择 15 人、选择角色、开始对局；
+ * - 角色选择 6 人、选择角色、开始对局；
  * - 长安 48 格、十一坊、45° 等距棋盘（Canvas + 镜头全图/跟随）、四家信息、街坊卡片与操作栏；
  * - 掷骰走子、买地、再次走到后升级、一次停留只能做一个动作、收租、事件卡、
  *   按街坊结算的随机天灾、结束一局；
  * - 未完成对局刷新后「继续上一局」恢复；
  * - 9 个目标视口的布局检查：无横向溢出、无主要区域重叠、按钮可见；
- * - 每局只请求上场 4 位角色的 32 张 8 方向精灵表，不加载其余 11 人；
+ * - 每局只请求上场 4 位角色的 32 张 8 方向精灵表，不加载其余 2 人；
+ * - v3 底图、八景名楼、四角与高件表在进入对局后加载；
  * - 无 console error、无 404。
  *
  * 需要先启动带 --remote-debugging-port 的 Chrome，并把网页大厅与 dafuweng/ 放到
@@ -66,6 +67,7 @@ const failures = [];
 const consoleErrors = [];
 const networkErrors = [];
 const spriteRequests = new Map();
+const v3ArtRequests = new Set();
 let shotIndex = 0;
 
 function fail(message) {
@@ -165,9 +167,13 @@ function watchEvents(client) {
       const response = message.params.response;
       if (response.status >= 400) networkErrors.push(`${response.status} ${response.url}`);
       const match = response.url.match(
-        /\/dafuweng\/sprites\/([a-z]+)-(down|down-right|right|up-right|up|up-left|left|down-left)\.webp$/,
+        /\/dafuweng\/sprites\/([a-z]+)-(down|down-right|right|up-right|up|up-left|left|down-left)\.webp(?:\?.*)?$/,
       );
       if (match) spriteRequests.set(`${match[1]}-${match[2]}`, match[1]);
+      const v3Match = response.url.match(
+        /\/dafuweng\/(maps\/changan-base\.webp|art\/changan\/(?:major-landmarks|corners|props)\.webp)(?:\?.*)?$/,
+      );
+      if (v3Match) v3ArtRequests.add(v3Match[1]);
     }
     if (message.method === "Network.loadingFailed") {
       const error = message.params.errorText ?? "";
@@ -444,7 +450,7 @@ async function main() {
   const enteredUrl = await client.eval("location.pathname");
   assert(enteredUrl === "/dafuweng/", `从大厅点击进入 ${enteredUrl}`);
   const rosterCount = await client.eval("document.querySelectorAll('[data-character]').length");
-  assert(rosterCount === 15, "角色选择界面展示 15 位水浒人物");
+  assert(rosterCount === 6, "角色选择界面展示 6 位水浒人物");
   await sleep(250);
   if (SCREENSHOT_DIR) await screenshot(client, "select-1280x800");
 
@@ -553,6 +559,14 @@ async function main() {
     [...spriteIds].every((id) => activeCharacters.has(id)),
     `精灵只来自上场角色：${[...spriteIds].join("、")}`,
   );
+  for (const asset of [
+    "maps/changan-base.webp",
+    "art/changan/major-landmarks.webp",
+    "art/changan/corners.webp",
+    "art/changan/props.webp",
+  ]) {
+    assert(v3ArtRequests.has(asset), `v3 美术已加载：${asset}`);
+  }
 
   // 掷骰 + 买地：刚买下的本回合只能结束，不能立刻升级
   await injectAndResume(client, "state.rngState = 11;");

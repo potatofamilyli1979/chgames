@@ -1,6 +1,6 @@
 # 长安 48 格道路 + 48 块路边地块 · Blender 美术交付说明
 
-本版范围：**只做长安一座城，48 格道路 + 48 块路边地块；其他城市以后再做。角色保持 15 位。**
+本版范围：**只做长安一座城，48 格道路 + 48 块路边地块；其他城市以后再做。角色池只保留 6 位。**
 长安现在是唯一可玩城市；其余七城只保留风物资料和城市画面，等各自补齐 48 格道路后再开放。
 
 当前已确认采用 **Blender 预渲染**方案：Blender 负责造型、材质和光影，用固定相机渲染成
@@ -26,8 +26,11 @@
   - 旧版参考：[道路 + 路边地块俯视网格](./changan-48-grid.png)、
     [道路 + 路边地块等距网格](./changan-48-iso-grid.png)
 
-> 底图交付前，游戏仍临时使用程序绘制的地形、道路和底座；底图接入后会替换这些绘制层。
-> 点击判定仍按原来的格坐标，不会改变。
+> 2026-12-31 已交付并接入：`public/art/incoming/maps/changan-base@2x.png` 经
+> `art-source/build_runtime_assets.py` 转成 `public/maps/changan-base.webp`，运行时替换了
+> 程序绘制的地形、道路、路边地块和景区地面；点击判定仍按原来的格坐标，没有改变。
+> 道路圆形字章、地名牌、价格、等级点、选中与落脚高亮、归属/街坊色仍由代码叠加；
+> 旧程序绘制保留为底图加载失败时的回退。
 
 ## 1. 空棋盘底图（必须，第一优先）
 
@@ -85,23 +88,42 @@
 - 这些高件会参与前后遮挡排序，不能烘进底图。之后可再为 8 处景区补专属件。
 - 道路节点圆章、路牌、地名、价格、等级点仍由代码叠加，不需要出图。
 
-## 4. 角色行走精灵（可选替换，现有 15 套可继续用）
+## 4. 角色行走精灵（Q 版已接入运行时）
 
-- 15 人 × 8 方向 = 120 张；每张是横向 5 帧：第 1 帧站立，后 4 帧行走。
+- 游戏角色池当前只保留 6 位：宋江、李逵、武松、孙二娘、扈三娘、潘金莲。
+- **已接入**：6 人 × 8 方向 = 48 张 Q 版 3D 描边行走帧条已写入
+  `public/sprites/{角色id}-{方向}.webp`；每张横向 5 帧（第 1 帧站立、后 4 帧行走），
+  640×192，单帧 128×192。源 PNG 帧条在 `public/art/incoming/sprites/`，转换脚本为
+  `art-source/build_runtime_assets.py`。
+- 旧 15 人 × 8 方向 = 120 张中的其余 9 人 72 张仍留在 `public/sprites/` 备用但不使用；
+  被替换的旧 6 套 48 张备份在 `art-source/runtime-backup/2026-12-31/`。
+- 六人另有攻击、被攻击、高兴、沮丧四动作的 8 方向帧条（共 192 条、912 帧），已校验并交付，
+  **尚未接入玩法触发**；当前游戏没有对应的攻击/受击/情绪事件。
+- 棋子行走速度为每秒 2 格（每格 500ms，`src/App.tsx` 的 `STEP_DELAY_MS`）。
 - 透明底 PNG，sRGB；单帧 128×192，横排 640×192。
 - 方向：`down`、`down-right`、`right`、`up-right`、`up`、`up-left`、`left`、`down-left`。
 - 脚底锚点约 `x=64, y=177`；不镜像；无地面、无长投影。建议先用 2× 渲染再缩回。
-- 文件名：`sprites/{角色id}-{方向}.png`。
+- 源文件名：`sprites/{角色id}-{方向}.png`；游戏运行时为同目录的 `.webp`。
 - 角色 id：`songjiang`、`likui`、`wusong`、`linchong`、`luzhishen`、`shiqian`、`wuyong`、
-  `wudalang`、`sunerniang`、`husanniang`、`panjinlian`、`wangpo`、`gudasao`、`yanpoxi`、`lishishi`。
-- 游戏内实际显示约 84×126；先交 1 人 8 方向样板，确认比例和方向。
-- **角色是最大工程（600 帧）**：建议第一轮先保留现有 120 张精灵，优先替换底图和建筑。
-- 参考现有预览：[8 方向精灵](./sprite-preview-8dir.png)。
+  `wudalang`、`sunerniang`、`husanniang`、`panjinlian`、`wangpo`、`gudasao`、`yanpoxi`、`lishishi`；
+  当前游戏只启用 `songjiang`、`likui`、`wusong`、`sunerniang`、`husanniang`、`panjinlian`。
+- 游戏内显示为 84×126；Q 版行走精灵在游戏内实测可读、脚底与阴影/脚圈对齐正常。
+- 参考预览：[六人 Q 版行走精灵合照](./chibi-roster-6.png)、
+  [旧版 8 方向精灵](./sprite-preview-8dir.png)。
+
+> 2026-12-31 更新：用户已确认接受“3D 模型 + 描边”的呈现方式。当前先做宋江、李逵、
+> 武松、孙二娘、扈三娘、潘金莲 6 人；游戏角色池也已只保留这 6 人，
+> 每人 8 方向 ×5 帧行走 + 攻击/被攻击/高兴/沮丧四动作，共 1152 帧；其他 9 人后续再补。
+> **六人 Q 版行走精灵已确认并接入运行时**；动作条待玩法触发设计。
+> 详见文末“附录：v3 角色样板（水浒六人）”。
 
 ## 5. 头像与城市画面（按需）
 
-- 现有 15 张头像（512×512）和 15 条开场白继续沿用，不强制重做。
-- 若重做角色，可同时出 15 张 512×512 头像；不重做就继续用现有头像。
+- 游戏当前使用宋江、李逵、武松、孙二娘、扈三娘、潘金莲 6 位的头像和开场白。6 人头像已按
+  Q 版正面参考图换成头肩裁切（512×512 RGB WebP、深绿底），生成入口
+  `art-source/build_q_avatars.py`；6 条开场白沿用 `public/voice/intro/*.wav`。其余 9 人的
+  头像和开场白文件仍在 `public/` 下保留，但不在游戏角色池内。
+- 若后续重做其余角色，可同时出 512×512 头像；不重做就继续用现有文件。
 - 角色选择页背景 `art/cover.webp`（1024×1024，可选替换）。
 - 长安城市画面目前是程序化 SVG；要替换可给 1 张 1600×900 的 PNG / WebP，不带文字。
 - 其他城市画面仍是未来城市的风物保留项，本版不要求美术。
@@ -129,3 +151,77 @@ public/art/incoming/sprites/songjiang-down.png
 一段石路 + 相邻 3–4 个新底座 + 一座 `house` 的 L1–L4。确认相机、比例、锚点和明暗后，
 再做整张底图和 20 帧建筑。`.blend` 源文件请自己保留；如希望以后方便重渲染，也可以一起交，
 但游戏只加载图片。
+
+## 附录：v3 唐式精细重制候选素材（2026-12-31）
+
+> 状态：**已接入运行时（2026-12-31）**。源文件仍在 `public/art/incoming/*-v3/`；
+> 运行时由 `art-source/build_runtime_assets.py` 生成：
+> `public/buildings/changan.webp`（通用 20 帧）、
+> `public/art/changan/major-landmarks.webp`（八景 32 帧）、
+> `public/art/changan/corners.webp`（四角 4 帧）、
+> `public/art/changan/props.webp`（高件 10 帧）。其他七城仍读取
+> `public/buildings/<city>.webp` 旧表，本次未替换。
+
+- **规模**：66 张 `192×224` RGBA 透明单帧。全部锚点仍为 `(96,206)`，4× 源渲染为
+  `768×896`，源文件在 `artifacts/renders-v3/`。相机、投影和逐帧数据见
+  `art-source/README-v3.md` 与 `art-source/v3-art-manifest.json`。
+- **通用建筑 20 张**：`buildings-v3/changan-{house,shop,tower,temple,major}-L{1..4}.png`，
+  帧顺序与现有 20 帧运行时建筑表相同。
+- **八景独立帧 32 张**：
+  `buildings-v3/changan-major-{dayanta,xiaoyanta,daminggong,xingqinggong,daxishi,dongshi,qujiangchi,qinglongsi}-L{1..4}.png`。
+  其余 36 处地标按各自的 `house` / `shop` / `tower` / `temple` 类型继续使用通用帧。
+- **四角 4 张**：`corners-v3/changan-{start,tax,jail,event}.png`。
+- **高件 10 张**：`props-v3/{tree-pine,tree-huai,tree-willow,rock-group,reeds,pavilion-small,waterside-pavilion,bridge-small,stone-lantern,incense-burner}.png`。
+- **横条**：`buildings-v3/changan-buildings-strip.png`（20 帧，3840×224）、
+  `corners-v3/changan-corners-strip.png`（4 帧，768×224）、
+  `props-v3/changan-props-strip.png`（10 帧，1920×224）。
+- **校验**：66/66 帧通过尺寸、透明、锚点、4× 边界检查；每张 1× 图都与对应 4× 源
+  的 LANCZOS 缩图逐像素一致，三条横条与单帧一致。详见
+  `artifacts/v3-full-validation.txt` 和 `art-source/validate_v3_assets.py`。
+  四角为把台基重新居中到锚点而整体前移，台基前沿在画幅下沿约有 3–5px 收边，
+  详细说明见 `art-source/README-v3.md`。
+- **接入**：已完成。`src/ui/IsoBoard.tsx` 加载底图与四条新表；`src/ui/isoRenderer.ts`
+  在 `MAJOR_ZONES` 的 8 处名胜按 `landmarkId` 取独立名楼，四角按格类型取角点，高件按
+  `src/ui/scenery.ts` 的摆放和 `sortY` 与建筑/棋子一起排序；`src/ui/artAssets.ts` 记录
+  帧顺序和世界矩形。集成测试见 `tests/changan-v3-art.test.ts`，实现记录见
+  [v3-art-integration-notes.md](./v3-art-integration-notes.md)。
+
+## 附录：v3 角色样板（水浒六人，2026-12-31）
+
+> 状态：**六人 Q 版行走精灵已确认并接入运行时（2026-12-31）**；攻击/被攻击/高兴/沮丧
+> 动作条尚未接入玩法触发。当前按用户要求先做宋江、李逵、武松、孙二娘、扈三娘、潘金莲
+> 这 6 人，其余 9 人后续再补。六人共 **1152 帧**、**240 条帧条**，全部校验 **0 错误**。
+> 旧六套行走精灵备份在 `art-source/runtime-backup/2026-12-31/`；其余 9 位旧角色素材仍在。
+
+- **3D 卡通人物**：Blender 程序化建模，黑描边、卡通道具与服装，每名角色三张 2D 参考
+  （`人物设计图/<角色名>-{正面,侧面,背面}.png`）。六人造型：
+  - 宋江 `songjiang`：黑纱幞头与帽带、紫眼、八字胡/山羊胡、黑官袍、白内领、金带扣、黑靴。
+  - 李逵 `likui`：红脸、金眉、浓须、乱发高髻、黑短袍红边、红腰带、赤膊红拳、灯笼裤黑靴。
+  - 武松 `wusong`：披肩长发、金色双角头箍、大念珠、炭黑长袍、灰袖口灰腰带、黑靴。
+  - 孙二娘 `sunerniang`：高髻红花、红棕短袍、白内领、彩条腰带、灯笼裤、白袜黑布鞋。
+  - 扈三娘 `husanniang`：红盔金翼红缨、红金铠甲、金肩甲、腰带圆徽、红披风、黑裤金护膝红靴。
+  - 潘金莲 `panjinlian`：双层高髻、白花木簪、蓝袍、奶油色流苏披肩、深蓝腰带、长裙、黑布鞋。
+- **行走**：8 方向 × 5 帧，`{id}-{direction}.png`，640×192，帧 0 待机、帧 1–4 行走；
+  4× 源为 512×768，脚底锚点 `(64,177)`，透明底，无地面和长投影。
+- **额外动作**：每个角色每个动作 8 方向各一条帧条，`{id}-{action}-{direction}.png`：
+  - `attack` 攻击：5 帧，640×192，单次播放；六人目前都是空手推掌，无武器。
+  - `hit` 被攻击：4 帧，512×192，单次播放；后仰甩臂、轻跳回稳。
+  - `happy` 高兴：5 帧，640×192，可循环；小跳、双臂张开。
+  - `sad` 沮丧：5 帧，640×192，可循环；低头含胸、左右轻晃。
+- **比例**：五个新角色按 2D 参考的全身高度比例整体缩放（宋江为 1.0；李逵 0.9448、
+  武松 1.0117、孙二娘 0.9493、扈三娘 0.9666、潘金莲 0.9477），脚底锚点不变。
+  扈三娘因披风/头翼较宽，受击动作的躯干、头和手臂幅度乘 0.65，避免侧向甩拳裁切。
+- **校验**：`artifacts/chibi/{id}-validation.txt`，六个角色各 192 帧、40 条帧条、
+  0 错误；合计 1152 帧、240 条。4× 画面无裁切，1× 可见内容不贴边，每条帧条与 4× 源逐帧一致。
+- **游戏头像**：宋江、李逵、武松、孙二娘、扈三娘、潘金莲 6 人已按 Q 版正面参考
+  换成 512×512 头肩头像（`public/avatars/characters/{id}.webp`，深绿底 RGB WebP）；
+  其余 9 人未改。旧头像备份、生成脚本 `art-source/build_q_avatars.py` 和预览见
+  `art-source/avatars/`、`artifacts/avatars/`。
+- **当前限制**：攻击/被攻击/高兴/沮丧动作条未接入玩法触发；没有面部表情切换；
+  没有星星、乌云、掌风等特效；没有烘入武器；
+  动作由 `art-source/chibi_v3.py` / `chibi_roster.py` 的姿态表驱动，尚未烘成 Blender
+  Action/NLA；运行时的动作播放逻辑未实现。
+- **交付位置**：`public/art/incoming/sprites/`，不覆盖旧素材；预览与六人合照在
+  `artifacts/chibi/`；合并包为 `artifacts/chibi/roster-6-sprites.zip`。
+  技术细节、重建命令和待确认事项见
+  [art-source/README-chibi.md](../art-source/README-chibi.md)。
