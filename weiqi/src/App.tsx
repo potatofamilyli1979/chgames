@@ -976,7 +976,9 @@ export default function App() {
 
         <main className="weiqi-stage">
           <div className="weiqi-stage-status" role="status" aria-live="polite">
-            <span className="weiqi-stage-text">{stageText}</span>
+            <span className="weiqi-stage-text" title={stageText}>
+              {stageText}
+            </span>
             <span className="weiqi-stage-tools">
               {thinking ? (
                 <button
@@ -998,12 +1000,12 @@ export default function App() {
                 </span>
               ) : null}
             </span>
+            {thinking && engineStatus === "loading" && !engineFallback ? (
+              <div className="weiqi-stage-progress" aria-hidden="true">
+                <span style={{ width: `${Math.max(4, engineProgress?.percent ?? 0)}%` }} />
+              </div>
+            ) : null}
           </div>
-          {thinking && engineStatus === "loading" && !engineFallback ? (
-            <div className="weiqi-stage-progress" aria-hidden="true">
-              <span style={{ width: `${Math.max(4, engineProgress?.percent ?? 0)}%` }} />
-            </div>
-          ) : null}
           <div className="weiqi-board-wrap">
             <Board
               game={game}

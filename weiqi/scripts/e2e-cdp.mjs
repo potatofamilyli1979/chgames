@@ -838,6 +838,9 @@ async function testCancelSearch(cdp) {
   await cdp.send("Fetch.enable", {
     patterns: [{ urlPattern: "*gnugo-core.wasm*", requestStage: "Request" }],
   });
+  const boardTopBefore = await cdp.evaluate(
+    `document.querySelector(".weiqi-board")?.getBoundingClientRect().top ?? NaN`,
+  );
   await clickBoard(cdp, 9, 9);
   const thinking = await waitFor(
     cdp.evaluate,
@@ -847,6 +850,13 @@ async function testCancelSearch(cdp) {
   const paused = await waitForPaused(cdp);
   check(Boolean(thinking), "点击后没有进入思考状态");
   check(Boolean(paused), "引擎 WASM 请求没有进入可取消的加载阶段");
+  const boardTopThinking = await cdp.evaluate(
+    `document.querySelector(".weiqi-board")?.getBoundingClientRect().top ?? NaN`,
+  );
+  check(
+    Math.abs(boardTopThinking - boardTopBefore) <= 1,
+    `思考/加载时棋盘发生位移：${boardTopBefore} → ${boardTopThinking}`,
+  );
   const progress = await cdp.evaluate(`({
     stage: Boolean(document.querySelector(".weiqi-stage-progress")),
     sidebar: Boolean(document.querySelector(".weiqi-progress")),
@@ -862,6 +872,13 @@ async function testCancelSearch(cdp) {
     5000,
   );
   check(Boolean(cancelled), "取消思考后没有进入暂停状态");
+  const boardTopCancelled = await cdp.evaluate(
+    `document.querySelector(".weiqi-board")?.getBoundingClientRect().top ?? NaN`,
+  );
+  check(
+    Math.abs(boardTopCancelled - boardTopBefore) <= 1,
+    `取消思考后棋盘发生位移：${boardTopBefore} → ${boardTopCancelled}`,
+  );
   const afterCancel = await getState(cdp);
   check(afterCancel.moves === 1, `取消思考后手数应停在 1，实际 ${afterCancel.moves}`);
   check(afterCancel.aiPaused === "true", "取消后 aiPaused 未置位");
@@ -877,6 +894,13 @@ async function testCancelSearch(cdp) {
   await cdp.send("Network.setCacheDisabled", { cacheDisabled: false });
   await clickSelector(cdp, '[data-action="resume-ai"]');
   check(Boolean(await waitForSettled(cdp, 2, 25000)), "让电脑继续后没有应手");
+  const boardTopSettled = await cdp.evaluate(
+    `document.querySelector(".weiqi-board")?.getBoundingClientRect().top ?? NaN`,
+  );
+  check(
+    Math.abs(boardTopSettled - boardTopBefore) <= 1,
+    `恢复思考并应手后棋盘发生位移：${boardTopBefore} → ${boardTopSettled}`,
+  );
   const resumed = await getState(cdp);
   check(resumed.engine === "ready" && resumed.source === "gnugo", `恢复后引擎状态异常：${resumed.engine}/${resumed.source}`);
 }

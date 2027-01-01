@@ -57,6 +57,26 @@ describe("围棋移动端/桌面端布局与交互静态回归", () => {
     expect(css).toContain("user-select: none");
   });
 
+  it("对局状态栏高度固定，思考/加载提示不会推动棋盘", () => {
+    const statusCss = /\.weiqi-stage-status \{[\s\S]*?\}/.exec(css)?.[0] ?? "";
+    expect(statusCss).toContain("position: relative");
+    expect(statusCss).toContain("height: 34px");
+    expect(statusCss).toContain("min-height: 34px");
+    const textCss = /\.weiqi-stage-text \{[\s\S]*?\}/.exec(css)?.[0] ?? "";
+    expect(textCss).toContain("white-space: nowrap");
+    expect(textCss).toContain("text-overflow: ellipsis");
+    const progressCss = /\.weiqi-stage-progress \{[\s\S]*?\}/.exec(css)?.[0] ?? "";
+    expect(progressCss).toContain("position: absolute");
+    expect(progressCss).not.toContain("width: 100%");
+    // 进度条必须在状态栏内部，脱离文档流，不参与 stage 的 flex 布局。
+    const statusStart = app.indexOf('className="weiqi-stage-status"');
+    const progressStart = app.indexOf('className="weiqi-stage-progress"');
+    const boardStart = app.indexOf('className="weiqi-board-wrap"');
+    expect(statusStart).toBeGreaterThan(-1);
+    expect(progressStart).toBeGreaterThan(statusStart);
+    expect(progressStart).toBeLessThan(boardStart);
+  });
+
   it("棋盘状态：坐标、星位、上一手、提子动画、死子与地域标记", () => {
     expect(board).toContain("GTP_LETTERS");
     expect(board).toContain("starPoints");
