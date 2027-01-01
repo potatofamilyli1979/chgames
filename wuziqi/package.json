@@ -1,0 +1,31 @@
+{
+  "name": "wuziqi",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "build:web": "tsc && vite build --base=/wuziqi/",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "bench:engine": "node scripts/bench-engine.cjs",
+    "package:engine": "node public/engine/rapfi/source/package-classical.mjs",
+    "e2e": "node scripts/e2e-cdp.mjs",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "@vitejs/plugin-react": "^6.0.2",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16",
+    "@tauri-apps/cli": "^2",
+    "vitest": "^4.0.18"
+  }
+}
