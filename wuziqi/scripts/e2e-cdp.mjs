@@ -331,17 +331,13 @@ const appStateExpression = `(() => {
     notice: document.querySelector(".wuziqi-notice")?.textContent ?? null,
     result: document.querySelector(".wuziqi-result")?.textContent?.replace(/\\s+/g, " ") ?? null,
     resultSeal: document.querySelector(".wuziqi-result-seal")?.textContent?.trim() ?? null,
-    fallbackHint: document.querySelector(".wuziqi-fallback-hint")?.textContent ?? null,
-    engineBadge: document.querySelector(".wuziqi-engine-badge")?.textContent?.trim() ?? null,
-    difficultyText: document.querySelector(".wuziqi-info p:nth-of-type(3) strong")?.textContent?.trim() ?? null,
-    lastMoveText: document.querySelector(".wuziqi-info p:nth-of-type(1) strong")?.textContent?.trim() ?? null,
+    difficultyText: document.querySelector(".wuziqi-info p:nth-of-type(1) strong")?.textContent?.trim() ?? null,
     music: music
       ? { paused: music.paused, time: music.currentTime, src: music.currentSrc }
       : null,
     musicPressed: document.querySelector('[data-audio="music"]')?.getAttribute("aria-pressed"),
     sfxPressed: document.querySelector('[data-audio="sfx"]')?.getAttribute("aria-pressed"),
     boardTop: document.querySelector(".wuziqi-board")?.getBoundingClientRect().top ?? null,
-    statusHeight: document.querySelector(".wuziqi-stage-status")?.getBoundingClientRect().height ?? null,
   };
 })()`;
 
@@ -529,19 +525,40 @@ async function testAiAndAudio(cdp) {
     4000,
   );
   check(Boolean(musicExists), "页面没有创建背景音乐 audio 元素");
+  const idleBlock = await cdp.evaluate(`(() => {
+    const block = document.querySelector(".wuziqi-thinking");
+    return {
+      block: Boolean(block),
+      progress: Boolean(block?.querySelector(".wuziqi-progress")),
+      head: block?.querySelector(".wuziqi-thinking-head")?.textContent ?? "",
+    };
+  })()`);
+  check(idleBlock.block && idleBlock.progress, "空闲时右侧思考/进度区域没有常显");
+  check(idleBlock.head.includes("轮到你落子"), `空闲时右侧状态异常：${idleBlock.head}`);
 
   const startedAt = Date.now();
   await clickBoard(cdp, 7, 7);
   const replied = await waitForSettled(cdp, 2, 25000);
-  console.log(`  首次 AI 应手（含 Rapfi 加载）: ${Date.now() - startedAt}ms`);
+  const elapsed = Date.now() - startedAt;
+  console.log(`  首次 AI 应手（含 Rapfi 加载）: ${elapsed}ms`);
   check(Boolean(replied), "电脑没有在 25 秒内应手");
+  check(elapsed >= 790, `首次电脑应手过早：${elapsed}ms（应在人类落子后至少 800ms）`);
   const state = await getState(cdp);
   check(state.engine === "ready", `引擎没有就绪：${state.engine}`);
   check(state.source === "rapfi", `AI 没有使用 Rapfi：${state.source}`);
   check(state.fallback === "false", `首次应手不应降级：${state.fallback}`);
   check(state.stones === 2, `应手后棋子数量异常：${state.stones}`);
-  check(Boolean(state.lastMoveText?.includes("白方")), `最后一手提示异常：${state.lastMoveText}`);
   check(state.lastStone !== null, "没有标记最后一手");
+  const idleAfterReply = await cdp.evaluate(`(() => {
+    const block = document.querySelector(".wuziqi-thinking");
+    return {
+      block: Boolean(block),
+      progress: Boolean(block?.querySelector(".wuziqi-progress")),
+      head: block?.querySelector(".wuziqi-thinking-head")?.textContent ?? "",
+    };
+  })()`);
+  check(idleAfterReply.block && idleAfterReply.progress, "AI 应手后右侧思考/进度区域消失");
+  check(idleAfterReply.head.includes("轮到你落子"), `应手后右侧状态异常：${idleAfterReply.head}`);
   const bgmPlaying = await waitFor(
     cdp.evaluate,
     `(() => {
@@ -646,10 +663,10 @@ async function testAiAndAudio(cdp) {
   );
 
   // 三档难度都可选中，且界面说明随之变化。
-  for (const [difficulty, label, timeText] of [
-    ["easy", "入门", "80"],
-    ["normal", "普通", "250"],
-    ["hard", "高手", "800"],
+  for (const [difficulty, label] of [
+    ["easy", "入门"],
+    ["normal", "普通"],
+    ["hard", "高手"],
   ]) {
     await clickSelector(cdp, `[data-difficulty="${difficulty}"]`);
     check(
@@ -664,10 +681,7 @@ async function testAiAndAudio(cdp) {
     );
     const current = await getState(cdp);
     check(current.difficulty === difficulty, `难度 ${difficulty} 没有成为当前值`);
-    check(
-      Boolean(current.difficultyText?.includes(label) && current.difficultyText?.includes(timeText)),
-      `难度说明没有更新：${current.difficultyText}`,
-    );
+    check(current.difficultyText === label, `难度说明没有更新：${current.difficultyText}`);
   }
 }
 
@@ -839,13 +853,12 @@ async function testCancelSearch(cdp) {
     sidebar: Boolean(document.querySelector(".wuziqi-progress")),
     text: document.querySelector(".wuziqi-thinking-head")?.textContent ?? "",
     engine: document.querySelector(".wuziqi-app")?.dataset.engine,
-    statusHeight: document.querySelector(".wuziqi-stage-status")?.getBoundingClientRect().height,
   })`);
-  check(progress.stage || progress.sidebar, "加载引擎时没有显示进度条/进度文案");
+  check(!progress.stage, "棋盘上方状态栏应已移除");
+  check(progress.sidebar, "加载引擎时右侧没有显示进度条/进度文案");
   check(progress.text.includes("加载") || progress.text.includes("思考"), `思考提示异常：${progress.text}`);
   check(progress.engine === "loading", `加载时引擎状态异常：${progress.engine}`);
-  check(Math.abs((progress.statusHeight ?? 0) - 34) <= 0.5, `状态栏高度不是固定 34px：${progress.statusHeight}`);
-  await clickSelector(cdp, '[data-action="cancel-ai-stage"]');
+  await clickSelector(cdp, '[data-action="cancel-ai"]');
   const cancelled = await waitFor(
     cdp.evaluate,
     `document.querySelector(".wuziqi-app")?.dataset.aiPaused === "true" &&
@@ -934,8 +947,6 @@ async function testEngineFallback(cdp) {
   const state = await getState(cdp);
   check(state.source === "fallback" && state.fallback === "true", `降级状态异常：${state.source}/${state.fallback}`);
   check(state.engine === "fallback", `降级后引擎标记异常：${state.engine}`);
-  check(Boolean(state.fallbackHint?.includes("引擎降级")), `没有显示引擎降级提示：${state.fallbackHint}`);
-  check(state.engineBadge === "本地简化 AI", `引擎标识异常：${state.engineBadge}`);
   check(state.stones === 2, `降级后棋子数量异常：${state.stones}`);
   await sleep(500);
   expectClientFailure = false;
@@ -957,7 +968,7 @@ async function testHardAndEasyDifficulty(cdp) {
   check(state.source === "rapfi", `高手没有使用 Rapfi：${state.source}`);
   check(state.fallback === "false", `高手模式意外降级：${state.fallback}`);
   check(state.stones === 2, `高手应手后棋子数量异常：${state.stones}`);
-  check(Boolean(state.difficultyText?.includes("高手") && state.difficultyText?.includes("800")), `高手说明异常：${state.difficultyText}`);
+  check(state.difficultyText === "高手", `高手说明异常：${state.difficultyText}`);
 
   const empty = await findEmptyBoardPoint(cdp, [
     [0, 0],
@@ -973,10 +984,12 @@ async function testHardAndEasyDifficulty(cdp) {
     const easyStarted = Date.now();
     await clickBoard(cdp, empty.row, empty.col);
     check(Boolean(await waitForSettled(cdp, 4, 30000)), "入门 Rapfi 没有在 30 秒内应手");
-    console.log(`  入门应手（引擎已热）: ${Date.now() - easyStarted}ms`);
+    const easyElapsed = Date.now() - easyStarted;
+    console.log(`  入门应手（引擎已热）: ${easyElapsed}ms`);
+    check(easyElapsed >= 790, `入门应手过早：${easyElapsed}ms（应在人类落子后至少 800ms）`);
     state = await getState(cdp);
     check(state.source === "rapfi" && state.fallback === "false", `入门应手来源异常：${state.source}/${state.fallback}`);
-    check(Boolean(state.difficultyText?.includes("入门") && state.difficultyText?.includes("80")), `入门说明异常：${state.difficultyText}`);
+    check(state.difficultyText === "入门", `入门说明异常：${state.difficultyText}`);
     check(state.moves === 4, `难度切换后手数异常：${state.moves}`);
   }
 }

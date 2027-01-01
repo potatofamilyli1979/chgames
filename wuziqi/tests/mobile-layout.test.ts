@@ -73,29 +73,39 @@ describe("五子棋移动端/桌面端布局与交互静态回归", () => {
     expect(css).toContain("@keyframes wuziqi-stone-in");
   });
 
-  it("对局状态栏高度固定，思考/加载提示不会推动棋盘", () => {
-    const statusCss = /\.wuziqi-stage-status \{[\s\S]*?\}/.exec(css)?.[0] ?? "";
-    expect(statusCss).toContain("position: relative");
-    expect(statusCss).toContain("height: 34px");
-    expect(statusCss).toContain("min-height: 34px");
-    const textCss = /\.wuziqi-stage-text \{[\s\S]*?\}/.exec(css)?.[0] ?? "";
-    expect(textCss).toContain("white-space: nowrap");
-    expect(textCss).toContain("text-overflow: ellipsis");
-    const progressCss = /\.wuziqi-stage-progress \{[\s\S]*?\}/.exec(css)?.[0] ?? "";
-    expect(progressCss).toContain("position: absolute");
-    expect(progressCss).not.toContain("width: 100%");
-    const statusStart = app.indexOf('className="wuziqi-stage-status"');
-    const progressStart = app.indexOf('className="wuziqi-stage-progress"');
-    const boardStart = app.indexOf('className="wuziqi-board-wrap"');
-    expect(statusStart).toBeGreaterThan(-1);
-    expect(progressStart).toBeGreaterThan(statusStart);
-    expect(progressStart).toBeLessThan(boardStart);
+  it("棋盘上方不再渲染状态栏，右侧思考/进度区域常显", () => {
+    expect(app).not.toContain('className="wuziqi-stage-status"');
+    expect(app).not.toContain('className="wuziqi-stage-progress"');
+    expect(app).not.toContain('data-action="cancel-ai-stage"');
+    expect(app).toContain('className="wuziqi-thinking"');
+    expect(app).toContain('className="wuziqi-progress"');
+    expect(app).toContain('data-action="cancel-ai"');
+    expect(app).toContain('data-action="resume-ai"');
+    for (const label of [
+      "等待电脑落子",
+      "轮到你落子",
+      "本地双人对局",
+      "已暂停电脑思考",
+      "让电脑继续",
+      "取消思考",
+    ]) {
+      expect(app).toContain(label);
+    }
     // E2E 在落子前、思考中、取消后、恢复应手后测量棋盘 top，差值须 ≤1px。
     expect(e2e).toContain("boardTopBefore");
     expect(e2e).toContain("boardTopThinking");
     expect(e2e).toContain("boardTopCancelled");
     expect(e2e).toContain("boardTopSettled");
     expect(e2e.match(/Math\.abs\([^)]*boardTop[^)]*\) <= 1/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
+  });
+
+  it("电脑落子与人类落子至少间隔 800ms", () => {
+    expect(app).toContain("const MIN_AI_MOVE_DELAY_MS = 800;");
+    expect(app).toContain("}, MIN_AI_MOVE_DELAY_MS);");
+    expect(app).toContain("await minMoveDelay;");
+    // 取消/切换时清理定时器，不能立即落到棋盘。
+    expect(app).toContain("clearTimeout(minDelayTimer);");
+    expect(app).toContain("resolveMinDelay?.();");
   });
 
   it("顶栏/对局区控件齐全，触摸目标足够大，不依赖 hover", () => {
@@ -117,7 +127,6 @@ describe("五子棋移动端/桌面端布局与交互静态回归", () => {
     expect(app).toContain('data-audio="music"');
     expect(app).toContain('data-audio="sfx"');
     expect(app).toContain('data-action="cancel-ai"');
-    expect(app).toContain('data-action="cancel-ai-stage"');
     expect(app).toContain('data-action="resume-ai"');
     expect(app).toContain('data-confirm="yes"');
     expect(css).toContain("min-height: 44px");

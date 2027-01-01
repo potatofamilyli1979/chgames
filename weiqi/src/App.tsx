@@ -58,6 +58,9 @@ interface ConfirmRequest {
   run: () => void;
 }
 
+// 电脑落子与人类落子至少间隔 800ms，避免应手过快看不清。
+const MIN_AI_MOVE_DELAY_MS = 800;
+
 function colorName(color: Color): string {
   return color === BLACK ? "黑方" : "白方";
 }
@@ -435,6 +438,15 @@ export default function App() {
     let cancelled = false;
     let settled = false;
     setThinking(true);
+    let minDelayTimer: ReturnType<typeof setTimeout> | null = null;
+    let resolveMinDelay: (() => void) | null = null;
+    const minMoveDelay = new Promise<void>((resolve) => {
+      resolveMinDelay = resolve;
+      minDelayTimer = setTimeout(() => {
+        minDelayTimer = null;
+        resolve();
+      }, MIN_AI_MOVE_DELAY_MS);
+    });
     const run = async (): Promise<void> => {
       let vertex: number | null = null;
       let source: "gnugo" | "katago" | "fallback" = "fallback";
@@ -530,6 +542,8 @@ export default function App() {
 
       if (cancelled) return;
       if (settled) return;
+      await minMoveDelay;
+      if (cancelled) return;
       try {
         const next = playMove(game, vertex);
         settled = true;
@@ -549,6 +563,11 @@ export default function App() {
     void run();
     return () => {
       cancelled = true;
+      if (minDelayTimer !== null) {
+        clearTimeout(minDelayTimer);
+        minDelayTimer = null;
+      }
+      resolveMinDelay?.();
       if (!settled) cancelEngine();
     };
   }, [
@@ -591,24 +610,6 @@ export default function App() {
     engineKind === "katago" ? katagoStatus : engineKind === "gnugo" ? gnugoStatus : "idle";
   const engineProgress: EngineProgress | null =
     engineKind === "katago" ? katagoProgress : gnugoProgress;
-  const difficultyEngineText = engineFallback
-    ? `${difficultyInfo.label}（本地简化 AI）`
-    : engineKind === "katago"
-      ? `${difficultyInfo.label}（KataGo b10c128 · ${
-          difficultyInfo.sims ?? KATAGO_DEFAULT_SIMS
-        } 次模拟）`
-      : difficultyInfo.engine === "katago"
-        ? `${difficultyInfo.label}（已降级 GNU Go ${difficultyInfo.level} 级）`
-        : `${difficultyInfo.label}（GNU Go ${difficultyInfo.level} 级）`;
-  const engineBadgeText = engineFallback
-    ? "本地简化 AI"
-    : engineStatus === "loading"
-      ? engineKind === "katago"
-        ? "KataGo 加载中…"
-        : "GNU Go 加载中…"
-      : engineKind === "katago"
-        ? "KataGo b10c128 · WASM 单线程"
-        : "GNU Go 3.8.1 · 离线";
   const aiToMove = mode === "ai" && game.phase === "playing" && game.turn === WHITE;
   const engineLabel = engineFallback
     ? "simplified"
@@ -637,6 +638,19 @@ export default function App() {
         ? "KataGo 正在思考…"
         : "电脑思考中…";
   const stageText = notice ?? (thinking ? thinkingText : phaseLabel);
+  const thinkingHeadText = thinking
+    ? thinkingText
+    : aiPaused && aiToMove
+      ? "已暂停电脑思考"
+      : game.phase === "ended"
+        ? "对局结束"
+        : mode === "local"
+          ? "本地双人对局"
+          : game.phase === "scoring"
+            ? "数目阶段"
+            : aiToMove
+              ? "等待电脑落子"
+              : "轮到你落子";
 
   return (
     <div
@@ -825,10 +839,10 @@ export default function App() {
                   {notice}
                 </p>
               ) : null}
-              {thinking ? (
-                <div className="weiqi-thinking" role="status">
-                  <div className="weiqi-thinking-head">
-                    <span>{thinkingText}</span>
+              <div className="weiqi-thinking" role="status">
+                <div className="weiqi-thinking-head">
+                  <span>{thinkingHeadText}</span>
+                  {thinking ? (
                     <button
                       type="button"
                       className="weiqi-link-button"
@@ -837,31 +851,29 @@ export default function App() {
                     >
                       取消思考
                     </button>
-                  </div>
-                  {engineStatus === "loading" && !engineFallback ? (
-                    <div className="weiqi-progress" aria-hidden="true">
-                      <span
-                        style={{
-                          width: `${Math.max(4, engineProgress?.percent ?? 0)}%`,
-                        }}
-                      />
-                    </div>
+                  ) : aiPaused && aiToMove ? (
+                    <button
+                      type="button"
+                      className="weiqi-link-button"
+                      data-action="resume-ai"
+                      onClick={handleResumeThinking}
+                    >
+                      让电脑继续
+                    </button>
                   ) : null}
                 </div>
-              ) : null}
-              {aiPaused && aiToMove ? (
-                <div className="weiqi-thinking">
-                  <span>已暂停电脑思考</span>
-                  <button
-                    type="button"
-                    className="weiqi-link-button"
-                    data-action="resume-ai"
-                    onClick={handleResumeThinking}
-                  >
-                    让电脑继续
-                  </button>
+                <div className="weiqi-progress" aria-hidden="true">
+                  <span
+                    style={{
+                      width: `${
+                        thinking && engineStatus === "loading" && !engineFallback
+                          ? Math.max(4, engineProgress?.percent ?? 0)
+                          : 0
+                      }%`,
+                    }}
+                  />
                 </div>
-              ) : null}
+              </div>
             </section>
 
             {game.phase === "scoring" ? (
@@ -944,68 +956,14 @@ export default function App() {
 
             <section className="weiqi-panel weiqi-info" aria-label="对局信息">
               <p>
-                <span>最后一手</span>
-                <strong>{lastText}</strong>
-              </p>
-              <p>
-                <span>电脑棋手</span>
-                <strong
-                  className={`weiqi-engine-badge${
-                    engineFallback || kataGoFallback ? " is-fallback" : ""
-                  }`}
-                  title={engineFallback ?? kataGoFallback ?? undefined}
-                >
-                  {engineBadgeText}
-                </strong>
-              </p>
-              <p>
                 <span>难度</span>
-                <strong>{difficultyEngineText}</strong>
+                <strong>{difficultyInfo.label}</strong>
               </p>
-              {engineFallback ? (
-                <p className="weiqi-fallback-hint">引擎降级：{engineFallback}</p>
-              ) : null}
-              {kataGoFallback ? (
-                <p className="weiqi-fallback-hint">
-                  KataGo 降级：{kataGoFallback}（已改用 GNU Go {difficultyInfo.level} 级）
-                </p>
-              ) : null}
             </section>
           </aside>
         </div>
 
         <main className="weiqi-stage">
-          <div className="weiqi-stage-status" role="status" aria-live="polite">
-            <span className="weiqi-stage-text" title={stageText}>
-              {stageText}
-            </span>
-            <span className="weiqi-stage-tools">
-              {thinking ? (
-                <button
-                  type="button"
-                  className="weiqi-stage-button"
-                  data-action="cancel-ai-stage"
-                  onClick={handleCancelThinking}
-                >
-                  取消
-                </button>
-              ) : null}
-              {mode === "ai" && game.phase === "playing" ? (
-                <span className="weiqi-stage-engine">
-                  {engineFallback
-                    ? "简化 AI"
-                    : engineKind === "katago"
-                      ? "KataGo · 离线"
-                      : "GNU Go · 离线"}
-                </span>
-              ) : null}
-            </span>
-            {thinking && engineStatus === "loading" && !engineFallback ? (
-              <div className="weiqi-stage-progress" aria-hidden="true">
-                <span style={{ width: `${Math.max(4, engineProgress?.percent ?? 0)}%` }} />
-              </div>
-            ) : null}
-          </div>
           <div className="weiqi-board-wrap">
             <Board
               game={game}

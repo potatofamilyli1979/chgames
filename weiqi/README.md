@@ -16,7 +16,8 @@ Tauri 2 + React 19 + TypeScript + Vite 的围棋单机版。网页版部署在 `
 - 中国规则数子法，贴目 7.5 目；完整处理提子、禁着/自杀、劫争与位置超级劫（全局同形）、停一手、双方停一手终局、数目、认输、悔棋、新局和落子合法性。
 - 三档电脑难度：入门（GNU Go 1 级）、普通（GNU Go 5 级）、高手（KataGo b10c128 int8，8 次模拟）。高手加载失败自动降级 GNU Go 10 级，再失败降级本地简化 AI。
 - 本地双人模式；人机模式玩家执黑，悔棋会同时撤回电脑上一手；电脑思考时可取消，取消后可让电脑继续。
-- 上一手标记、最后一手文字、双方提子数、手数、贴目、AI 思考提示（取消按钮与加载进度条固定在状态栏内，状态栏高度固定，不会推动棋盘）、提子动画、死子标记和地域半透明标记。
+- 上一手标记、双方提子数、手数、贴目、提子动画、死子标记和地域半透明标记；思考状态、取消/继续按钮与加载进度只放在右侧常显面板，棋盘上方不再渲染状态栏与进度条。
+- 电脑落子与人类落子至少间隔 800ms（引擎加载/思考与等待并行），避免应手过快看不清；等待期间仍可取消思考。
 - 结果弹窗、确认弹窗、设置/规则弹窗；暂停/继续、新局确认和 9/13/19 路快捷切换。
 - 背景音乐《松间弈》（60 秒循环，128kbps MP3）与 Web Audio 合成的落子、提子、停一手、终局音效；两个开关分别保存。
 - 古风视觉：宣纸面板、木纹棋盘、朱砂印「弈」、水墨松山背景，中文字体使用本机楷/宋/衬线回退，不加载外网字体。
@@ -46,7 +47,7 @@ Tauri 2 + React 19 + TypeScript + Vite 的围棋单机版。网页版部署在 `
 | --- | --- | --- | ---: | --- | --- |
 | **GNU Go 3.8.1**（abbychau/GNUgo，提交 `797fac42…`） | GPL-3.0-or-later | 单线程 WASM，普通 Web Worker；无 SAB/COOP/COEP | WASM 3.61MB + JS 61KB | 19 路 genmove 约 17–27ms（Node，level 1/5/10）；浏览器首次应手约 205ms（含引擎加载） | **入门/普通**，也是引擎失败后的第一降级 |
 | **Pachi 12.90**（pasky/pachi，提交 `617986f4…`） | GPLv2；随包 PCG32 RNG 为 Apache-2.0，存在 GPLv2-only 与 Apache-2.0 的组合授权风险 | 上游/官方构建用 pthread + SAB + COOP/COEP；我们另做了 7 文件单线程补丁 | pachi.mjs 75KB + wasm 419KB + data 1.10MB，约 1.6MB | 19 路 1500 playouts 冷启动约 0.95s、后续约 0.53s；9 路约 0.38s（Node） | 授权和延迟代价不划算，未打包 |
-| **KataGo b10c128 int8**（web-go + ONNX Runtime Web，模型 sha `e49fe819…`） | web-go/ORT/KataGo MIT；模型卡 MIT，官方权重为 KataGo Neural Network License | ONNX Runtime Web **WASM CPU 单线程**；`preferWebGpu: false`，无 SAB/COOP/COEP | ORT 14.95MB + 模型 3.34MB + core/worker 约 78KB，约 18.4MB | 冷加载约 0.78s（独立基准）；19 路 8 次模拟约 0.53s/手；本项目 E2E 首手约 1.1s、热第二手约 0.67s | **高手**；只在选择高手时按需加载，不占首屏 |
+| **KataGo b10c128 int8**（web-go + ONNX Runtime Web，模型 sha `e49fe819…`） | web-go/ORT/KataGo MIT；模型卡 MIT，官方权重为 KataGo Neural Network License | ONNX Runtime Web **WASM CPU 单线程**；`preferWebGpu: false`，无 SAB/COOP/COEP | ORT 14.95MB + 模型 3.34MB + core/worker 约 78KB，约 18.4MB | 冷加载约 0.78s（独立基准）；19 路 8 次模拟约 0.53s/手；本项目 E2E（含 800ms 最小应手间隔）首手约 1.17s、热第二手约 825ms | **高手**；只在选择高手时按需加载，不占首屏 |
 | KataGo b12c192 int8（测试过，未采用） | 同上 | 同上 | 模型 6.38MB，离线约 21.5MB | 19 路 8 次模拟约 1.08s，64 次约 9.2s | 棋力更高但包体/延迟翻倍，未采用 |
 | Fuego 1.1（2017） | LGPL-3.0-or-later | 没有维护中的浏览器/WASM 构建 | 原生约 1MB | 不适用 | 不适合纯静态网页/移动 WebView |
 | Leela Zero 0.17（2019） | GPLv3 | 没有维护中的 WASM 构建；需 OpenCL | 最终网络约 93MB gz | 不适用 | 模型和 GPU 要求不适合离线移动网页 |
@@ -126,7 +127,7 @@ pnpm tauri dev           # 桌面开发窗口
 
 ```bash
 cd weiqi
-pnpm test                 # 68 项
+pnpm test                 # 69 项
 pnpm bench:engine         # GNU Go 本机基准
 ```
 
@@ -160,18 +161,18 @@ cd weiqi
 BASE_URL=http://127.0.0.1:8091/ node scripts/e2e-cdp.mjs
 ```
 
-脚本会真实点击大厅「围棋」卡片，验证 9 个视口、设置弹窗、GNU Go/KataGo 应手、规则拒绝、悔棋、新局确认、提子动画、数目/结果/认输、触摸落子、引擎加载进度、取消/恢复、GNU Go 失败降级、KataGo 失败降级、音乐/音效开关和跨刷新持久化；有 console error、404 或断言失败即非零退出。`SCREENSHOT_DIR=/path` 可保存截图。
+脚本会真实点击大厅「围棋」卡片，验证 9 个视口、设置弹窗、GNU Go/KataGo 应手、规则拒绝、悔棋、新局确认、提子动画、数目/结果/认输、触摸落子、引擎加载进度、取消/恢复、GNU Go 失败降级、KataGo 失败降级、人类落子后电脑应手至少间隔 800ms、音乐/音效开关和跨刷新持久化；有 console error、404 或断言失败即非零退出。`SCREENSHOT_DIR=/path` 可保存截图。
 
 ### 实测记录
 
-- 单元测试：68 项通过（新增状态栏固定高度与进度条脱离文档流的静态回归）。
-- 浏览器 E2E：本地全流程通过；线上（<http://49.232.32.237:9091/weiqi/>）首次上线时全流程通过，控制台无错误/404（引擎降级用例中预期的一次 WASM/模型请求失败除外）。本次抖动修复后线上完整 E2E 复跑因测试链路下载进一步变慢（GNU Go 超过 25s、KataGo 超过 60s 等待时限）未跑完，改用拦截 wasm 的确定性检查复测：加载/思考中与取消后棋盘 top 恒为 144px，状态栏恒为 34px。
-- 棋盘稳定性回归：E2E 在点击落子前、引擎加载/电脑思考中、取消思考后、恢复思考并应手后分别测量 `.weiqi-board` 的顶部坐标，四者差值不超过 1px；状态栏固定 34px 高，加载进度条改为状态栏内的绝对定位元素，不再参与布局。
+- 单元测试：69 项通过（新增棋盘上方无状态栏、右侧思考/进度区域常显、电脑应手最小间隔 800ms 的静态回归）。
+- 浏览器 E2E：本地全流程通过（2027-01-01 本次界面改动与 800ms 最小应手间隔后复跑）；首次 GNU Go 应手约 856ms，KataGo 高手首手约 1.17s、第二手约 825ms，恢复思考后也应手；E2E 断言这些应手都不早于人类落子后约 800ms；控制台无错误/404（引擎降级用例中预期的一次 WASM/模型请求失败除外）。本次网页部署后用无头浏览器核对线上 DOM：信息栏只显示“难度 普通”，棋盘上方无状态栏/进度条，右侧 `.weiqi-thinking` 与进度轨道常显。
+- 棋盘稳定性回归：E2E 在点击落子前、引擎加载/电脑思考中、取消思考后、恢复思考并应手后分别测量 `.weiqi-board` 的顶部坐标，其差值不超过 1px；棋盘上方状态栏已移除，思考/进度区域常驻右侧且不参与棋盘布局。
 - GNU Go：19 路 genmove 中位约 17–27ms（Node，level 1/5/10）；浏览器首次人机应手约 205ms（含引擎加载）。
-- KataGo：E2E 首手约 1.1s（含 ORT+模型首次加载），模型热加载后的第二手约 0.67s；独立基准（web-go）b10c128 int8 8 sims 中位约 0.53s。
+- KataGo：E2E 首手约 1.17s（含 ORT+模型首次加载与 800ms 最小应手间隔），模型热加载后的第二手约 825ms；独立基准（web-go）b10c128 int8 8 sims 中位约 0.53s。
 - 资源：首页不请求引擎；GNU Go 约 3.6MB，KataGo 约 18.4MB，模型 3.34MB。
 - 线上首次按需加载受本次测试机到服务器链路影响，GNU Go 约 13.3s、KataGo 约 56s；模型热后的第二手约 0.68s。这验证了慢网下必须显示加载进度并允许取消；热身后的搜索延迟与本地接近，实际用户网络通常好于本次测试链路。
-- Tauri 桌面：安装到 `~/.local/opt/weiqi`，通过 `~/.local/share/applications/weiqi.desktop` / `gtk-launch weiqi` 实际启动；默认 GNU Go 与高手 KataGo（19 路，WebKitGTK 中加载模型并应手）均正常，窗口渲染与 2x X11 缩放正常；PulseAudio 中观察到 weiqi/WebKitWebProcess 的非静音播放流，确认 Tauri 下背景音乐/音效正常。窗口最小 960×680 已在 `tauri.conf.json` 设置。修复后的桌面版实测：落子前、KataGo 加载/思考中、应手后棋盘顶部坐标均为 310 设备像素，棋盘不再因思考提示抖动。
+- Tauri 桌面：安装到 `~/.local/opt/weiqi`，通过 `~/.local/share/applications/weiqi.desktop` / `gtk-launch weiqi` 实际启动。2027-01-01 本次界面改动后重新构建安装，并在加入 800ms 最小应手间隔后再次构建（`weiqi_0.1.0_amd64.deb`，12.11MB；最新二进制内嵌桌面 base `/assets/index-D5WotuvN.js`）。实测：默认普通档 GNU Go 正常应手；切换到高手后落子 K16，右侧常显面板显示“正在加载 KataGo 引擎…”与“取消思考”、进度条，KataGo 正常应手 D14，应手后右侧仍显示“轮到你落子”和空进度轨道；信息栏仅显示“难度 高手”，棋盘上方不再渲染状态栏/进度条。落子前、加载/思考中、应手后棋盘木质区域顶部均为 270 设备像素（网格顶线 y=314），未发生位移。另在 Xvfb 虚拟显示器上对最新构建复测 800ms 最小间隔：点击 D16 后约 0.8–0.9s 的截图仍只有玩家棋子，约 1.0–1.2s 才出现电脑应手 Q16。PulseAudio 中观察到 weiqi 的播放流，窗口渲染与 2x X11 缩放正常。窗口最小 960×680 已在 `tauri.conf.json` 设置。
 
 ## 网页部署
 

@@ -44,6 +44,9 @@ interface ConfirmRequest {
   run: () => void;
 }
 
+// 电脑落子与人类落子至少间隔 800ms，避免应手过快看不清。
+const MIN_AI_MOVE_DELAY_MS = 800;
+
 function resultHeadline(result: GameResult): string {
   if (result.method === "resign") {
     return result.winner ? `${colorName(result.winner)}中盘胜` : "中盘结束";
@@ -297,6 +300,15 @@ export default function App() {
     let cancelled = false;
     let settled = false;
     setThinking(true);
+    let minDelayTimer: ReturnType<typeof setTimeout> | null = null;
+    let resolveMinDelay: (() => void) | null = null;
+    const minMoveDelay = new Promise<void>((resolve) => {
+      resolveMinDelay = resolve;
+      minDelayTimer = setTimeout(() => {
+        minDelayTimer = null;
+        resolve();
+      }, MIN_AI_MOVE_DELAY_MS);
+    });
     const run = async (): Promise<void> => {
       let vertex: number | null = null;
       let source: "rapfi" | "fallback" = "rapfi";
@@ -323,6 +335,9 @@ export default function App() {
         }
       }
 
+      if (cancelled) return;
+
+      await minMoveDelay;
       if (cancelled) return;
 
       const applyCandidate = (candidate: number | null, nextSource: "rapfi" | "fallback"): boolean => {
@@ -358,6 +373,11 @@ export default function App() {
     void run();
     return () => {
       cancelled = true;
+      if (minDelayTimer !== null) {
+        clearTimeout(minDelayTimer);
+        minDelayTimer = null;
+      }
+      resolveMinDelay?.();
       if (!settled) cancelEngine();
     };
   }, [
@@ -395,24 +415,18 @@ export default function App() {
         }`
       : "电脑思考中…";
   const stageText = notice ?? (thinking ? thinkingText : phaseLabel);
+  const thinkingHeadText = thinking
+    ? thinkingText
+    : aiPaused && aiToMove
+      ? "已暂停电脑思考"
+      : game.phase === "ended"
+        ? "对局结束"
+        : mode === "local"
+          ? "本地双人对局"
+          : aiToMove
+            ? "等待电脑落子"
+            : "轮到你落子";
   const engineLabel = fallback ? "fallback" : engineStatus;
-  const engineBadgeText =
-    mode === "local"
-      ? "本地双人 · 未启用"
-      : fallback
-        ? "本地简化 AI"
-        : engineStatus === "loading"
-          ? "Rapfi 加载中…"
-          : engineStatus === "error"
-            ? "Rapfi 加载失败"
-            : "Rapfi 0.44.01 · WASM 单线程";
-  const difficultyEngineText =
-    mode === "local"
-      ? "本地双人"
-      : fallback
-        ? `${difficultyInfo.label}（本地简化 AI）`
-        : `${difficultyInfo.label}（Rapfi 最多 ${difficultyInfo.timeMs} 毫秒）`;
-
   return (
     <div
       className="wuziqi-app"
@@ -578,10 +592,10 @@ export default function App() {
                   {notice}
                 </p>
               ) : null}
-              {thinking ? (
-                <div className="wuziqi-thinking" role="status">
-                  <div className="wuziqi-thinking-head">
-                    <span>{thinkingText}</span>
+              <div className="wuziqi-thinking" role="status">
+                <div className="wuziqi-thinking-head">
+                  <span>{thinkingHeadText}</span>
+                  {thinking ? (
                     <button
                       type="button"
                       className="wuziqi-link-button"
@@ -590,22 +604,7 @@ export default function App() {
                     >
                       取消思考
                     </button>
-                  </div>
-                  {engineStatus === "loading" && !fallback ? (
-                    <div className="wuziqi-progress" aria-hidden="true">
-                      <span
-                        style={{
-                          width: `${Math.max(4, engineProgress?.percent ?? 0)}%`,
-                        }}
-                      />
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-              {aiPaused && aiToMove ? (
-                <div className="wuziqi-thinking">
-                  <div className="wuziqi-thinking-head">
-                    <span>已暂停电脑思考</span>
+                  ) : aiPaused && aiToMove ? (
                     <button
                       type="button"
                       className="wuziqi-link-button"
@@ -614,9 +613,20 @@ export default function App() {
                     >
                       让电脑继续
                     </button>
-                  </div>
+                  ) : null}
                 </div>
-              ) : null}
+                <div className="wuziqi-progress" aria-hidden="true">
+                  <span
+                    style={{
+                      width: `${
+                        thinking && engineStatus === "loading" && !fallback
+                          ? Math.max(4, engineProgress?.percent ?? 0)
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
             </section>
 
             <section className="wuziqi-panel wuziqi-actions-panel" aria-label="对局操作">
@@ -653,61 +663,14 @@ export default function App() {
 
             <section className="wuziqi-panel wuziqi-info" aria-label="对局信息">
               <p>
-                <span>最后一手</span>
-                <strong>{lastText}</strong>
-              </p>
-              <p>
-                <span>电脑棋手</span>
-                <strong
-                  className={`wuziqi-engine-badge${fallback ? " is-fallback" : ""}`}
-                  title={fallbackReason ?? undefined}
-                >
-                  {engineBadgeText}
-                </strong>
-              </p>
-              <p>
                 <span>难度</span>
-                <strong>{difficultyEngineText}</strong>
+                <strong>{difficultyInfo.label}</strong>
               </p>
-              <p>
-                <span>规则</span>
-                <strong>无禁手 · 15 路</strong>
-              </p>
-              {fallback && mode === "ai" ? (
-                <p className="wuziqi-fallback-hint">引擎降级：{fallbackReason}</p>
-              ) : null}
             </section>
           </aside>
         </div>
 
         <main className="wuziqi-stage">
-          <div className="wuziqi-stage-status" role="status" aria-live="polite">
-            <span className="wuziqi-stage-text" title={stageText}>
-              {stageText}
-            </span>
-            <span className="wuziqi-stage-tools">
-              {thinking ? (
-                <button
-                  type="button"
-                  className="wuziqi-stage-button"
-                  data-action="cancel-ai-stage"
-                  onClick={handleCancelThinking}
-                >
-                  取消
-                </button>
-              ) : null}
-              {mode === "ai" && game.phase === "playing" ? (
-                <span className="wuziqi-stage-engine">
-                  {fallback ? "简化 AI" : "Rapfi · 离线"}
-                </span>
-              ) : null}
-            </span>
-            {thinking && engineStatus === "loading" && !fallback ? (
-              <div className="wuziqi-stage-progress" aria-hidden="true">
-                <span style={{ width: `${Math.max(4, engineProgress?.percent ?? 0)}%` }} />
-              </div>
-            ) : null}
-          </div>
           <div className="wuziqi-board-wrap">
             <Board game={game} canPlay={humanCanPlay} onPlay={handlePlay} />
           </div>

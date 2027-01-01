@@ -10,6 +10,7 @@ describe("围棋移动端/桌面端布局与交互静态回归", () => {
   const css = read("src/styles.css");
   const html = read("index.html");
   const app = read("src/App.tsx");
+  const e2e = read("scripts/e2e-cdp.mjs");
   const board = read("src/ui/Board.tsx");
   const audio = read("src/audio/audio.ts");
   const runtime = read("src/runtime.ts");
@@ -57,24 +58,39 @@ describe("围棋移动端/桌面端布局与交互静态回归", () => {
     expect(css).toContain("user-select: none");
   });
 
-  it("对局状态栏高度固定，思考/加载提示不会推动棋盘", () => {
-    const statusCss = /\.weiqi-stage-status \{[\s\S]*?\}/.exec(css)?.[0] ?? "";
-    expect(statusCss).toContain("position: relative");
-    expect(statusCss).toContain("height: 34px");
-    expect(statusCss).toContain("min-height: 34px");
-    const textCss = /\.weiqi-stage-text \{[\s\S]*?\}/.exec(css)?.[0] ?? "";
-    expect(textCss).toContain("white-space: nowrap");
-    expect(textCss).toContain("text-overflow: ellipsis");
-    const progressCss = /\.weiqi-stage-progress \{[\s\S]*?\}/.exec(css)?.[0] ?? "";
-    expect(progressCss).toContain("position: absolute");
-    expect(progressCss).not.toContain("width: 100%");
-    // 进度条必须在状态栏内部，脱离文档流，不参与 stage 的 flex 布局。
-    const statusStart = app.indexOf('className="weiqi-stage-status"');
-    const progressStart = app.indexOf('className="weiqi-stage-progress"');
-    const boardStart = app.indexOf('className="weiqi-board-wrap"');
-    expect(statusStart).toBeGreaterThan(-1);
-    expect(progressStart).toBeGreaterThan(statusStart);
-    expect(progressStart).toBeLessThan(boardStart);
+  it("棋盘上方不再渲染状态栏，右侧思考/进度区域常显", () => {
+    expect(app).not.toContain('className="weiqi-stage-status"');
+    expect(app).not.toContain('className="weiqi-stage-progress"');
+    expect(app).not.toContain('data-action="cancel-ai-stage"');
+    expect(app).toContain('className="weiqi-thinking"');
+    expect(app).toContain('className="weiqi-progress"');
+    expect(app).toContain('data-action="cancel-ai"');
+    expect(app).toContain('data-action="resume-ai"');
+    for (const label of [
+      "等待电脑落子",
+      "轮到你落子",
+      "本地双人对局",
+      "已暂停电脑思考",
+      "让电脑继续",
+      "取消思考",
+    ]) {
+      expect(app).toContain(label);
+    }
+    // E2E 在落子前、思考中、取消后、恢复应手后测量棋盘 top，差值须 ≤1px。
+    expect(e2e).toContain("boardTopBefore");
+    expect(e2e).toContain("boardTopThinking");
+    expect(e2e).toContain("boardTopCancelled");
+    expect(e2e).toContain("boardTopSettled");
+    expect(e2e.match(/Math\.abs\([^)]*boardTop[^)]*\) <= 1/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+  });
+
+  it("电脑落子与人类落子至少间隔 800ms", () => {
+    expect(app).toContain("const MIN_AI_MOVE_DELAY_MS = 800;");
+    expect(app).toContain("}, MIN_AI_MOVE_DELAY_MS);");
+    expect(app).toContain("await minMoveDelay;");
+    // 取消/切换时清理定时器，不能立即落到棋盘。
+    expect(app).toContain("clearTimeout(minDelayTimer);");
+    expect(app).toContain("resolveMinDelay?.();");
   });
 
   it("棋盘状态：坐标、星位、上一手、提子动画、死子与地域标记", () => {

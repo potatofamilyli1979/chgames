@@ -351,8 +351,6 @@ const appStateExpression = `(() => {
     notice: document.querySelector(".weiqi-notice")?.textContent ?? null,
     scoring: Boolean(document.querySelector(".weiqi-scoring")),
     result: document.querySelector(".weiqi-result")?.textContent?.replace(/\\s+/g, " ") ?? null,
-    fallback: document.querySelector(".weiqi-fallback-hint")?.textContent ?? null,
-    engineBadge: document.querySelector(".weiqi-engine-badge")?.textContent?.trim() ?? null,
     music: music
       ? { paused: music.paused, time: music.currentTime, src: music.currentSrc }
       : null,
@@ -403,18 +401,21 @@ async function testLobby(cdp) {
       weiqiComing: weiqi?.classList.contains("is-coming") ?? null,
       weiqiDisabled: weiqi?.getAttribute("aria-disabled") ?? null,
       weiqiButton: weiqi?.querySelector(".btn")?.textContent?.trim() ?? null,
+      wuziqiTag: wuziqi?.tagName ?? null,
       wuziqiComing: wuziqi?.classList.contains("is-coming") ?? null,
+      wuziqiButton: wuziqi?.querySelector(".btn")?.textContent?.trim() ?? null,
       wuziqiText: wuziqi?.textContent?.replace(/\\s+/g, " ").trim() ?? "",
     };
   })()`);
-  check(lobby.description.includes("围棋已开放"), "大厅 meta description 没有更新围棋开放");
-  check(lobby.description.includes("五子棋敬请期待"), "大厅 meta description 没有保留五子棋敬请期待");
+  check(lobby.description.includes("均已开放"), "大厅 meta description 没有更新为全部开放");
+  check(lobby.description.includes("围棋") && lobby.description.includes("五子棋"), "大厅 meta description 缺少围棋/五子棋");
   check(lobby.weiqiTag === "A", `围棋卡片不是链接：${lobby.weiqiTag}`);
   check(lobby.weiqiComing === false, "围棋卡片仍带 is-coming");
   check(lobby.weiqiDisabled === null, "围棋卡片仍有 aria-disabled");
   check(lobby.weiqiButton === "开始游戏", `围棋按钮文案异常：${lobby.weiqiButton}`);
-  check(lobby.wuziqiComing === true, "五子棋卡片被误改");
-  check(lobby.wuziqiText.includes("敬请期待"), "五子棋仍应显示敬请期待");
+  check(lobby.wuziqiTag === "A", `五子棋卡片不是链接：${lobby.wuziqiTag}`);
+  check(lobby.wuziqiComing === false, "五子棋卡片仍带 is-coming");
+  check(lobby.wuziqiButton === "开始游戏", `五子棋按钮文案异常：${lobby.wuziqiButton}`);
   await clickSelector(cdp, 'a.game-card[href="weiqi/"]');
   const entered = await waitFor(
     cdp.evaluate,
@@ -539,17 +540,38 @@ async function testAiAndAudio(cdp) {
     4000,
   );
   check(Boolean(musicExists), "页面没有创建背景音乐 audio 元素");
+  const idleBlock = await cdp.evaluate(`(() => {
+    const block = document.querySelector(".weiqi-thinking");
+    return {
+      block: Boolean(block),
+      progress: Boolean(block?.querySelector(".weiqi-progress")),
+      head: block?.querySelector(".weiqi-thinking-head")?.textContent ?? "",
+    };
+  })()`);
+  check(idleBlock.block && idleBlock.progress, "空闲时右侧思考/进度区域没有常显");
+  check(idleBlock.head.includes("轮到你落子"), `空闲时右侧状态异常：${idleBlock.head}`);
   const startedAt = Date.now();
   await clickBoard(cdp, 9, 9);
   const replied = await waitForSettled(cdp, 2, 25000);
   const elapsed = Date.now() - startedAt;
   check(Boolean(replied), "电脑没有在 25 秒内应手");
   console.log(`  首次 AI 应手（含引擎加载）: ${elapsed}ms`);
+  check(elapsed >= 790, `首次电脑应手过早：${elapsed}ms（应在人类落子后至少 800ms）`);
   const state = await getState(cdp);
   check(state.engine === "ready", `引擎没有就绪：${state.engine}`);
   check(state.source === "gnugo", `AI 没有使用 GNU Go：${state.source}`);
   check(state.stones === 2, `应手后棋子数量异常：${state.stones}`);
   check(state.capturesBlack === 0 && state.capturesWhite === 0, "无提子时提子数应保持 0");
+  const idleAfterReply = await cdp.evaluate(`(() => {
+    const block = document.querySelector(".weiqi-thinking");
+    return {
+      block: Boolean(block),
+      progress: Boolean(block?.querySelector(".weiqi-progress")),
+      head: block?.querySelector(".weiqi-thinking-head")?.textContent ?? "",
+    };
+  })()`);
+  check(idleAfterReply.block && idleAfterReply.progress, "AI 应手后右侧思考/进度区域消失");
+  check(idleAfterReply.head.includes("轮到你落子"), `应手后右侧状态异常：${idleAfterReply.head}`);
   const bgmPlaying = await waitFor(
     cdp.evaluate,
     `(() => {
@@ -862,9 +884,10 @@ async function testCancelSearch(cdp) {
     sidebar: Boolean(document.querySelector(".weiqi-progress")),
     text: document.querySelector(".weiqi-thinking-head")?.textContent ?? "",
   })`);
-  check(progress.stage || progress.sidebar, "加载引擎时没有显示进度条/进度文案");
+  check(!progress.stage, "棋盘上方状态栏应已移除");
+  check(progress.sidebar, "加载引擎时右侧没有显示进度条/进度文案");
   check(progress.text.includes("加载") || progress.text.includes("思考"), `思考提示异常：${progress.text}`);
-  await clickSelector(cdp, '[data-action="cancel-ai-stage"]');
+  await clickSelector(cdp, '[data-action="cancel-ai"]');
   const cancelled = await waitFor(
     cdp.evaluate,
     `document.querySelector(".weiqi-app")?.dataset.aiPaused === "true" &&
@@ -892,8 +915,11 @@ async function testCancelSearch(cdp) {
   }
   await cdp.send("Fetch.disable");
   await cdp.send("Network.setCacheDisabled", { cacheDisabled: false });
+  const resumeStarted = Date.now();
   await clickSelector(cdp, '[data-action="resume-ai"]');
   check(Boolean(await waitForSettled(cdp, 2, 25000)), "让电脑继续后没有应手");
+  const resumeElapsed = Date.now() - resumeStarted;
+  check(resumeElapsed >= 790, `继续思考后电脑应手过早：${resumeElapsed}ms`);
   const boardTopSettled = await cdp.evaluate(
     `document.querySelector(".weiqi-board")?.getBoundingClientRect().top ?? NaN`,
   );
@@ -929,9 +955,6 @@ async function testEngineFallback(cdp) {
   check(Boolean(replied), "引擎失败后本地简化 AI 没有应手");
   const state = await getState(cdp);
   check(state.source === "fallback" && state.engine === "simplified", `降级状态异常：${state.source}/${state.engine}`);
-  check(Boolean(state.fallback?.includes("引擎降级")), `没有显示引擎降级提示：${state.fallback}`);
-  check(state.engineBadge === "本地简化 AI", `引擎标识异常：${state.engineBadge}`);
-  check(Boolean(state.fallback?.includes("Failed to fetch")), `降级原因不明确：${state.fallback}`);
   await sleep(500);
   expectClientFailure = false;
   await cdp.send("Fetch.disable");
@@ -967,7 +990,6 @@ async function testKataGoHighDifficulty(cdp) {
   check(state.engine === "ready", `KataGo 未就绪：${state.engine}`);
   check(state.kataGoFallback === "false", `高手模式意外降级：${state.kataGoFallback}`);
   check(state.stones === 2, `KataGo 应手后棋子数量异常：${state.stones}`);
-  check(state.fallback === null, `高手模式不应出现降级提示：${state.fallback}`);
   await screenshot(cdp, "weiqi-katago-desktop.png");
 
   const empty = await findEmptyBoardPoint(cdp, [
@@ -983,7 +1005,9 @@ async function testKataGoHighDifficulty(cdp) {
     const warmStarted = Date.now();
     await clickBoard(cdp, empty.row, empty.col);
     check(Boolean(await waitForSettled(cdp, 4, 30000)), "KataGo 第二手没有在 30 秒内应手");
-    console.log(`  高手第二手（模型已加载）: ${Date.now() - warmStarted}ms`);
+    const warmElapsed = Date.now() - warmStarted;
+    console.log(`  高手第二手（模型已加载）: ${warmElapsed}ms`);
+    check(warmElapsed >= 790, `高手第二手过早：${warmElapsed}ms（应在人类落子后至少 800ms）`);
     state = await getState(cdp);
     check(state.source === "katago", "KataGo 第二手没有继续使用 KataGo");
     check(state.engineKind === "katago", "KataGo 第二手引擎类型异常");
@@ -1037,10 +1061,6 @@ async function testKataGoFallback(cdp) {
   check(state.engineKind === "gnugo", `KataGo 失败后没有降级 GNU Go：${state.engineKind}`);
   check(state.source === "gnugo", `降级后的应手来源不是 GNU Go：${state.source}`);
   check(state.kataGoFallback === "true", "没有记录 KataGo 降级标记");
-  check(
-    Boolean(state.fallback?.includes("KataGo 降级")),
-    `没有显示 KataGo 降级提示：${state.fallback}`,
-  );
   await sleep(500);
   expectClientFailure = false;
   await cdp.send("Fetch.disable");
