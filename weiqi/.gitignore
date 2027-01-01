@@ -1,0 +1,16 @@
+# Node
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+target/
+*.tsbuildinfo
+
+# Tauri generated files
+src-tauri/gen/
+
+# Local tooling caches / editor files
+.vite/
+.DS_Store
+*.log

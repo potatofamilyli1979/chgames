@@ -1,0 +1,1258 @@
+:root {
+  color-scheme: dark;
+  --dvh: 100vh;
+  --serif: "Kaiti SC", "KaiTi", "STKaiti", "Noto Serif CJK SC", "Songti SC", "STSong",
+    "SimSun", serif;
+  --ink: #f0e7d3;
+  --ink-dim: rgba(240, 231, 211, 0.68);
+  --gold: #d9b66d;
+  --gold-soft: rgba(217, 182, 109, 0.78);
+  --jade: #6f957c;
+  --red: #8f3024;
+  --paper-ink: #34291b;
+  --paper-dim: #6a5338;
+  --panel: linear-gradient(180deg, rgba(245, 235, 214, 0.97), rgba(228, 212, 183, 0.95));
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --dvh: 100dvh;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  background: #0b140f;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: var(--dvh);
+  color: var(--ink);
+  font-family: var(--serif);
+  -webkit-text-size-adjust: 100%;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+a {
+  color: inherit;
+}
+
+#root {
+  min-height: 100vh;
+  min-height: var(--dvh);
+}
+
+.weiqi-app {
+  position: relative;
+  min-height: 100vh;
+  min-height: var(--dvh);
+}
+
+.weiqi-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.weiqi-backdrop svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.weiqi-shell {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 100vh;
+  min-height: var(--dvh);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+}
+
+.weiqi-rail,
+.weiqi-side {
+  display: contents;
+}
+
+/* ============ 顶栏 ============ */
+
+.weiqi-topbar {
+  order: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 9px;
+  background: linear-gradient(180deg, rgba(7, 18, 13, 0.97), rgba(8, 19, 14, 0.88));
+  border-bottom: 1px solid rgba(214, 180, 108, 0.2);
+}
+
+.weiqi-brand {
+  order: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.weiqi-seal {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 224, 180, 0.28);
+  background: radial-gradient(circle at 32% 24%, #c85a43, #8d2b1f 72%);
+  color: #f8e8c6;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 230, 190, 0.18),
+    0 3px 9px rgba(0, 0, 0, 0.35);
+}
+
+.weiqi-brand-text {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.weiqi-brand-text h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 3px;
+  background: linear-gradient(180deg, #f4dea6, #c99e4c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.weiqi-brand-text p {
+  margin: 3px 0 0;
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 1.5px;
+  color: rgba(233, 222, 198, 0.55);
+  white-space: nowrap;
+}
+
+.weiqi-brand-state {
+  display: none;
+}
+
+.weiqi-controls {
+  order: 3;
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.weiqi-seg {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgba(214, 180, 108, 0.22);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.weiqi-seg button {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(238, 227, 203, 0.62);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.weiqi-seg button[aria-pressed="true"] {
+  background: linear-gradient(180deg, #ecd08a, #c39b4c);
+  color: #2f210e;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.weiqi-tools {
+  order: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.weiqi-audio-toggle {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgba(214, 180, 108, 0.28);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.22);
+  color: rgba(238, 227, 203, 0.42);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.weiqi-audio-toggle.is-on {
+  border-color: transparent;
+  background: linear-gradient(180deg, #ecd08a, #c39b4c);
+  color: #2f210e;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.weiqi-tool-button,
+.weiqi-lobby-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid rgba(214, 180, 108, 0.26);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.18);
+  color: rgba(243, 231, 207, 0.86);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.weiqi-lobby-link {
+  color: #d8c08b;
+}
+
+.weiqi-seg button:focus-visible,
+.weiqi-audio-toggle:focus-visible,
+.weiqi-tool-button:focus-visible,
+.weiqi-lobby-link:focus-visible,
+.weiqi-action:focus-visible,
+.weiqi-link-button:focus-visible,
+.weiqi-stage-button:focus-visible,
+.weiqi-modal-close:focus-visible,
+.weiqi-setting-toggle:focus-visible {
+  outline: 2px solid #f0d694;
+  outline-offset: 2px;
+}
+
+/* ============ 面板 ============ */
+
+.weiqi-panel {
+  margin: 0 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(95, 60, 28, 0.35);
+  border-radius: 15px;
+  background: var(--panel);
+  color: var(--paper-ink);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.weiqi-status {
+  order: 3;
+}
+
+.weiqi-actions-panel,
+.weiqi-scoring {
+  order: 2;
+}
+
+.weiqi-result-summary {
+  order: 4;
+  text-align: center;
+}
+
+.weiqi-info {
+  order: 5;
+}
+
+.weiqi-turn-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.weiqi-turn-stone {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow:
+    inset -2px -3px 5px rgba(0, 0, 0, 0.35),
+    0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.weiqi-turn-stone--black {
+  background: radial-gradient(circle at 34% 28%, #5c5c5c, #0d0d0d 72%);
+}
+
+.weiqi-turn-stone--white {
+  border: 1px solid rgba(90, 70, 45, 0.35);
+  background: radial-gradient(circle at 34% 28%, #fffdf6, #d8cbb2 78%);
+}
+
+.weiqi-turn-label {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.weiqi-turn-sub {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #705c41;
+}
+
+.weiqi-players {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.weiqi-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid rgba(90, 54, 25, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 251, 241, 0.42);
+  font-size: 12px;
+}
+
+.weiqi-player.is-active {
+  border-color: rgba(123, 82, 23, 0.6);
+  background: linear-gradient(180deg, rgba(255, 247, 222, 0.85), rgba(238, 222, 190, 0.75));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.weiqi-stone-dot {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  box-shadow: inset -1px -2px 3px rgba(0, 0, 0, 0.35);
+}
+
+.weiqi-stone-dot--black {
+  background: radial-gradient(circle at 34% 28%, #5c5c5c, #0a0a0a 75%);
+}
+
+.weiqi-stone-dot--white {
+  border: 1px solid rgba(90, 70, 45, 0.3);
+  background: radial-gradient(circle at 34% 28%, #fffdf6, #d6c8ae 80%);
+}
+
+.weiqi-player-name {
+  font-weight: 700;
+}
+
+.weiqi-player-captures {
+  margin-left: auto;
+  color: var(--paper-dim);
+  white-space: nowrap;
+}
+
+.weiqi-player-captures strong {
+  color: #2e2215;
+  font-size: 14px;
+}
+
+.weiqi-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 9px;
+  font-size: 11.5px;
+  color: var(--paper-dim);
+}
+
+.weiqi-notice {
+  margin: 9px 0 0;
+  padding: 7px 9px;
+  border-left: 3px solid var(--red);
+  border-radius: 4px;
+  background: rgba(150, 50, 35, 0.09);
+  color: #6c2a20;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.weiqi-thinking {
+  margin-top: 9px;
+  padding: 8px 9px;
+  border: 1px solid rgba(50, 80, 58, 0.22);
+  border-radius: 8px;
+  background: rgba(40, 64, 47, 0.1);
+  font-size: 12px;
+}
+
+.weiqi-thinking-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.weiqi-progress {
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 999px;
+  background: rgba(40, 60, 45, 0.18);
+  overflow: hidden;
+}
+
+.weiqi-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6d957a, #c8a45e);
+  transition: width 0.16s linear;
+}
+
+.weiqi-link-button {
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: #7a2f23;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.weiqi-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.weiqi-action {
+  flex: 1 1 80px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid rgba(70, 45, 22, 0.35);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(255, 252, 242, 0.9), rgba(230, 216, 190, 0.9));
+  color: #2f2519;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.weiqi-action:disabled {
+  opacity: 0.42;
+}
+
+.weiqi-action--primary {
+  border-color: rgba(20, 40, 30, 0.5);
+  background: linear-gradient(180deg, #3f6650, #284535);
+  color: #f4ead2;
+}
+
+.weiqi-action--danger {
+  border-color: rgba(140, 46, 33, 0.45);
+  color: #8c2e21;
+}
+
+.weiqi-actions-panel {
+  padding: 10px 12px;
+}
+
+.weiqi-scoring h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+
+.weiqi-scoring p {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--paper-dim);
+}
+
+.weiqi-score-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+  color: #3d2f1f;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.weiqi-result-summary-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.weiqi-result-summary-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--paper-dim);
+}
+
+.weiqi-info p {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 5px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.weiqi-info p:last-child {
+  margin-bottom: 0;
+}
+
+.weiqi-info span {
+  flex: 0 0 auto;
+  color: var(--paper-dim);
+}
+
+.weiqi-info strong {
+  min-width: 0;
+  text-align: right;
+  font-weight: 600;
+}
+
+.weiqi-engine-badge.is-fallback {
+  color: #8c2e21;
+}
+
+.weiqi-fallback-hint {
+  display: block;
+  margin: 6px 0 0;
+  color: #8c2e21;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* ============ 棋盘区 ============ */
+
+.weiqi-stage {
+  order: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 12px;
+}
+
+.weiqi-stage-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 22px;
+  color: rgba(238, 227, 203, 0.78);
+  font-size: 12px;
+}
+
+.weiqi-stage-text {
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.weiqi-stage-tools {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.weiqi-stage-button {
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid rgba(214, 180, 108, 0.3);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.2);
+  color: #ead9b6;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.weiqi-stage-engine {
+  color: var(--gold-soft);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.weiqi-stage-progress {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.weiqi-stage-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6d957a, #d2b267);
+  transition: width 0.16s linear;
+}
+
+.weiqi-board-wrap {
+  width: min(100%, calc(var(--dvh) * 0.62), 560px);
+}
+
+.weiqi-board {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 22px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.38);
+  cursor: default;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.weiqi-board.is-interactive {
+  cursor: pointer;
+}
+
+.weiqi-stone--last {
+  animation: weiqi-stone-in 160ms ease-out;
+}
+
+.weiqi-stone--dead {
+  opacity: 0.42;
+}
+
+.weiqi-captured-stone {
+  animation: weiqi-capture-fade 300ms ease-out forwards;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.weiqi-territory {
+  pointer-events: none;
+}
+
+@keyframes weiqi-stone-in {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes weiqi-capture-fade {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+}
+
+/* ============ 弹窗 ============ */
+
+.weiqi-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top, 0px))
+    max(16px, env(safe-area-inset-right, 0px))
+    max(16px, env(safe-area-inset-bottom, 0px))
+    max(16px, env(safe-area-inset-left, 0px));
+  background: rgba(3, 9, 6, 0.72);
+}
+
+.weiqi-modal {
+  width: min(92vw, 440px);
+  max-height: 86vh;
+  max-height: 86dvh;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid rgba(90, 54, 25, 0.5);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #f7eddb, #e7d8bb);
+  color: #30251a;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  font-size: 14px;
+  line-height: 1.6;
+  scrollbar-width: thin;
+}
+
+.weiqi-modal h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  letter-spacing: 1px;
+}
+
+.weiqi-modal h3 {
+  margin: 0 0 6px;
+  color: #5c3b1f;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.weiqi-modal p {
+  margin: 0 0 8px;
+}
+
+.weiqi-modal section {
+  margin-top: 14px;
+}
+
+.weiqi-modal ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.weiqi-modal li {
+  margin: 3px 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.weiqi-settings {
+  width: min(92vw, 560px);
+}
+
+.weiqi-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.weiqi-modal-head h2 {
+  margin: 0;
+}
+
+.weiqi-modal-close {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgba(90, 54, 25, 0.3);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  color: #4a3520;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.weiqi-modal-audio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.weiqi-setting-toggle {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgba(90, 54, 25, 0.3);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.35);
+  color: #4a3520;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.weiqi-setting-toggle.is-on {
+  border-color: rgba(20, 40, 30, 0.5);
+  background: linear-gradient(180deg, #3f6650, #294635);
+  color: #f4ead2;
+}
+
+.weiqi-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.weiqi-modal-actions .weiqi-action {
+  flex: 0 1 auto;
+  min-width: 96px;
+}
+
+.weiqi-confirm {
+  width: min(92vw, 420px);
+}
+
+.weiqi-result {
+  width: min(92vw, 460px);
+  text-align: center;
+}
+
+.weiqi-result-seal {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 6px;
+  border: 1px solid rgba(255, 224, 180, 0.3);
+  border-radius: 14px;
+  background: radial-gradient(circle at 32% 24%, #c85a43, #8d2b1f 72%);
+  color: #f9ebc9;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+
+.weiqi-result-seal.is-white {
+  border-color: rgba(93, 61, 29, 0.35);
+  background: radial-gradient(circle at 32% 24%, #f6eedb, #cbb995 72%);
+  color: #3e2f1d;
+}
+
+.weiqi-result-headline {
+  margin: 6px 0 4px;
+  color: #2e2215;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.weiqi-result-method {
+  margin: 0 0 6px;
+  color: #6a5338;
+  font-size: 12px;
+}
+
+.weiqi-result-scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0 0;
+  text-align: left;
+}
+
+.weiqi-result-scores > div {
+  padding: 8px 9px;
+  border: 1px solid rgba(90, 54, 25, 0.18);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.weiqi-result-scores dt {
+  color: #6a5338;
+  font-size: 12px;
+}
+
+.weiqi-result-scores dd {
+  margin: 2px 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.weiqi-result-scores span {
+  display: block;
+  color: #6a5338;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.weiqi-result .weiqi-modal-actions {
+  justify-content: center;
+}
+
+/* ============ 桌面与平板横屏 ============ */
+
+@media (min-width: 760px) {
+  .weiqi-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(270px, 320px);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "topbar topbar"
+      "stage side";
+    gap: 0 12px;
+    height: 100vh;
+    height: var(--dvh);
+    min-height: 0;
+    padding-bottom: 0;
+  }
+
+  .weiqi-rail {
+    display: contents;
+  }
+
+  .weiqi-topbar {
+    grid-area: topbar;
+    order: initial;
+    gap: 8px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 9px;
+  }
+
+  .weiqi-brand,
+  .weiqi-controls,
+  .weiqi-tools {
+    order: initial;
+  }
+
+  .weiqi-controls {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .weiqi-tools {
+    margin-left: 0;
+  }
+
+  .weiqi-stage {
+    grid-area: stage;
+    order: initial;
+    justify-content: center;
+    min-height: 0;
+    padding: 10px 0 14px 14px;
+  }
+
+  .weiqi-side {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    grid-area: side;
+    min-height: 0;
+    overflow: auto;
+    padding: 10px 14px calc(14px + env(safe-area-inset-bottom, 0px)) 0;
+    scrollbar-width: thin;
+  }
+
+  .weiqi-panel {
+    margin: 0;
+  }
+
+  .weiqi-status,
+  .weiqi-actions-panel,
+  .weiqi-scoring,
+  .weiqi-result-summary,
+  .weiqi-info {
+    order: 0;
+  }
+
+  .weiqi-board-wrap {
+    width: min(100%, calc(var(--dvh) - 190px), 820px);
+  }
+}
+
+/* ============ 手机横屏：棋盘占满高度，信息与按钮在右侧滚动 ============ */
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .weiqi-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(240px, 36vw, 280px);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "stage rail";
+    gap: 0 8px;
+    height: 100vh;
+    height: var(--dvh);
+    min-height: 0;
+    padding-bottom: 0;
+  }
+
+  .weiqi-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    grid-area: rail;
+    min-height: 0;
+    overflow: auto;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 6px
+      calc(6px + env(safe-area-inset-bottom, 0px)) 0;
+    scrollbar-width: thin;
+  }
+
+  .weiqi-topbar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid rgba(214, 180, 108, 0.22);
+    border-radius: 14px;
+    background: rgba(8, 20, 14, 0.9);
+  }
+
+  .weiqi-brand,
+  .weiqi-controls,
+  .weiqi-tools {
+    order: initial;
+  }
+
+  .weiqi-brand-text p:not(.weiqi-brand-state) {
+    display: none;
+  }
+
+  .weiqi-brand-text p.weiqi-brand-state {
+    display: block;
+    max-width: 100%;
+    margin-top: 2px;
+    overflow: hidden;
+    color: rgba(233, 222, 198, 0.66);
+    font-size: 10.5px;
+    line-height: 1.25;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .weiqi-brand-text h1 {
+    font-size: 19px;
+  }
+
+  .weiqi-lobby-link {
+    display: none;
+  }
+
+  .weiqi-controls {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    gap: 5px;
+  }
+
+  .weiqi-tools {
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+
+  .weiqi-seg button {
+    min-height: 34px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+
+  .weiqi-audio-toggle {
+    width: 34px;
+    height: 34px;
+  }
+
+  .weiqi-tool-button,
+  .weiqi-lobby-link {
+    min-height: 34px;
+    padding: 0 8px;
+  }
+
+  .weiqi-stage {
+    grid-area: stage;
+    order: initial;
+    justify-content: center;
+    min-height: 0;
+    padding: 4px 6px;
+  }
+
+  .weiqi-side {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    grid-area: initial;
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .weiqi-panel {
+    margin: 0;
+  }
+
+  .weiqi-actions-panel,
+  .weiqi-scoring {
+    order: 0;
+  }
+
+  .weiqi-status {
+    order: 1;
+  }
+
+  .weiqi-result-summary {
+    order: 2;
+  }
+
+  .weiqi-info {
+    order: 3;
+  }
+
+  .weiqi-players {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .weiqi-stage-status,
+  .weiqi-stage-progress {
+    display: none;
+  }
+
+  .weiqi-board-wrap {
+    width: auto;
+    height: calc(
+      var(--dvh) - 8px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+    );
+    max-width: 100%;
+    aspect-ratio: 1;
+  }
+}
+
+/* ============ 小屏手机 ============ */
+
+@media (max-width: 420px) {
+  .weiqi-shell {
+    gap: 7px;
+  }
+
+  .weiqi-topbar {
+    gap: 6px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px;
+  }
+
+  .weiqi-controls {
+    gap: 4px;
+  }
+
+  .weiqi-brand-text p {
+    display: none;
+  }
+
+  .weiqi-seal {
+    width: 36px;
+    height: 36px;
+    font-size: 20px;
+  }
+
+  .weiqi-brand-text h1 {
+    font-size: 20px;
+    letter-spacing: 2px;
+  }
+
+  .weiqi-panel {
+    margin: 0 8px;
+    padding: 11px 12px;
+  }
+
+  .weiqi-stage {
+    padding: 0 10px;
+  }
+
+  .weiqi-seg button {
+    min-height: 38px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+
+  .weiqi-audio-toggle {
+    width: 38px;
+    height: 38px;
+  }
+
+  .weiqi-tool-button,
+  .weiqi-lobby-link {
+    min-height: 38px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .weiqi-lobby-link {
+    display: none;
+  }
+}
+
+@media (hover: hover) {
+  .weiqi-seg button:hover:not([aria-pressed="true"]),
+  .weiqi-audio-toggle:hover:not(.is-on) {
+    color: #f2e6cc;
+  }
+
+  .weiqi-tool-button:hover,
+  .weiqi-lobby-link:hover,
+  .weiqi-stage-button:hover {
+    border-color: rgba(214, 180, 108, 0.5);
+    color: #f2e6cc;
+  }
+
+  .weiqi-action:hover:not(:disabled),
+  .weiqi-setting-toggle:hover,
+  .weiqi-modal-close:hover {
+    filter: brightness(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weiqi-stone--last,
+  .weiqi-captured-stone {
+    animation: none;
+  }
+
+  .weiqi-progress span,
+  .weiqi-stage-progress > span {
+    transition: none;
+  }
+}
